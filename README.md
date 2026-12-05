@@ -4,7 +4,13 @@ Lampa Cinema adds an Apple TV-inspired catalogue screen to Lampa. It uses Lampa'
 
 ## Install
 
-In Lampa, open **Settings → Extensions → Add plugin** and enter:
+In Lampa, open **Settings → Extensions → Add plugin** and enter the short TV-friendly URL:
+
+```text
+https://is.gd/lampacinema
+```
+
+Direct GitHub Pages URL:
 
 ```text
 https://ivanesterenkko.github.io/lampa-cinema/lampa-cinema.js
