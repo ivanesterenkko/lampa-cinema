@@ -1,6 +1,6 @@
 # Lampa Cinema
 
-Lampa Cinema adds a film and series catalogue with a large backdrop, information about the selected title and rows of real posters. It uses Lampa's built-in TMDB source and opens standard Lampa cards, so playback remains in the normal Lampa workflow. A continue-watching row appears when Lampa has eligible history.
+Lampa Cinema adds a featured-film carousel and rows of film and series artwork. The on-screen navigation opens Lampa's existing film, series, favourite and search screens. The home catalogue uses Lampa's TMDB source and standard Lampa cards, so playback remains in the normal Lampa workflow. A continue-watching row appears when Lampa has eligible history; a progress bar is displayed for films when Lampa supplies a usable value.
 
 ## Install
 
@@ -26,7 +26,7 @@ Restart Lampa, then select **Lampa Cinema** in the side menu.
 - No changes to Lampa sources, player, search, favourites or installed extensions.
 - No direct video sources are bundled.
 
-The plugin has automated tests and was exercised in a browser with a Lampa build: catalogue loading, directional navigation, horizontal and vertical scrolling, opening a standard film card and returning to the selected title. A physical TCL television and the user's particular extensions were not available, so final compatibility and playback need verification on the target TV.
+The plugin has automated tests and was exercised in a browser with a Lampa build: featured carousel, catalogue loading, directional navigation, scrolling, search, favourites, full-category and film-card opening, and focus restoration. A physical TCL television and the user's particular extensions were not available, so final compatibility and playback need verification on the target TV.
 
 ## Development
 
