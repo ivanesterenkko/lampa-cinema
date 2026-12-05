@@ -2,145 +2,99 @@
 
 var assert = require('node:assert');
 var fs = require('node:fs');
-var path = require('node:path');
 var vm = require('node:vm');
+var path = require('node:path');
 
-function FakeCollection(options) {
-    options = options || {};
-    this.length = options.length === undefined ? 1 : options.length;
-    this.markup = options.markup || '';
-    this.attributes = options.attributes || {};
+function Fake(markup) {
+    this.markup = markup || '';
+    this.length = 1;
+    this[0] = { offsetParent: {}, offsetLeft: 0, offsetWidth: 100, clientWidth: 500, scrollLeft: 0 };
     this.events = {};
     this.children = [];
-    this.classes = '';
-    this.value = '';
-    this.tileChildren = options.tileChildren || null;
+    this.elements = {};
 }
-
-FakeCollection.prototype.eq = function () { return this; };
-FakeCollection.prototype.first = function () { return this; };
-FakeCollection.prototype.append = function (child) { this.children.push(child); return this; };
-FakeCollection.prototype.addClass = function (value) { this.classes += ' ' + value; return this; };
-FakeCollection.prototype.removeClass = function () { return this; };
-FakeCollection.prototype.remove = function () { this.length = 0; return this; };
-FakeCollection.prototype.text = function (value) { if (value !== undefined) this.value = value; return this.value; };
-FakeCollection.prototype.attr = function (name) { return this.attributes[name]; };
-FakeCollection.prototype.on = function (name, handler) { this.events[name] = handler; return this; };
-FakeCollection.prototype.trigger = function (name) { if (this.events[name]) this.events[name].call(this); return this; };
-FakeCollection.prototype.each = function (handler) {
-    var items = this.tileChildren || [];
-    var index;
-    for (index = 0; index < items.length; index++) handler.call(items[index], index, items[index]);
-    return this;
-};
-FakeCollection.prototype.find = function (selector) {
-    var match;
-    var regex;
-    var tiles;
-
-    if (selector === '[data-cinema-id]') {
-        if (!this.tileChildren) {
-            tiles = [];
-            regex = /data-cinema-id="([^"]+)"/g;
-            while ((match = regex.exec(this.markup))) {
-                tiles.push(new FakeCollection({ attributes: { 'data-cinema-id': match[1] } }));
-            }
-            this.tileChildren = tiles;
-        }
-        return new FakeCollection({ length: this.tileChildren.length, markup: '', attributes: {}, tileChildren: this.tileChildren });
+Fake.prototype.eq = function () { return this; };
+Fake.prototype.append = function (x) { this.children.push(x); return this; };
+Fake.prototype.empty = function () { this.children = []; return this; };
+Fake.prototype.remove = function () { return this; };
+Fake.prototype.css = function () { return this; };
+Fake.prototype.text = function (x) { if (x !== undefined) this.value = x; return this.value; };
+Fake.prototype.on = function (name, fn) { this.events[name] = fn; return this; };
+Fake.prototype.trigger = function (name) { if (this.events[name]) this.events[name].call(this[0]); };
+Fake.prototype.find = function (name) {
+    if (name.indexOf('[data-action=') === 0) {
+        var result = new Fake();
+        result.length = this.children.length ? 1 : 0;
+        return result;
     }
-
-    if (selector.indexOf('[data-action=') === 0) {
-        return new FakeCollection({
-            length: this.children.some(function (child) {
-                return child.markup && child.markup.indexOf('data-action="lampa_cinema"') !== -1;
-            }) ? 1 : 0
-        });
-    }
-
-    return new FakeCollection({ length: 0 });
+    if (!this.elements[name]) this.elements[name] = new Fake();
+    return this.elements[name];
 };
 
-var head = new FakeCollection();
-var menu = new FakeCollection();
-var documentMock = { getElementById: function () { return null; } };
-
-function $(input) {
-    if (input instanceof FakeCollection) return input;
-    if (input === 'head') return head;
-    if (input === '.menu .menu__list') return menu;
-    if (typeof input === 'string' && input.charAt(0) === '<') return new FakeCollection({ markup: input });
-    return new FakeCollection({ length: 0 });
+var head = new Fake();
+var menu = new Fake();
+function $(arg) {
+    if (arg instanceof Fake) return arg;
+    if (arg === 'head') return head;
+    if (arg === '.menu .menu__list') return menu;
+    return new Fake(typeof arg === 'string' ? arg : '');
 }
 
+var requests = [];
+var pushed = [];
 var components = {};
-var pushes = [];
-var controller = null;
-var activeActivity = null;
-
-function Scroll() { this.root = new FakeCollection(); this.content = null; }
+var active;
+var controls;
+function Scroll() { this.root = new Fake(); }
 Scroll.prototype.render = function () { return this.root; };
-Scroll.prototype.append = function (content) { this.content = content; this.root.append(content); };
+Scroll.prototype.append = function (value) { this.root.append(value); };
+Scroll.prototype.minus = function () {};
+Scroll.prototype.update = function () {};
 Scroll.prototype.destroy = function () {};
-
 var Lampa = {
     Listener: { follow: function () {} },
-    Component: { add: function (name, value) { components[name] = value; } },
+    Component: { add: function (id, constructor) { components[id] = constructor; } },
+    Manifest: {},
     Scroll: Scroll,
-    Activity: {
-        push: function (activity) { pushes.push(activity); },
-        backward: function () {},
-        active: function () { return { activity: activeActivity }; }
+    Api: {
+        img: function (value) { return 'https://images.example/' + value; },
+        sources: { tmdb: { get: function (url, params, success) {
+            requests.push(url);
+            success({ results: [{ id: 17, title: 'Test film', poster_path: '/poster.jpg', backdrop_path: '/backdrop.jpg', release_date: '2025-01-01' }] });
+        } } }
     },
-    Controller: {
-        add: function (name, value) { controller = value; },
-        toggle: function () {},
-        collectionSet: function () {},
-        collectionFocus: function () {}
-    },
-    Manifest: {}
+    Activity: { push: function (item) { pushed.push(item); }, active: function () { return { activity: active }; }, backward: function () {} },
+    Controller: { add: function (name, object) { controls = object; }, toggle: function () {}, collectionSet: function () {}, collectionFocus: function () {} }
 };
-
 var context = {
-    window: { appready: true, console: console, Lampa: Lampa },
-    document: documentMock,
-    console: console,
-    Lampa: Lampa,
-    $: $,
-    setTimeout: function (callback) { callback(); },
-    Navigator: { canmove: function () { return false; }, move: function () {} }
+    Lampa: Lampa, $: $, document: { getElementById: function () { return null; } },
+    window: { appready: true, Lampa: Lampa, console: console }, console: console,
+    Navigator: { focus: function () {} },
+    setTimeout: function (fn, delay) { if (delay < 12000) fn(); return 1; }, clearTimeout: function () {}
 };
-context.window.Navigator = context.Navigator;
-
 var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf8');
-vm.runInNewContext(source, context, { filename: 'lampa-cinema.js' });
-
-assert.ok(components.lampa_cinema_home, 'custom component should be registered');
-assert.equal(head.children.length, 1, 'namespaced stylesheet should be added once');
-assert.equal(menu.children.length, 1, 'menu item should be added once');
-assert.equal(Lampa.Manifest.plugins.version, '1.0.0', 'plugin manifest should expose a version');
-
+vm.runInNewContext(source, context);
+vm.runInNewContext(source, context);
+assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
+assert.equal(Lampa.Manifest.plugins.version, '2.0.0');
 menu.children[0].trigger('hover:enter');
-assert.equal(pushes[0].component, 'lampa_cinema_home', 'menu item should open the cinema home');
-
-var Component = components.lampa_cinema_home;
-var instance = new Component();
-instance.activity = { loader: function () {}, toggle: function () {} };
-activeActivity = instance.activity;
-instance.create();
-instance.start();
-
-assert.ok(controller, 'remote-control handler should be registered');
-assert.equal(typeof controller.left, 'function');
-assert.equal(typeof controller.right, 'function');
-assert.equal(typeof controller.up, 'function');
-assert.equal(typeof controller.down, 'function');
-assert.equal(typeof controller.back, 'function');
-
-var tileList = instance.render().children[0].find('[data-cinema-id]');
-assert.ok(tileList.length >= 12, 'catalogue should contain all expected tiles');
-tileList.tileChildren[0].trigger('hover:enter');
-assert.equal(pushes[1].component, 'category_full', 'a tile should open the standard Lampa catalogue');
-assert.equal(pushes[1].source, 'tmdb', 'a tile should use the built-in TMDB source');
-
-console.log('Smoke test passed: initialization, menu, catalogue and remote navigation are wired.');
+assert.equal(pushed[0].component, 'lampa_cinema_home');
+var screen = new components.lampa_cinema_home();
+active = screen.activity = { loader: function () {}, toggle: function () {} };
+screen.create();
+screen.start();
+assert.equal(requests.length, 5, 'five catalogue rows are requested');
+assert.equal(requests[0], 'movie/popular');
+assert.equal(requests[2], 'tv/popular');
+var html = screen.render().children[0];
+var content = html.find('.lc-content');
+assert.equal(content.children.length, 5, 'all successful catalogue rows appear');
+var firstCard = content.children[0].find('.lc-strip').children[0];
+firstCard.trigger('hover:enter');
+assert.equal(pushed[1].component, 'full');
+assert.equal(pushed[1].id, 17);
+assert.equal(pushed[1].source, 'tmdb');
+assert.equal(typeof controls.down, 'function');
+assert.equal(typeof controls.back, 'function');
+screen.destroy();
+console.log('Smoke test passed: catalogue requests, duplicate protection and film opening.');

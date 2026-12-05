@@ -1,6 +1,6 @@
 # Lampa Cinema
 
-Lampa Cinema adds an Apple TV-inspired catalogue screen to Lampa. It uses Lampa's built-in TMDB source and opens standard Lampa cards, so existing playback, online-source and TorrServer extensions remain in control of playback.
+Lampa Cinema adds a film and series catalogue with a large backdrop, information about the selected title and rows of real posters. It uses Lampa's built-in TMDB source and opens standard Lampa cards, so playback remains in the normal Lampa workflow. A continue-watching row appears when Lampa has eligible history.
 
 ## Install
 
@@ -26,7 +26,7 @@ Restart Lampa, then select **Lampa Cinema** in the side menu.
 - No changes to Lampa sources, player, search, favourites or installed extensions.
 - No direct video sources are bundled.
 
-The plugin is tested with automated Lampa API mocks and a browser smoke test. A physical TCL television is not part of the automated test environment, so final device verification must be done on the target TV.
+The plugin has automated tests and was exercised in a browser with a Lampa build: catalogue loading, directional navigation, horizontal and vertical scrolling, opening a standard film card and returning to the selected title. A physical TCL television and the user's particular extensions were not available, so final compatibility and playback need verification on the target TV.
 
 ## Development
 
