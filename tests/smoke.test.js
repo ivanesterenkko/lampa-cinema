@@ -17,6 +17,9 @@ Fake.prototype.eq = function () { return this; };
 Fake.prototype.append = function (x) { this.children.push(x); return this; };
 Fake.prototype.empty = function () { this.children = []; return this; };
 Fake.prototype.remove = function () { return this; };
+Fake.prototype.addClass = function () { return this; };
+Fake.prototype.removeClass = function () { return this; };
+Fake.prototype.toggleClass = function () { return this; };
 Fake.prototype.css = function () { return this; };
 Fake.prototype.html = function (x) { this.value = x; return this; };
 Fake.prototype.attr = function (x) { return this.attributes && this.attributes[x]; };
@@ -35,7 +38,7 @@ Fake.prototype.find = function (name) {
     }
     if (!this.elements[name]) {
         this.elements[name] = new Fake();
-        if (name === '.lc-nav__item') this.elements[name].items = ['home', 'movie', 'tv', 'favorite', 'search'].map(function (page) {
+        if (name === '.lc-nav__item') this.elements[name].items = ['home', 'movie', 'tv', 'favorite', 'search', 'categories', 'settings'].map(function (page) {
             var item = new Fake(); item.attributes = { 'data-page': page }; return item;
         });
     }
@@ -90,7 +93,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '3.0.0');
+assert.equal(Lampa.Manifest.plugins.version, '4.0.0');
 menu.children[0].trigger('hover:enter');
 assert.equal(pushed[0].component, 'lampa_cinema_home');
 var screen = new components.lampa_cinema_home();
@@ -110,8 +113,9 @@ assert.equal(pushed[1].id, 17);
 assert.equal(pushed[1].source, 'tmdb');
 var more = content.children[0].find('.lc-strip').children[2];
 more.trigger('hover:enter');
-assert.equal(pushed[2].component, 'category_full');
-assert.equal(pushed[2].url, 'movie/popular');
+assert.equal(pushed[2].component, 'lampa_cinema_home');
+assert.equal(pushed[2].cinema_path, 'movie/popular');
+assert.equal(pushed[1].cinema_origin, true, 'full native card is tagged for Cinema styling');
 html.find('.lc-button').trigger('hover:focus');
 controls.right();
 assert.equal(html.find('.lc-title').value, 'Second film', 'right moves the featured carousel');
@@ -158,4 +162,35 @@ closed.create();
 closed.destroy();
 callbacks.forEach(function (request) { request.success({ results: [{ id: 1, title: 'Late result' }] }); });
 assert.equal(closed.render().children[0].find('.lc-content').children.length, 0, 'late network responses cannot update a destroyed screen');
-console.log('Smoke test passed: featured carousel, catalogue, film and collection opening, failure and lifecycle.');
+
+var categories = new components.lampa_cinema_home({ cinema_page: 'categories' });
+active = categories.activity = { loader: function () {}, toggle: function () {} };
+categories.create();
+var categoriesContent = categories.render().children[0].find('.lc-content');
+var genreGrid = categoriesContent.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-grid') >= 0; })[0];
+var lgbt = genreGrid.children.filter(function (choice) { return choice.markup.indexOf('ЛГБТ') >= 0; })[0];
+assert.ok(lgbt, 'LGBT collection is available alongside genres');
+lgbt.trigger('hover:enter');
+assert.equal(pushed[pushed.length - 1].cinema_theme, 'lgbt');
+assert.equal(pushed[pushed.length - 1].cinema_type, 'movie');
+categories.destroy();
+
+var browseRequests = [];
+Lampa.Api.sources.tmdb.get = function (url, params, success) {
+    browseRequests.push({ url: url, params: params });
+    if (url === 'search/keyword') success({ results: [{ id: 501, name: 'lgbt' }, { id: 502, name: 'lgbt teen' }] });
+    else success({ total_pages: 2, results: [{ id: 42, title: 'Found film', poster_path: '/film.jpg' }] });
+};
+var browse = new components.lampa_cinema_home({ cinema_page: 'browse', cinema_theme: 'lgbt', cinema_type: 'tv', title: 'ЛГБТ' });
+active = browse.activity = { loader: function () {}, toggle: function () {} };
+browse.create();
+assert.equal(browseRequests[0].url, 'search/keyword');
+assert.equal(browseRequests[1].url, 'discover/tv');
+assert.equal(browseRequests[1].params.keywords, '501|502', 'thematic search uses TMDB keyword IDs');
+var browseContent = browse.render().children[0].find('.lc-content');
+var grid = browseContent.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-grid') >= 0 && child.markup.indexOf('lc-grid-more') < 0; })[0];
+assert.ok(grid.children[0].markup.indexOf('Found film') >= 0, 'catalogue renders returned items');
+grid.children[0].trigger('hover:enter');
+assert.equal(pushed[pushed.length - 1].component, 'full');
+browse.destroy();
+console.log('Smoke test passed: featured carousel, catalogue, native cards, LGBT categories, search parameters, failures and lifecycle.');

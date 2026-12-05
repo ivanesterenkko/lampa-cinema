@@ -1,39 +1,43 @@
 # Lampa Cinema
 
-Lampa Cinema adds a featured-film carousel and rows of film and series artwork. The on-screen navigation opens Lampa's existing film, series, favourite and search screens. The home catalogue uses Lampa's TMDB source and standard Lampa cards, so playback remains in the normal Lampa workflow. A continue-watching row appears when Lampa has eligible history; a progress bar is displayed for films when Lampa supplies a usable value.
+Интерфейс для Lampa с каталогом фильмов и сериалов, поиском, списками пользователя и управлением с пульта.
 
-## Install
+## Установка
 
-In Lampa, open **Settings → Extensions → Add plugin** and enter the short TV-friendly URL:
+В Lampa откройте **Настройки → Расширения → Добавить плагин** и введите:
 
 ```text
 https://is.gd/lampacinema
 ```
 
-Direct GitHub Pages URL:
+Прямая ссылка:
 
 ```text
 https://ivanesterenkko.github.io/lampa-cinema/lampa-cinema.js
 ```
 
-Restart Lampa, then select **Lampa Cinema** in the side menu.
+Перезапустите Lampa. Cinema откроется автоматически; если нет — выберите Lampa Cinema в боковом меню. Если плагин уже установлен, обычно достаточно перезапустить Lampa и дождаться обновления; при сохранении старой версии может понадобиться обновить расширение или очистить его кэш.
 
-## Compatibility
+## Как пользоваться
 
-- ES5 syntax for older Smart TV webviews.
-- Remote-control navigation through Lampa's `Controller` and `Navigator` APIs.
-- Namespaced styles and component IDs.
-- No changes to Lampa sources, player, search, favourites or installed extensions.
-- No direct video sources are bundled.
+- Разделы «Главная», «Фильмы», «Сериалы», «Моё», «Поиск» и «Категории» открываются внутри Cinema.
+- В категориях сначала выберите фильмы или сериалы, затем жанр. Подборка «ЛГБТ» формируется по тематическим меткам TMDB и зависит от полноты разметки и настроек источника.
+- В каталоге доступны фильтры по году, стране происхождения и минимальному рейтингу TMDB. Выбор стран и лет ограничен предложенными вариантами.
+- В меню **☰** можно отключить автозапуск, вернуть верхнюю панель, открыть настройки и перейти в обычную Lampa. Верхняя панель также сохраняется в штатной карточке фильма.
+- Карточка и воспроизведение остаются штатными: плагин не содержит источников видео. Наличие кнопок и работа установленных расширений зависят от сборки Lampa и самих расширений.
 
-The plugin has automated tests and was exercised in a browser with a Lampa build: featured carousel, catalogue loading, directional navigation, scrolling, search, favourites, full-category and film-card opening, and focus restoration. A physical TCL television and the user's particular extensions were not available, so final compatibility and playback need verification on the target TV.
+## Проверки и ограничения
 
-## Development
+Используется синтаксис ES5 и стандартные API Lampa для управления, карточек, списков и каталога. Плагин проверялся автоматическими тестами и в браузере с одной из сборок Lampa. Физический TCL Android TV и конкретные установленные у пользователя расширения не были доступны для проверки; работу пульта, источников и воспроизведения необходимо проверить на телевизоре.
+
+Используются данные и изображения TMDB. Этот продукт использует TMDB API, но не поддерживается и не сертифицирован TMDB.
+
+## Разработка
 
 ```bash
 npm test
 ```
 
-## License
+## Лицензия
 
 MIT
