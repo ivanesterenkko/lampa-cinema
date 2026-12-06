@@ -103,7 +103,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.9.1');
+assert.equal(Lampa.Manifest.plugins.version, '4.9.2');
 assert.ok(head.children[0].indexOf('Cinema Inter') >= 0, 'Cinema defines its font family');
 assert.ok(head.children[0].indexOf('body.lc-theme-active,.lc,.lc-editor-layer') >= 0, 'font styling is scoped to Cinema');
 menu.children[0].trigger('hover:enter');
@@ -140,12 +140,15 @@ assert.equal(typeof controls.back, 'function');
 screen.destroy();
 
 var movieHistory = { id: 21, title: 'Unfinished film', original_title: 'Unfinished', poster_path: '/21.jpg', source: 'tmdb' };
-var seriesHistory = { id: 22, name: 'Unfinished series', first_air_date: '2024-01-01', source: 'tmdb' };
+var seriesHistory = { id: 22, name: 'Unfinished series', original_name: 'Unfinished Series', first_air_date: '2024-01-01', backdrop_path: '/series-wide.jpg', source: 'tmdb' };
 Lampa.Favorite = {
     continues: function (type) { return type === 'movie' ? [movieHistory] : type === 'tv' ? [seriesHistory] : []; },
     get: function () { return [seriesHistory, movieHistory]; }
 };
-Lampa.Timeline = { watched: function () { return 42; } };
+Lampa.Storage = { get: function (name, fallback) { return name === 'test_timeline' ? { a: { card: 'tv_22', season: 2, episode: 3, percent: 40, time: 600, duration: 3600, updated: 10 }, b: { card: 'tv_22', season: 3, episode: 4, percent: 50, time: 1200, duration: 3600, updated: 20 } } : fallback; } };
+Lampa.Timeline = { watched: function () { return 42; }, filename: function () { return 'test_timeline'; }, link: function (card) { return { card: (card.original_name ? 'tv_' : 'movie_') + card.id }; } };
+var originalGet = Lampa.Api.sources.tmdb.get;
+Lampa.Api.sources.tmdb.get = function (url, params, success) { if (url === 'tv/22/season/3/episode/4') success({ still_path: '/episode.jpg' }); else originalGet(url, params, success); };
 var personal = new components.lampa_cinema_home();
 active = personal.activity = { loader: function () {}, toggle: function () {} };
 personal.create();
@@ -154,9 +157,16 @@ var historyCards = historyRow.find('.lc-strip').children;
 assert.ok(historyRow.markup.indexOf('Продолжить просмотр') >= 0);
 assert.ok(historyCards[0].markup.indexOf('Unfinished series') >= 0, 'history order is preserved across media types');
 assert.ok(historyCards[1].markup.indexOf('width:42%') >= 0, 'known film progress appears on the card');
+assert.ok(historyCards[0].markup.indexOf('Сезон 3 · Серия 4') >= 0, 'latest known episode is displayed');
+assert.ok(historyCards[0].markup.indexOf('Осталось 40 мин') >= 0, 'remaining time uses saved duration and position');
+assert.ok(historyCards[0].markup.indexOf('width:50%') >= 0, 'series progress is displayed');
+assert.equal(historyCards[0].find('.lc-continue-art').attr('src'), 'https://images.example//episode.jpg', 'episode artwork is used when available');
+assert.ok(historyCards[0].markup.indexOf('lc-taste-badge') < 0 && historyCards[0].markup.indexOf('lc-kind') < 0 && historyCards[0].markup.indexOf('lc-rating') < 0, 'continue cards have no decorative badges');
 personal.destroy();
+Lampa.Api.sources.tmdb.get = originalGet;
 delete Lampa.Favorite;
 delete Lampa.Timeline;
+delete Lampa.Storage;
 
 var callbacks = [];
 Lampa.Api.sources.tmdb.get = function (url, params, success, failure) { callbacks.push({ success: success, failure: failure }); };
@@ -381,17 +391,14 @@ var fullStart = {};
 stack = [{ component: 'lampa_cinema_home' }];
 listeners.full({ type: 'complite', object: { cinema_origin: true, source: 'tmdb', method: 'movie' }, body: fullBody, link: { items: [fullStart] }, data: { movie: { id: 51, title: 'Популярный фильм', poster_path: '/51.jpg' } } });
 var tasteButton = fullButtons.find('.button--play').afterItem;
-var tastePosterBadge = fullBody.find('.full-start-new__poster').children[0];
-assert.ok(tastePosterBadge.classes['is-selected'], 'poster heart reflects the preference');
+assert.equal(fullBody.find('.full-start-new__poster').children.length, 0, 'detail poster has no heart badge');
 assert.equal(tasteButton.find('span').value, 'В моих вкусах', 'card reflects taste settings');
 assert.equal(tasteButton.attr('aria-pressed'), 'true');
 tasteButton.trigger('hover:enter');
 assert.equal(tasteButton.find('span').value, 'Добавить во вкусы', 'card can remove a preference');
-assert.equal(tastePosterBadge.classes['is-selected'], false, 'poster heart updates immediately');
 assert.equal(preferences.lc_recommend_feedback.likes.length, 0);
 tasteButton.trigger('hover:enter');
 assert.equal(preferences.lc_recommend_feedback.likes[0].id, 51, 'card can restore a preference');
-assert.equal(tastePosterBadge.classes['is-selected'], true, 'poster heart becomes selected again');
 tasteButton.trigger('hover:focus');
 assert.equal(fullStart.last, tasteButton[0], 'native card retains focus for remote navigation');
 var nativeBody = new Fake();

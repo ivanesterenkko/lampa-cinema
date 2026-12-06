@@ -88,6 +88,48 @@
         return '<span class="lc-rating lc-rating--' + grade + '" aria-label="Оценка ' + formatted + ' из 10">' + formatted + '</span>';
     }
 
+    function continueDetails(card) {
+        var result = { progress: 0, season: null, episode: null, time: 0, duration: 0 }, timeline = Lampa.Timeline;
+        if (!timeline) return result;
+        var series = kind(card, 'movie') === 'tv', latest = null;
+        try {
+            if (timeline.filename && timeline.link && Lampa.Storage && Lampa.Storage.get) {
+                var link = timeline.link(card, 0, 0), entries = Lampa.Storage.get(timeline.filename(), {});
+                if (link && link.card && entries && typeof entries === 'object') Object.keys(entries).forEach(function (key) {
+                    var entry = entries[key];
+                    if (!entry || typeof entry !== 'object' || entry.card !== link.card) return;
+                    if (series && (entry.season == null || entry.episode == null || !/^\d+$/.test(String(entry.season)) || !/^\d+$/.test(String(entry.episode)))) return;
+                    if (!latest || (Number(entry.updated) || 0) > (Number(latest.updated) || 0)) latest = entry;
+                });
+            }
+            if (!latest && !series && timeline.watched && card.original_title) {
+                var value = timeline.watched(card, true);
+                latest = typeof value === 'number' ? { percent: value } : value;
+            }
+            if (!latest && series && Lampa.Storage && Lampa.Storage.get && Lampa.Utils && Lampa.Utils.hash) {
+                var history = Lampa.Storage.get('online_watched_last', {}), remembered = history && history[Lampa.Utils.hash(card.original_name || card.original_title || '')];
+                if (remembered && /^\d+$/.test(String(remembered.season)) && /^\d+$/.test(String(remembered.episode))) {
+                    result.season = Number(remembered.season); result.episode = Number(remembered.episode);
+                    if (timeline.watchedEpisode) latest = timeline.watchedEpisode(card, result.season, result.episode, true);
+                }
+            }
+            if (latest) {
+                if (series && latest.season != null && latest.episode != null) { result.season = Number(latest.season); result.episode = Number(latest.episode); }
+                result.progress = Math.max(0, Math.min(100, Number(latest.percent) || 0));
+                result.time = Math.max(0, Number(latest.time) || 0); result.duration = Math.max(0, Number(latest.duration) || 0);
+            }
+        } catch (ignore) {}
+        return result;
+    }
+    function continueCaption(info) {
+        var parts = [];
+        if (info.season != null && info.episode != null && isFinite(info.season) && isFinite(info.episode)) parts.push('Сезон ' + info.season + ' · Серия ' + info.episode);
+        var remaining = info.duration > info.time && info.time > 0 ? Math.ceil((info.duration - info.time) / 60) : 0;
+        if (remaining > 0) parts.push('Осталось ' + (remaining >= 60 ? Math.floor(remaining / 60) + ' ч ' : '') + (remaining % 60 ? remaining % 60 + ' мин' : ''));
+        else if (info.time > 0) parts.push('Просмотрено ' + Math.max(1, Math.floor(info.time / 60)) + ' мин');
+        return parts.join('  ·  ');
+    }
+
     function openCard(card, type) {
         if (!card || !card.id) return;
         Lampa.Activity.push({ component: 'full', id: card.id, method: kind(card, type), source: card.source || 'tmdb', card: card, cinema_origin: true });
@@ -165,6 +207,7 @@
             'body.lc-theme-active .settings-folder,body.lc-theme-active .settings-param{border:1px solid rgba(255,255,255,.07);border-radius:1em;background:rgba(255,255,255,.035);margin:.35em 0;box-shadow:inset 0 1px rgba(255,255,255,.04)}body.lc-theme-active .settings-folder.focus,body.lc-theme-active .settings-param.focus{background:#fff;color:#17181d}body.lc-theme-active .settings-folder.focus .settings-folder__icon{filter:brightness(0)}body.lc-theme-active .torrent-file.focus,body.lc-theme-active .torrent-serial.focus,body.lc-theme-active .online.focus{background:linear-gradient(145deg,rgba(56,60,74,.95),rgba(22,24,31,.98));color:#fff;box-shadow:0 0 0 .15em #fff}' +
             'body.lc-torrent-active .explorer__card{padding-right:1em}body.lc-torrent-active .explorer-card{padding:1.15em;border:1px solid rgba(255,255,255,.12);border-radius:1.25em;background:linear-gradient(150deg,rgba(61,65,77,.55),rgba(19,22,29,.72));box-shadow:inset 0 1px rgba(255,255,255,.1),0 .6em 1.8em rgba(0,0,0,.18)}body.lc-torrent-active .explorer-card__head-img,body.lc-torrent-active .explorer-card__head-img img{border-radius:.7em}body.lc-torrent-active .explorer-card__title{letter-spacing:-.025em;font-weight:650}body.lc-torrent-active .explorer-card__descr{color:rgba(255,255,255,.7);line-height:1.45}body.lc-torrent-active .explorer__files .torrent-filter .simple-button{border:1px solid rgba(255,255,255,.14);border-radius:1.1em;background:rgba(48,52,63,.68);box-shadow:inset 0 1px rgba(255,255,255,.07)}body.lc-torrent-active .explorer__files .torrent-filter .simple-button.focus{background:#fff;color:#14161b}body.lc-torrent-active .torrent-item{padding:1.15em 1.3em;background:linear-gradient(145deg,rgba(59,63,76,.72),rgba(23,26,34,.86));border-color:rgba(255,255,255,.14);border-radius:1em;box-shadow:inset 0 1px rgba(255,255,255,.1),0 .5em 1.4em rgba(0,0,0,.16)}body.lc-torrent-active .torrent-item__title{word-break:normal;overflow-wrap:anywhere;line-height:1.35;letter-spacing:-.01em}body.lc-torrent-active .torrent-item__details{margin-top:.8em;color:rgba(255,255,255,.68)}body.lc-torrent-active .torrent-item__size{color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.16);border-radius:.7em}body.lc-torrent-active .torrent-item__bitrate>span,body.lc-torrent-active .torrent-item__seeds>span,body.lc-torrent-active .torrent-item__grabs>span{background:rgba(255,255,255,.1);border-radius:.5em}body.lc-torrent-active .torrent-item.focus::after{border-radius:1.3em;border-width:.18em}body.lc-torrent-active .torrent-file__size,body.lc-torrent-active .torrent-serial__size{border-radius:.7em;background:rgba(255,255,255,.12)}' +
             'body.lc-detail-active .full-start-new__buttons .full-start__button span{display:none!important}body.lc-detail-active .lc-taste-button svg{fill:#9b9ba3;stroke:#9b9ba3;stroke-width:1.6}body.lc-detail-active .lc-taste-button.is-selected svg{fill:#ef6270;stroke:#ef6270}body.lc-detail-active .lc-taste-button.focus:not(.is-selected) svg{fill:#71747d;stroke:#71747d}.lc-taste-badge{position:absolute;z-index:2;left:.6em;bottom:.6em;width:2em;height:2em;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(20,21,26,.76);border:1px solid rgba(255,255,255,.2);box-shadow:0 .2em .8em rgba(0,0,0,.28)}.lc-taste-badge svg{width:1.1em;height:1.1em;fill:#9b9ba3;stroke:#9b9ba3;stroke-width:1.5}.lc-taste-badge.is-selected svg{fill:#ef6270;stroke:#ef6270}body.lc-detail-active .full-start-new__poster{position:relative}' +
+            '.lc-card--continue .lc-card__meta{font-size:.82em;line-height:1.35;color:rgba(255,255,255,.72)}.lc-card--continue .lc-progress{left:.65em;right:.65em;bottom:.5em;height:.2em;border-radius:1em;overflow:hidden;background:rgba(255,255,255,.3)}.lc-card--continue .lc-progress span{border-radius:1em}' +
             '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-nav,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
@@ -285,13 +328,18 @@
                 var date = card.release_date || card.first_air_date || '';
                 var art = options.wide && card.backdrop_path ? card.backdrop_path : (card.poster_path || card.poster || card.img);
                 var poster = image(art, options.wide ? 'w500' : 'w342');
-                var progress = 0;
-                if (options.continue && kind(card, type) === 'movie' && card.original_title && Lampa.Timeline && Lampa.Timeline.watched) {
-                    try { progress = Math.max(0, Math.min(100, Number(Lampa.Timeline.watched(card)) || 0)); } catch (ignore) {}
-                }
+                var watch = options.continue ? continueDetails(card) : null;
+                var progress = watch ? watch.progress : 0;
                 var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '');
-                var markup = '<div class="lc-card selector' + className + '"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + '<span class="lc-kind">' + (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм') + '</span>' + ratingBadge(card) + tasteBadge(card) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм')) + '</div></div>';
+                var markup = '<div class="lc-card selector' + className + '"><div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '' : '<span class="lc-kind">' + (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм') + '</span>' + ratingBadge(card) + tasteBadge(card)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
                 var item = $(markup);
+                if (watch && watch.season != null && watch.episode != null && /^\d+$/.test(String(card.id)) && (!card.source || card.source === 'tmdb' || card.source === 'cub')) {
+                    (function (target, season, episode, requestRun) {
+                        try { Lampa.Api.sources.tmdb.get('tv/' + card.id + '/season/' + season + '/episode/' + episode, {}, function (data) {
+                            if (!destroyed && runId === requestRun && data && data.still_path) target.find('.lc-continue-art').attr('src', image(data.still_path, 'w500'));
+                        }, function () {}); } catch (ignore) {}
+                    })(item, watch.season, watch.episode, runId);
+                }
                 navigationRow.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item, card, type, strip); });
                 item.on('hover:enter', function () { openCard(card, type); });
@@ -1033,7 +1081,7 @@
                     recommendationFeedback().likes.forEach(function (card) { if (card && card.id) markedKeys[recommendationKey(card)] = true; });
                     html.find('.lc-taste-badge').each(function () { var badge = $(this), marked = !!markedKeys[badge.attr('data-taste-key')]; badge.toggleClass('is-selected', marked).attr('aria-label', marked ? 'В моих вкусах' : 'Не отмечено во вкусах'); });
                 }
-            } else if (started && page === 'home') loadRecommendations();
+            } else if (started && page === 'home') { personalizedFeatured = false; load(); loadRecommendations(); }
             started = true;
             Lampa.Controller.add('content', {
                 toggle: function () { Lampa.Controller.collectionSet(scroll.render()); Lampa.Controller.collectionFocus(last || (page === 'home' ? button : navItems[navIndex]), scroll.render()); },
@@ -1084,7 +1132,7 @@
         }
         styles();
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.9.1', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.9.2', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-headless')) {
@@ -1109,13 +1157,10 @@
             if (!buttons.length || buttons.find('.lc-taste-button').length) return;
             var card = { id: movie.id, title: movie.title, name: movie.name, media_type: object.method === 'tv' ? 'tv' : kind(movie, 'movie'), poster_path: movie.poster_path, backdrop_path: movie.backdrop_path };
             var button = $('<div class="full-start__button selector lc-taste-button" role="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2 4.4 13C.3 9.1 2.8 3.8 7.1 3.8c2.1 0 3.7 1.1 4.9 2.7 1.2-1.6 2.8-2.7 4.9-2.7 4.3 0 6.8 5.3 2.7 9.2Z"/></svg><span></span></div>');
-            var poster = event.body.find('.full-start-new__poster'), badge = $(tasteBadge(card));
-            if (poster.length && !poster.find('.lc-taste-badge').length) poster.append(badge);
             function renderState() {
                 var marked = tasteMarked(card);
                 button.toggleClass('is-selected', marked).attr('aria-pressed', marked ? 'true' : 'false').attr('aria-label', marked ? 'В моих вкусах' : 'Добавить во вкусы');
                 button.find('span').text(marked ? 'В моих вкусах' : 'Добавить во вкусы');
-                badge.toggleClass('is-selected', marked).attr('aria-label', marked ? 'В моих вкусах' : 'Не отмечено во вкусах');
             }
             button.on('hover:focus', function () { if (event.link && event.link.items && event.link.items[0]) event.link.items[0].last = button[0]; });
             button.on('hover:enter', function () { updateTaste(card); renderState(); });
@@ -1138,7 +1183,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.9.1 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.9.2 ready');
     }
 
     function boot() {
