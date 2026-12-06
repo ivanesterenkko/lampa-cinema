@@ -1119,10 +1119,33 @@
         return !!(event && (event.component === ID || (event.object && event.object.cinema_origin)));
     }
 
+    function allowCinemaCardLookup() {
+        if (!Lampa.Api || typeof Lampa.Api.full !== 'function') return;
+        var original = Lampa.Api.full;
+        if (original.lcCardLookup) return;
+        function lookup(params) {
+            var settings = window.lampa_settings, entries = settings && settings.dcma;
+            if (!params || !params.cinema_origin || !Array.isArray(entries)) return original.apply(this, arguments);
+            var filtered = entries.filter(function (entry) {
+                return !entry || String(entry.id) !== String(params.id) || entry.cat !== params.method;
+            });
+            if (filtered.length === entries.length) return original.apply(this, arguments);
+            try {
+                settings.dcma = filtered;
+                return original.apply(this, arguments);
+            } finally {
+                if (settings.dcma === filtered) settings.dcma = entries;
+            }
+        }
+        lookup.lcCardLookup = true;
+        Lampa.Api.full = lookup;
+    }
+
     function init() {
         if (started || window.lampaCinemaStarted) return;
         started = true;
         window.lampaCinemaStarted = true;
+        allowCinemaCardLookup();
         if (Lampa.Storage && Lampa.Storage.set && !Lampa.Storage.get('lc_tabs_search_migrated', false)) {
             var oldLayout = layout();
             if (Array.isArray(oldLayout.tabs_order)) {
@@ -1133,7 +1156,7 @@
         }
         styles();
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.9.3', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.9.4', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-headless')) {
@@ -1184,7 +1207,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.9.3 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.9.4 ready');
     }
 
     function boot() {

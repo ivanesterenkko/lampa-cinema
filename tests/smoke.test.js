@@ -81,6 +81,7 @@ var Lampa = {
     Manifest: {},
     Scroll: Scroll,
     Api: {
+        full: function (params) { return context.window.lampa_settings.dcma.some(function (entry) { return entry.id === params.id && entry.cat === params.method; }); },
         img: function (value) { return 'https://images.example/' + value; },
         sources: { tmdb: { get: function (url, params, success) {
             requests.push(url);
@@ -95,7 +96,7 @@ var Lampa = {
 };
 var context = {
     Lampa: Lampa, $: $, document: { getElementById: function () { return null; }, body: { classList: { contains: function (name) { return !!(body.classes && body.classes[name]); } } } },
-    window: { appready: true, Lampa: Lampa, console: console }, console: console,
+    window: { appready: true, Lampa: Lampa, console: console, lampa_settings: { dcma: [{ cat: 'tv', id: 123 }, { cat: 'movie', id: 456 }] } }, console: console,
     Navigator: { focus: function () {} },
     setTimeout: function (fn, delay) { if (delay < 12000) fn(); return 1; }, clearTimeout: function () {}
 };
@@ -103,7 +104,11 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.9.3');
+assert.equal(Lampa.Manifest.plugins.version, '4.9.4');
+var restrictions = context.window.lampa_settings.dcma;
+assert.equal(Lampa.Api.full({ id: 123, method: 'tv', cinema_origin: true }), false, 'Cinema card lookup passes the local list check');
+assert.strictEqual(context.window.lampa_settings.dcma, restrictions, 'the original restriction list is restored');
+assert.equal(Lampa.Api.full({ id: 123, method: 'tv' }), true, 'ordinary Lampa lookups are unaffected');
 assert.ok(head.children[0].indexOf('Cinema Inter') >= 0, 'Cinema defines its font family');
 assert.ok(head.children[0].indexOf('body.lc-theme-active,.lc,.lc-editor-layer') >= 0, 'font styling is scoped to Cinema');
 menu.children[0].trigger('hover:enter');
