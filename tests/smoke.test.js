@@ -101,7 +101,9 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.4.2');
+assert.equal(Lampa.Manifest.plugins.version, '4.5.0');
+assert.ok(head.children[0].indexOf('Cinema Inter') >= 0, 'Cinema defines its font family');
+assert.ok(head.children[0].indexOf('body.lc-theme-active,.lc,.lc-editor-layer') >= 0, 'font styling is scoped to Cinema');
 menu.children[0].trigger('hover:enter');
 assert.equal(pushed[0].component, 'lampa_cinema_home');
 var screen = new components.lampa_cinema_home();

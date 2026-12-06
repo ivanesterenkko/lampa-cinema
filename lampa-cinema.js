@@ -74,6 +74,9 @@
     function styles() {
         if (document.getElementById('lampa-cinema-styles')) return;
         var css = '' +
+            '@font-face{font-family:"Cinema Inter";src:url("https://ivanesterenkko.github.io/lampa-cinema/assets/fonts/Inter-Regular.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}' +
+            '@font-face{font-family:"Cinema Inter";src:url("https://ivanesterenkko.github.io/lampa-cinema/assets/fonts/Inter-SemiBold.woff2") format("woff2");font-style:normal;font-weight:600;font-display:swap}' +
+            '@font-face{font-family:"Cinema Inter";src:url("https://ivanesterenkko.github.io/lampa-cinema/assets/fonts/Inter-Bold.woff2") format("woff2");font-style:normal;font-weight:700;font-display:swap}' +
             'body.lc-shell-active .head{display:none!important}body.lc-shell-active .wrap__content{padding-top:0!important}' +
             'body.lc-detail-active .full-start-new__title{letter-spacing:-.03em}body.lc-detail-active .full-start-new__button{border-radius:.65em}' +
             '.lampa-cinema-menu .menu__ico svg{width:1.55em;height:1.55em}' +
@@ -131,6 +134,7 @@
             '.lc-editor-layer{position:fixed;inset:0;z-index:110;display:flex;align-items:center;justify-content:center;padding:2em;background:rgba(2,3,6,.58);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}.lc-editor-panel{width:42em;max-width:92vw;max-height:88vh;display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.19);border-radius:1.7em;background:linear-gradient(145deg,rgba(42,45,56,.96),rgba(19,21,28,.97));box-shadow:inset 0 1px rgba(255,255,255,.12),0 1.8em 5em rgba(0,0,0,.5);overflow:hidden}.lc-editor-head{padding:1.7em 1.8em .8em}.lc-editor-title{font-size:1.8em;font-weight:700;letter-spacing:-.03em}.lc-editor-hint{margin-top:.45em;color:rgba(255,255,255,.58);font-size:.8em;line-height:1.4}.lc-editor-scroll{min-height:0;overflow:hidden;padding:.25em 1.1em 1.2em}.lc-editor-row{display:flex;align-items:center;gap:.45em;min-height:3.55em;padding:.35em .45em .35em 1em;border-radius:1em}.lc-editor-row:nth-child(even){background:rgba(255,255,255,.045)}.lc-editor-name{flex:1;min-width:0;font-size:1.05em;line-height:1.3}.lc-editor-row.is-hidden .lc-editor-name{color:rgba(255,255,255,.46)}.lc-editor-control{width:2.7em;height:2.7em;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:.75em;background:rgba(255,255,255,.055);font-size:1em;font-weight:650;cursor:pointer}.lc-editor-control.is-disabled{opacity:.3}.lc-editor-control.focus,.lc-editor-control:hover{background:#f5f6fa;color:#15161c;box-shadow:0 .25em .8em rgba(0,0,0,.25)}.lc-editor-control svg{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}body.lc-reduce-blur .lc-editor-layer{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.78)}' +
             '.lc-editor-layer{top:0;right:0;bottom:0;left:0}.lc-editor-scroll{height:60vh;max-height:30em}.lc-editor-scroll>.scroll{height:100%}.lc-search-bar{margin-bottom:.75em}.lc-search-input{padding:.48em .7em;border-radius:.72em;background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.1)}.lc-search-keyrow--actions .lc-search-key{min-height:2.35em;font-weight:600;border-radius:.65em;background:rgba(255,255,255,.07)}.lc-search-keyrow--actions .lc-search-key.focus,.lc-search-keyrow--actions .lc-search-key:hover{background:#f5f6fa;color:#101116}' +
             '.lc-rating{position:absolute;top:.55em;right:.55em;z-index:1;min-width:2.4em;padding:.35em .55em;text-align:center;border:1px solid rgba(255,255,255,.3);border-radius:.7em;color:#fff;font-size:.7em;font-weight:700;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.7);box-shadow:inset 0 1px rgba(255,255,255,.15),0 .2em .6em rgba(0,0,0,.3)}.lc-rating--high{background:linear-gradient(135deg,rgba(49,135,102,.9),rgba(17,69,67,.94))}.lc-rating--mid{background:linear-gradient(135deg,rgba(161,124,57,.92),rgba(89,59,38,.96))}.lc-rating--low{background:linear-gradient(135deg,rgba(153,81,91,.92),rgba(82,40,55,.96))}' +
+            'body.lc-theme-active,.lc,.lc-editor-layer{font-family:-apple-system,BlinkMacSystemFont,"Cinema Inter",Roboto,"Segoe UI",Arial,sans-serif}.lc input,.lc button,.lc-editor-layer button{font-family:inherit}.lc-title{font-weight:700;letter-spacing:-.035em;line-height:1.1;max-height:2.2em}.lc-page-title,.lc-editor-title{font-weight:700;letter-spacing:-.035em;line-height:1.12}.lc-row__title,.lc-category-grid .lc-choice__label{font-weight:600;letter-spacing:-.02em}.lc-card__title{font-weight:600;line-height:1.35;max-height:2.7em}.lc-nav__item{font-weight:600;letter-spacing:-.01em}.lc-editor-name{line-height:1.4}.lc-kind,.lc-rating{font-weight:600;letter-spacing:0}' +
             '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (prefers-reduced-motion:reduce){.lc-nav,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
@@ -918,7 +922,7 @@
         backButton.on('click', function () { Lampa.Activity.backward(); });
         $('body').append(backButton);
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.4.2', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.5.0', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-detail-headless')) {
@@ -951,7 +955,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.4.2 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.5.0 ready');
     }
 
     function boot() {
