@@ -195,7 +195,7 @@
             '.lc-hero__pagination{position:absolute;right:3.2em;bottom:2.6em;display:flex;align-items:center;gap:.42em;color:rgba(255,255,255,.8);font-size:.9em}.lc-dot{width:.42em;height:.42em;border-radius:50%;background:rgba(255,255,255,.38)}.lc-dot.active{background:#fff}' +
             '.lc-content{position:relative;margin-top:-.1em;padding:0 0 0 3.2em}.lc-row{margin:0 0 1.5em}' +
             '.lc-row__title{font-size:1.36em;font-weight:700;letter-spacing:-.015em;margin:0 0 .65em}' +
-            '.lc-strip{overflow:hidden;padding:.3em .1em 1em;white-space:nowrap;scroll-behavior:auto}' +
+            '.lc-strip{overflow:hidden;padding:.55em .65em 1em;white-space:nowrap;scroll-behavior:auto}' +
             '.lc-card{display:inline-block;vertical-align:top;white-space:normal;width:10.1em;margin-right:.95em;position:relative;transition:transform .16s ease;transform-origin:center center}' +
             '.lc-poster{position:relative;width:100%;height:15.15em;border-radius:.6em;overflow:hidden;background:#20232b;box-shadow:0 .4em 1.3em rgba(0,0,0,.25);border:.12em solid transparent}' +
             '.lc-poster img{display:block;width:100%;height:100%;object-fit:cover}.lc-card.focus{transform:scale(1.055);z-index:2}' +
@@ -1226,7 +1226,7 @@
         }
         styles();
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.9.7', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.9.8', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-headless')) {
@@ -1277,7 +1277,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.9.7 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.9.8 ready');
     }
 
     function boot() {
