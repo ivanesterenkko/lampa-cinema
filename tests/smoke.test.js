@@ -101,7 +101,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.4.0');
+assert.equal(Lampa.Manifest.plugins.version, '4.4.1');
 menu.children[0].trigger('hover:enter');
 assert.equal(pushed[0].component, 'lampa_cinema_home');
 var screen = new components.lampa_cinema_home();
@@ -273,6 +273,8 @@ var search = new components.lampa_cinema_home({ cinema_page: 'search' });
 active = search.activity = { loader: function () {}, toggle: function () {} };
 search.create();
 var searchContent = search.render().children[0].find('.lc-content');
+assert.ok(searchContent.children[0].indexOf('lc-search-privacy') < 0, 'search screen does not show the explanatory notice');
+assert.equal(searchContent.find('.lc-search-keyboard').children[4].children.length, 7, 'last row contains only letters and punctuation');
 var searchInput = searchContent.find('.lc-search-input');
 searchInput.val('в'); searchInput.trigger('input');
 searchInput.val('во'); searchInput.trigger('input');
