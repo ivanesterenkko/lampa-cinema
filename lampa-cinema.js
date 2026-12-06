@@ -58,6 +58,23 @@
         return card.media_type === 'tv' || card.type === 'tv' || card.first_air_date || card.name || card.number_of_seasons ? 'tv' : (fallback || 'movie');
     }
 
+    function recommendationFeedback() {
+        var value = Lampa.Storage ? Lampa.Storage.get('lc_recommend_feedback', {}) : {};
+        if (!value || typeof value !== 'object') value = {};
+        return { likes: Array.isArray(value.likes) ? value.likes.slice(0, 100) : [], hidden: Array.isArray(value.hidden) ? value.hidden.slice(0, 200) : [] };
+    }
+    function recommendationKey(card) { return kind(card, 'movie') + ':' + String(card.id); }
+    function changedTaste() { Lampa.Storage.set('lc_taste_revision', Number(Lampa.Storage.get('lc_taste_revision', 0)) + 1); }
+    function tasteMarked(card) { var key = recommendationKey(card); return recommendationFeedback().likes.some(function (item) { return item && recommendationKey(item) === key; }); }
+    function updateTaste(card) {
+        var feedback = recommendationFeedback(), key = recommendationKey(card), liked = tasteMarked(card);
+        feedback.likes = feedback.likes.filter(function (item) { return item && recommendationKey(item) !== key; });
+        if (!liked) feedback.likes.unshift({ id: card.id, title: card.title, name: card.name, media_type: kind(card, 'movie'), poster_path: card.poster_path, backdrop_path: card.backdrop_path, source: 'tmdb' });
+        feedback.hidden = feedback.hidden.filter(function (entry) { return entry !== key; });
+        Lampa.Storage.set('lc_recommend_feedback', feedback); changedTaste();
+        return !liked;
+    }
+
     function ratingBadge(card) {
         var value = Number(card && card.vote_average);
         if (!isFinite(value) || value <= 0 || value > 10 || card.vote_count === 0) return '';
@@ -141,6 +158,7 @@
             'body.lc-theme-active,.lc,.lc-editor-layer{font-family:-apple-system,BlinkMacSystemFont,"Cinema Inter",Roboto,"Segoe UI",Arial,sans-serif}.lc input,.lc button,.lc-editor-layer button{font-family:inherit}.lc-title{font-weight:700;letter-spacing:-.035em;line-height:1.1;max-height:2.2em}.lc-page-title,.lc-editor-title{font-weight:700;letter-spacing:-.035em;line-height:1.12}.lc-row__title,.lc-category-grid .lc-choice__label{font-weight:600;letter-spacing:-.02em}.lc-card__title{font-weight:600;line-height:1.35;max-height:2.7em}.lc-nav__item{font-weight:600;letter-spacing:-.01em}.lc-editor-name{line-height:1.4}.lc-kind,.lc-rating{font-weight:600;letter-spacing:0}' +
             '.lc-recommendations .lc-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:2em 1.4em}.lc-rec-reason{font-size:.76em;line-height:1.4;color:rgba(255,255,255,.62);margin-top:.4em}.lc-rec-hint{max-width:65em;margin:0 3em 1.2em 0;color:rgba(255,255,255,.58);font-size:.8em;line-height:1.45}body.lc-theme-active .torrent-file,body.lc-theme-active .torrent-serial,body.lc-theme-active .online{border:1px solid rgba(255,255,255,.12);border-radius:1em;background:linear-gradient(145deg,rgba(56,60,74,.68),rgba(22,24,31,.85));box-shadow:inset 0 1px rgba(255,255,255,.08)}body.lc-theme-active .torrent-file.focus,body.lc-theme-active .torrent-serial.focus,body.lc-theme-active .online.focus{background:#f5f6fa;color:#17181d}body.lc-theme-active .torrent-filter{border-radius:1em}body.lc-theme-active .torrent-item{margin-bottom:.55em;box-shadow:inset 0 1px rgba(255,255,255,.07)}' +
             'body.lc-theme-active .settings-folder,body.lc-theme-active .settings-param{border:1px solid rgba(255,255,255,.07);border-radius:1em;background:rgba(255,255,255,.035);margin:.35em 0;box-shadow:inset 0 1px rgba(255,255,255,.04)}body.lc-theme-active .settings-folder.focus,body.lc-theme-active .settings-param.focus{background:#fff;color:#17181d}body.lc-theme-active .settings-folder.focus .settings-folder__icon{filter:brightness(0)}body.lc-theme-active .torrent-file.focus,body.lc-theme-active .torrent-serial.focus,body.lc-theme-active .online.focus{background:linear-gradient(145deg,rgba(56,60,74,.95),rgba(22,24,31,.98));color:#fff;box-shadow:0 0 0 .15em #fff}' +
+            'body.lc-detail-active .full-start-new__buttons .lc-taste-button span{display:inline!important;white-space:nowrap;font-size:.8em;margin-top:0}body.lc-detail-active .lc-taste-button svg{fill:none;stroke:currentColor;stroke-width:1.8}body.lc-detail-active .lc-taste-button.is-selected svg{fill:currentColor}body.lc-detail-active .lc-taste-button.is-selected:not(.focus){background:rgba(143,178,214,.28);border-color:rgba(210,231,255,.55)}' +
             '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-nav,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
@@ -498,23 +516,11 @@
             if (!count) content.append('<div class="lc-message">Все категории скрыты. Их можно вернуть в настройках Cinema.</div>');
             if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();
         }
-        function recommendationFeedback() {
-            var value = Lampa.Storage ? Lampa.Storage.get('lc_recommend_feedback', {}) : {};
-            if (!value || typeof value !== 'object') value = {};
-            return { likes: Array.isArray(value.likes) ? value.likes.slice(0, 100) : [], hidden: Array.isArray(value.hidden) ? value.hidden.slice(0, 200) : [] };
-        }
-        function recommendationKey(card) { return kind(card, 'movie') + ':' + String(card.id); }
-        function changedTaste() { Lampa.Storage.set('lc_taste_revision', Number(Lampa.Storage.get('lc_taste_revision', 0)) + 1); }
         function toggleTaste(card, item) {
-            var feedback = recommendationFeedback(), key = recommendationKey(card);
-            var liked = feedback.likes.some(function (item) { return item && recommendationKey(item) === key; });
-            feedback.likes = feedback.likes.filter(function (item) { return item && recommendationKey(item) !== key; });
-            if (!liked) feedback.likes.unshift({ id: card.id, title: card.title, name: card.name, media_type: kind(card, 'movie'), poster_path: card.poster_path, backdrop_path: card.backdrop_path, source: 'tmdb' });
-            feedback.hidden = feedback.hidden.filter(function (entry) { return entry !== key; });
-            Lampa.Storage.set('lc_recommend_feedback', feedback); changedTaste();
-            card._lc_reason = liked ? 'Нажмите OK, если нравится' : '✓ Нравится';
+            var liked = updateTaste(card);
+            card._lc_reason = liked ? '✓ Нравится' : 'Нажмите OK, если нравится';
             if (item) item.find('.lc-rec-reason').text(card._lc_reason);
-            if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(liked ? 'Убрано из интересов' : 'Добавлено в интересы');
+            if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(liked ? 'Добавлено в интересы' : 'Убрано из интересов');
         }
         function recommendationSettings() {
             var enabled = setting('lc_recommend_personal');
@@ -1068,7 +1074,7 @@
         backButton.on('click', function () { Lampa.Activity.backward(); });
         $('body').append(backButton);
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.7.0', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.8.0', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-detail-headless')) {
@@ -1085,6 +1091,23 @@
                 if (Lampa.Activity.active() === initial) Lampa.Activity.replace({ component: ID, title: 'Lampa Cinema', page: 1 }, true);
             }, 0);
         }
+        Lampa.Listener.follow('full', function (event) {
+            if (!event || event.type !== 'complite' || !inCinemaContext(event) || !event.body || !event.data || !event.data.movie) return;
+            var movie = event.data.movie, object = event.object || {}, source = object.source || movie.source || 'tmdb';
+            if (!/^\d+$/.test(String(movie.id || '')) || (source !== 'tmdb' && source !== 'cub') || !(movie.title || movie.name)) return;
+            var buttons = event.body.find('.full-start-new__buttons');
+            if (!buttons.length || buttons.find('.lc-taste-button').length) return;
+            var card = { id: movie.id, title: movie.title, name: movie.name, media_type: object.method === 'tv' ? 'tv' : kind(movie, 'movie'), poster_path: movie.poster_path, backdrop_path: movie.backdrop_path };
+            var button = $('<div class="full-start__button selector lc-taste-button" role="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2 4.4 13C.3 9.1 2.8 3.8 7.1 3.8c2.1 0 3.7 1.1 4.9 2.7 1.2-1.6 2.8-2.7 4.9-2.7 4.3 0 6.8 5.3 2.7 9.2Z"/></svg><span></span></div>');
+            function renderState() {
+                var marked = tasteMarked(card);
+                button.toggleClass('is-selected', marked).attr('aria-pressed', marked ? 'true' : 'false');
+                button.find('span').text(marked ? 'В моих вкусах' : 'Добавить во вкусы');
+            }
+            button.on('hover:focus', function () { if (event.link && event.link.items && event.link.items[0]) event.link.items[0].last = button[0]; });
+            button.on('hover:enter', function () { updateTaste(card); renderState(); });
+            renderState(); buttons.append(button);
+        });
         Lampa.Listener.follow('activity', function (event) {
             if (event.type !== 'start') return;
             var cinema = event.component === ID;
@@ -1101,7 +1124,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.7.0 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.8.0 ready');
     }
 
     function boot() {
