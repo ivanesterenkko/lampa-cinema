@@ -61,6 +61,7 @@ function $(arg) {
 
 var requests = [];
 var pushed = [];
+var replaced = [];
 var components = {};
 var listeners = {};
 var controllerListeners = {};
@@ -68,11 +69,14 @@ var toggles = [];
 var active;
 var controls;
 var scrollOptions;
+var lastScrollUpdate;
+var lastCollectionFocus;
+var lastNavigationFocus;
 function Scroll(options) { this.root = new Fake(); scrollOptions = options; }
 Scroll.prototype.render = function () { return this.root; };
 Scroll.prototype.append = function (value) { this.root.append(value); };
 Scroll.prototype.minus = function () {};
-Scroll.prototype.update = function () {};
+Scroll.prototype.update = function (element, center) { lastScrollUpdate = { element: element, center: center }; };
 Scroll.prototype.clear = function () { this.root.empty(); };
 Scroll.prototype.destroy = function () {};
 var Lampa = {
@@ -91,20 +95,20 @@ var Lampa = {
             ] });
         } } }
     },
-    Activity: { push: function (item) { pushed.push(item); }, active: function () { return active === null ? undefined : { activity: active }; }, backward: function () {} },
-    Controller: { listener: { follow: function (name, callback) { controllerListeners[name] = callback; } }, add: function (name, object) { controls = object; }, toggle: function (name) { toggles.push(name); }, collectionSet: function () {}, collectionFocus: function () {} }
+    Activity: { push: function (item) { pushed.push(item); }, replace: function (item, clear) { replaced.push({ item: item, clear: clear }); }, active: function () { return active === null ? undefined : { activity: active }; }, backward: function () {} },
+    Controller: { listener: { follow: function (name, callback) { controllerListeners[name] = callback; } }, add: function (name, object) { controls = object; }, toggle: function (name) { toggles.push(name); }, collectionSet: function () {}, collectionFocus: function (item) { lastCollectionFocus = item; } }
 };
 var context = {
     Lampa: Lampa, $: $, document: { getElementById: function () { return null; }, body: { classList: { contains: function (name) { return !!(body.classes && body.classes[name]); } } } },
     window: { appready: true, Lampa: Lampa, console: console, lampa_settings: { dcma: [{ cat: 'tv', id: 123 }, { cat: 'movie', id: 456 }] } }, console: console,
-    Navigator: { focus: function () {} },
+    Navigator: { focus: function (item) { lastNavigationFocus = item; } },
     setTimeout: function (fn, delay) { if (delay < 12000) fn(); return 1; }, clearTimeout: function () {}
 };
 var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf8');
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.9.5');
+assert.equal(Lampa.Manifest.plugins.version, '4.9.6');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -134,6 +138,18 @@ screen.pause();
 screen.start();
 assert.equal(requests.length, 18, 'returning after a pause refreshes the home screen');
 var firstCard = content.children[0].find('.lc-strip').children[0];
+firstCard.trigger('hover:focus');
+assert.equal(lastScrollUpdate.center, true, 'focused cards are centered with breathing room');
+var testNav = html.find('.lc-nav__item').items;
+testNav[0].trigger('hover:focus');
+controls.right();
+assert.equal(replaced[0].item.cinema_page, 'search', 'right immediately changes the active tab');
+assert.equal(replaced[0].item.cinema_nav_focus, true, 'the new page keeps focus in the navigation');
+assert.equal(replaced[0].item.cinema_transition, 'next');
+assert.equal(replaced[0].clear, true, 'tab navigation does not add a page to history');
+testNav[6].trigger('hover:focus');
+controls.left();
+assert.equal(replaced[1].item.cinema_page, 'favorite', 'left from the menu switches tabs');
 firstCard.trigger('hover:enter');
 assert.equal(pushed[1].component, 'full');
 assert.equal(pushed[1].id, 17);
@@ -151,6 +167,11 @@ assert.equal(html.find('.lc-title').value, 'Test film', 'left returns to the pre
 assert.equal(typeof controls.down, 'function');
 assert.equal(typeof controls.back, 'function');
 screen.destroy();
+var navFocusedPage = new components.lampa_cinema_home({ cinema_page: 'search', cinema_nav_focus: true, cinema_transition: 'next' });
+active = navFocusedPage.activity = { loader: function () {}, toggle: function () {} };
+navFocusedPage.create(); navFocusedPage.start(); controls.toggle();
+assert.strictEqual(lastCollectionFocus, navFocusedPage.render().children[0].find('.lc-nav__item').items[1], 'new tab starts with focus on its selected navigation item');
+navFocusedPage.destroy();
 
 var movieHistory = { id: 21, title: 'Unfinished film', original_title: 'Unfinished', poster_path: '/21.jpg', source: 'tmdb' };
 var seriesHistory = { id: 22, name: 'Unfinished series', original_name: 'Unfinished Series', first_air_date: '2024-01-01', backdrop_path: '/series-wide.jpg', source: 'tmdb' };
