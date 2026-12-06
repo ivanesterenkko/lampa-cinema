@@ -101,7 +101,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.8.0');
+assert.equal(Lampa.Manifest.plugins.version, '4.9.0');
 assert.ok(head.children[0].indexOf('Cinema Inter') >= 0, 'Cinema defines its font family');
 assert.ok(head.children[0].indexOf('body.lc-theme-active,.lc,.lc-editor-layer') >= 0, 'font styling is scoped to Cinema');
 menu.children[0].trigger('hover:enter');
@@ -219,8 +219,13 @@ assert.equal(toggles[toggles.length - 1], 'full_start', 'a hidden header returns
 stack.push({ component: 'external_source' });
 listeners.activity({ type: 'start', component: 'external_source', object: stack[2] });
 assert.equal(body.classes['lc-theme-active'], true, 'Cinema theme follows source screens in the Cinema activity stack');
+stack.push({ component: 'torrents' });
+listeners.activity({ type: 'start', component: 'torrents', object: stack[3] });
+assert.equal(body.classes['lc-torrent-active'], true, 'torrent styling is enabled within Cinema');
+listeners.activity({ type: 'start', component: 'full', object: stack[1] });
+assert.equal(body.classes['lc-torrent-active'], false, 'torrent styling is removed on leaving the torrent page');
 stack.push({ component: 'main', cinema_native: true });
-listeners.activity({ type: 'start', component: 'main', object: stack[3] });
+listeners.activity({ type: 'start', component: 'main', object: stack[4] });
 assert.equal(body.classes['lc-theme-active'], false, 'ordinary Lampa exits the Cinema theme');
 var preferences = { lc_layout: { category_columns: 3, genres_hidden: ['Комедии'], genres_order: ['ЛГБТ', 'Боевики'], rows_order: ['movie/top_rated', 'movie/popular'], rows_hidden: ['movie/now_playing'], tabs_order: ['tv', 'home'], tabs_hidden: ['search'] } };
 Lampa.Storage = { get: function (name, fallback) { return Object.prototype.hasOwnProperty.call(preferences, name) ? preferences[name] : fallback; }, set: function (name, value) { preferences[name] = value; } };
