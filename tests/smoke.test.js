@@ -39,7 +39,7 @@ Fake.prototype.find = function (name) {
     }
     if (!this.elements[name]) {
         this.elements[name] = new Fake();
-        if (name === '.lc-nav__item') this.elements[name].items = ['home', 'movie', 'tv', 'favorite', 'search', 'categories', 'settings'].map(function (page) {
+        if (name === '.lc-nav__item') this.elements[name].items = ['home', 'search', 'categories', 'movie', 'tv', 'favorite', 'settings'].map(function (page) {
             var item = new Fake(); item.attributes = { 'data-page': page }; return item;
         });
     }
@@ -101,7 +101,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.5.0');
+assert.equal(Lampa.Manifest.plugins.version, '4.6.0');
 assert.ok(head.children[0].indexOf('Cinema Inter') >= 0, 'Cinema defines its font family');
 assert.ok(head.children[0].indexOf('body.lc-theme-active,.lc,.lc-editor-layer') >= 0, 'font styling is scoped to Cinema');
 menu.children[0].trigger('hover:enter');
@@ -112,12 +112,12 @@ screen.create();
 assert.equal(scrollOptions.mask, false, 'Cinema has no masked top and bottom bands');
 assert.equal(scrollOptions.nopadding, true, 'Cinema removes built-in scroll padding');
 screen.start();
-assert.equal(requests.length, 5, 'five catalogue rows are requested');
+assert.equal(requests.length, 9, 'nine catalogue rows are requested');
 assert.equal(requests[0], 'movie/popular');
 assert.equal(requests[2], 'tv/popular');
 var html = screen.render().children[0];
 var content = html.find('.lc-content');
-assert.equal(content.children.length, 5, 'all successful catalogue rows appear');
+assert.equal(content.children.length, 9, 'all successful catalogue rows appear');
 var firstCard = content.children[0].find('.lc-strip').children[0];
 firstCard.trigger('hover:enter');
 assert.equal(pushed[1].component, 'full');
@@ -161,7 +161,7 @@ Lampa.Api.sources.tmdb.get = function (url, params, success, failure) { callback
 var offline = new components.lampa_cinema_home();
 active = offline.activity = { loader: function () {}, toggle: function () {} };
 offline.create();
-assert.equal(callbacks.length, 5, 'all catalogue requests start without serial timeouts');
+assert.equal(callbacks.length, 9, 'all catalogue requests start without serial timeouts');
 callbacks.forEach(function (request) { request.failure(); });
 var offlineContent = offline.render().children[0].find('.lc-content');
 assert.ok(offlineContent.children[0].indexOf('Не удалось загрузить каталог') >= 0, 'network errors produce a visible retry state');
@@ -246,7 +246,7 @@ var customRows = customHome.render().children[0].find('.lc-content').children;
 assert.ok(customRows[0].markup.indexOf('Высоко оценённые фильмы') >= 0, 'saved home row order is applied');
 assert.ok(!customRows.some(function (row) { return row.markup && row.markup.indexOf('Новинки кино') >= 0; }), 'hidden home rows are not rendered');
 customHome.destroy();
-preferences.lc_layout.rows_hidden = ['__continue', 'movie/popular', 'movie/now_playing', 'tv/popular', 'movie/top_rated', 'discover/movie?with_genres=10751'];
+preferences.lc_layout.rows_hidden = ['__continue', 'movie/popular', 'movie/now_playing', 'tv/popular', 'movie/top_rated', 'discover/movie?with_genres=10751', 'trending/movie/week', 'tv/top_rated', 'discover/movie?with_genres=35', 'discover/movie?with_genres=99'];
 var emptyHome = new components.lampa_cinema_home();
 active = emptyHome.activity = { loader: function () {}, toggle: function () {} };
 emptyHome.create();
@@ -300,6 +300,10 @@ active = editorScreen.activity = { loader: function () {}, toggle: function () {
 editorScreen.create(); editorScreen.start();
 var settingsNav = editorScreen.render().children[0].find('.lc-nav__item').items[6];
 settingsNav.trigger('hover:enter');
+assert.ok(lastSelect.items.some(function (item) { return item.action === 'recommendations'; }), 'recommendations are available in the Cinema menu');
+lastSelect.onSelect({ action: 'recommendations' });
+assert.equal(pushed[pushed.length - 1].cinema_page, 'recommendations', 'menu opens recommendations');
+settingsNav.trigger('hover:enter');
 lastSelect.onSelect({ action: 'layout' });
 lastSelect.onSelect({ action: 'rows' });
 var editor = body.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-editor-layer') >= 0; }).pop();
@@ -316,4 +320,46 @@ assert.ok(preferences.lc_layout.rows_hidden.indexOf('movie/popular') < 0, 'visib
 controls.back();
 assert.equal(lastSelect.title, 'Настроить Cinema', 'back returns to the layout menu');
 editorScreen.destroy();
+
+var recCalls = [], favoriteReads = [];
+preferences.lc_recommend_personal = true;
+preferences.lc_recommend_feedback = { likes: [], hidden: ['movie:90'] };
+Lampa.Favorite = { get: function (options) {
+    favoriteReads.push(options.type);
+    if (options.type === 'like') return [{ id: 11, title: 'Любимый фильм', source: 'tmdb' }];
+    if (options.type === 'book') return [{ id: 20, title: 'Чужой каталог', source: 'foreign' }];
+    if (options.type === 'history') return [{ id: 22, name: 'Просмотренный сериал', first_air_date: '2024', source: 'tmdb' }];
+    return [];
+} };
+Lampa.Api.sources.tmdb.get = function (url, params, success, failure) { recCalls.push({ url: url, success: success, failure: failure }); };
+var recScreen = new components.lampa_cinema_home({ cinema_page: 'recommendations' });
+active = recScreen.activity = { loader: function () {}, toggle: function () {} };
+recScreen.create();
+assert.deepEqual(recCalls.map(function (call) { return call.url; }), ['movie/11/recommendations', 'tv/22/recommendations'], 'only known TMDB identifiers are used as recommendation seeds');
+recCalls[0].success({ results: [{ id: 70, title: 'Найденный фильм', poster_path: '/70.jpg' }, { id: 11, title: 'Любимый фильм', poster_path: '/11.jpg' }, { id: 90, title: 'Скрытый фильм', poster_path: '/90.jpg' }] });
+recCalls[1].success({ results: [{ id: 80, name: 'Найденный сериал', poster_path: '/80.jpg' }] });
+var recContent = recScreen.render().children[0].find('.lc-content');
+var recArea = recContent.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-rec-results') >= 0; })[0];
+var recGrid = recArea.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-grid') >= 0; })[0];
+assert.equal(recGrid.children.length, 2, 'recommendations omit known and hidden titles');
+assert.ok(recGrid.children[0].markup.indexOf('Любимый фильм') >= 0, 'recommendations explain their source');
+recGrid.children[0].trigger('hover:long');
+assert.equal(lastSelect.title, 'Найденный фильм');
+lastSelect.onSelect({ action: 'hide' });
+assert.ok(preferences.lc_recommend_feedback.hidden.indexOf('movie:70') >= 0, 'hidden recommendations are stored locally');
+recScreen.destroy();
+
+recCalls = []; favoriteReads = [];
+preferences.lc_recommend_personal = false;
+var genericRec = new components.lampa_cinema_home({ cinema_page: 'recommendations' });
+active = genericRec.activity = { loader: function () {}, toggle: function () {} };
+genericRec.create();
+assert.equal(favoriteReads.length, 0, 'personalization off does not read history or lists');
+assert.deepEqual(recCalls.map(function (call) { return call.url; }), ['movie/popular', 'tv/popular']);
+recCalls[0].success({ results: [{ id: 51, title: 'Популярный фильм', poster_path: '/51.jpg' }] });
+recCalls[1].success({ results: [{ id: 52, name: 'Популярный сериал', poster_path: '/52.jpg' }] });
+var genericArea = genericRec.render().children[0].find('.lc-content').children.filter(function (child) { return child.markup && child.markup.indexOf('lc-rec-results') >= 0; })[0];
+assert.ok(genericArea.children[0].indexOf('Популярное') >= 0, 'generic suggestions are not presented as personalized');
+genericRec.destroy();
+delete Lampa.Favorite;
 console.log('Smoke test passed: featured carousel, catalogue, native cards, LGBT categories, search parameters, failures and lifecycle.');
