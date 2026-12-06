@@ -108,7 +108,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.9.8');
+assert.equal(Lampa.Manifest.plugins.version, '4.9.9');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -430,9 +430,11 @@ assert.equal(tasteButton.find('span').value, 'В моих вкусах', 'card r
 assert.equal(tasteButton.attr('aria-pressed'), 'true');
 tasteButton.trigger('hover:enter');
 assert.equal(tasteButton.find('span').value, 'Добавить во вкусы', 'card can remove a preference');
+assert.equal(tasteButton.attr('aria-pressed'), 'false', 'heart updates immediately after removal');
 assert.equal(preferences.lc_recommend_feedback.likes.length, 0);
 tasteButton.trigger('hover:enter');
 assert.equal(preferences.lc_recommend_feedback.likes[0].id, 51, 'card can restore a preference');
+assert.equal(tasteButton.attr('aria-pressed'), 'true', 'heart updates immediately after adding');
 tasteButton.trigger('hover:focus');
 assert.equal(fullStart.last, tasteButton[0], 'native card retains focus for remote navigation');
 var nativeBody = new Fake();

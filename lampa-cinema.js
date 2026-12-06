@@ -96,8 +96,8 @@
         if ((source !== 'tmdb' && source !== 'cub') || !/^\d+$/.test(String(card.id || ''))) return '';
         return '<span class="lc-taste-badge' + (marked ? ' is-selected' : '') + '" data-taste-key="' + safe(recommendationKey(card)) + '" aria-label="' + (marked ? 'В моих вкусах' : 'Не отмечено во вкусах') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2 4.4 13C.3 9.1 2.8 3.8 7.1 3.8c2.1 0 3.7 1.1 4.9 2.7 1.2-1.6 2.8-2.7 4.9-2.7 4.3 0 6.8 5.3 2.7 9.2Z"/></svg></span>';
     }
-    function updateTaste(card) {
-        var feedback = recommendationFeedback(), key = recommendationKey(card), liked = tasteMarked(card);
+    function updateTaste(card, previousState) {
+        var feedback = recommendationFeedback(), key = recommendationKey(card), liked = typeof previousState === 'boolean' ? previousState : tasteMarked(card);
         feedback.likes = feedback.likes.filter(function (item) { return item && recommendationKey(item) !== key; });
         if (!liked) feedback.likes.unshift({ id: card.id, title: card.title, name: card.name, media_type: kind(card, 'movie'), poster_path: card.poster_path, backdrop_path: card.backdrop_path, source: 'tmdb' });
         if (Lampa.Favorite && Lampa.Favorite.check && Lampa.Favorite.add && Lampa.Favorite.remove) {
@@ -1071,7 +1071,7 @@
                 if (retry.length) Navigator.focus(retry[0]);
                 return;
             }
-            var nextColumn = Math.min(columnIndex, navigationRows[nextRow].length - 1);
+            var nextColumn = page === 'home' ? 0 : Math.min(columnIndex, navigationRows[nextRow].length - 1);
             Navigator.focus(navigationRows[nextRow][nextColumn][0]);
         }
 
@@ -1226,7 +1226,7 @@
         }
         styles();
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.9.8', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.9.9', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-headless')) {
@@ -1251,13 +1251,13 @@
             if (!buttons.length || buttons.find('.lc-taste-button').length) return;
             var card = { id: movie.id, title: movie.title, name: movie.name, media_type: object.method === 'tv' ? 'tv' : kind(movie, 'movie'), poster_path: movie.poster_path, backdrop_path: movie.backdrop_path };
             var button = $('<div class="full-start__button selector lc-taste-button" role="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2 4.4 13C.3 9.1 2.8 3.8 7.1 3.8c2.1 0 3.7 1.1 4.9 2.7 1.2-1.6 2.8-2.7 4.9-2.7 4.3 0 6.8 5.3 2.7 9.2Z"/></svg><span></span></div>');
+            var marked = tasteMarked(card);
             function renderState() {
-                var marked = tasteMarked(card);
                 button.toggleClass('is-selected', marked).attr('aria-pressed', marked ? 'true' : 'false').attr('aria-label', marked ? 'В моих вкусах' : 'Добавить во вкусы');
                 button.find('span').text(marked ? 'В моих вкусах' : 'Добавить во вкусы');
             }
             button.on('hover:focus', function () { if (event.link && event.link.items && event.link.items[0]) event.link.items[0].last = button[0]; });
-            button.on('hover:enter', function () { updateTaste(card); renderState(); });
+            button.on('hover:enter', function () { marked = updateTaste(card, marked); renderState(); });
             renderState(); var play = buttons.find('.button--play'); if (play.length) play.after(button); else buttons.prepend(button);
         });
         Lampa.Listener.follow('activity', function (event) {
@@ -1277,7 +1277,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.9.8 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.9.9 ready');
     }
 
     function boot() {
