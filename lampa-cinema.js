@@ -54,6 +54,14 @@
         return card.media_type === 'tv' || card.type === 'tv' || card.first_air_date || card.name || card.number_of_seasons ? 'tv' : (fallback || 'movie');
     }
 
+    function ratingBadge(card) {
+        var value = Number(card && card.vote_average);
+        if (!isFinite(value) || value <= 0 || value > 10 || card.vote_count === 0) return '';
+        var grade = value >= 7 ? 'high' : value >= 5 ? 'mid' : 'low';
+        var formatted = value.toFixed(1);
+        return '<span class="lc-rating lc-rating--' + grade + '" aria-label="Оценка ' + formatted + ' из 10">' + formatted + '</span>';
+    }
+
     function openCard(card, type) {
         if (!card || !card.id) return;
         Lampa.Activity.push({ component: 'full', id: card.id, method: kind(card, type), source: card.source || 'tmdb', card: card, cinema_origin: true });
@@ -122,6 +130,7 @@
             '.lc-nav,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item{transition:background .18s ease,transform .18s ease,box-shadow .18s ease,border-color .18s ease}.lc-tool,.lc-button,.lc-retry,.lc-search-keyrow--actions .lc-search-key{box-shadow:inset 0 1px rgba(255,255,255,.1)}.lc-grid .lc-card,.lc-strip .lc-card{transition:transform .2s ease,filter .2s ease}.lc-grid .lc-card.focus,.lc-strip .lc-card.focus{transform:scale(1.035)}' +
             '.lc-editor-layer{position:fixed;inset:0;z-index:110;display:flex;align-items:center;justify-content:center;padding:2em;background:rgba(2,3,6,.58);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}.lc-editor-panel{width:42em;max-width:92vw;max-height:88vh;display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.19);border-radius:1.7em;background:linear-gradient(145deg,rgba(42,45,56,.96),rgba(19,21,28,.97));box-shadow:inset 0 1px rgba(255,255,255,.12),0 1.8em 5em rgba(0,0,0,.5);overflow:hidden}.lc-editor-head{padding:1.7em 1.8em .8em}.lc-editor-title{font-size:1.8em;font-weight:700;letter-spacing:-.03em}.lc-editor-hint{margin-top:.45em;color:rgba(255,255,255,.58);font-size:.8em;line-height:1.4}.lc-editor-scroll{min-height:0;overflow:hidden;padding:.25em 1.1em 1.2em}.lc-editor-row{display:flex;align-items:center;gap:.45em;min-height:3.55em;padding:.35em .45em .35em 1em;border-radius:1em}.lc-editor-row:nth-child(even){background:rgba(255,255,255,.045)}.lc-editor-name{flex:1;min-width:0;font-size:1.05em;line-height:1.3}.lc-editor-row.is-hidden .lc-editor-name{color:rgba(255,255,255,.46)}.lc-editor-control{width:2.7em;height:2.7em;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:.75em;background:rgba(255,255,255,.055);font-size:1em;font-weight:650;cursor:pointer}.lc-editor-control.is-disabled{opacity:.3}.lc-editor-control.focus,.lc-editor-control:hover{background:#f5f6fa;color:#15161c;box-shadow:0 .25em .8em rgba(0,0,0,.25)}.lc-editor-control svg{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}body.lc-reduce-blur .lc-editor-layer{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.78)}' +
             '.lc-editor-layer{top:0;right:0;bottom:0;left:0}.lc-editor-scroll{height:60vh;max-height:30em}.lc-editor-scroll>.scroll{height:100%}.lc-search-bar{margin-bottom:.75em}.lc-search-input{padding:.48em .7em;border-radius:.72em;background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.1)}.lc-search-keyrow--actions .lc-search-key{min-height:2.35em;font-weight:600;border-radius:.65em;background:rgba(255,255,255,.07)}.lc-search-keyrow--actions .lc-search-key.focus,.lc-search-keyrow--actions .lc-search-key:hover{background:#f5f6fa;color:#101116}' +
+            '.lc-rating{position:absolute;top:.55em;right:.55em;z-index:1;min-width:2.4em;padding:.35em .55em;text-align:center;border:1px solid rgba(255,255,255,.3);border-radius:.7em;color:#fff;font-size:.7em;font-weight:700;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.7);box-shadow:inset 0 1px rgba(255,255,255,.15),0 .2em .6em rgba(0,0,0,.3)}.lc-rating--high{background:linear-gradient(135deg,rgba(49,135,102,.9),rgba(17,69,67,.94))}.lc-rating--mid{background:linear-gradient(135deg,rgba(161,124,57,.92),rgba(89,59,38,.96))}.lc-rating--low{background:linear-gradient(135deg,rgba(153,81,91,.92),rgba(82,40,55,.96))}' +
             '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (prefers-reduced-motion:reduce){.lc-nav,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
@@ -246,7 +255,7 @@
                     try { progress = Math.max(0, Math.min(100, Number(Lampa.Timeline.watched(card)) || 0)); } catch (ignore) {}
                 }
                 var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '');
-                var markup = '<div class="lc-card selector' + className + '"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + '<span class="lc-kind">' + (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм') + '</span>' + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм')) + '</div></div>';
+                var markup = '<div class="lc-card selector' + className + '"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + '<span class="lc-kind">' + (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм') + '</span>' + ratingBadge(card) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм')) + '</div></div>';
                 var item = $(markup);
                 navigationRow.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item, card, type, strip); });
@@ -437,7 +446,7 @@
                 var poster = image(card.poster_path || card.poster || card.img, 'w342');
                 var titleText = card.title || card.name;
                 var date = card.release_date || card.first_air_date || '';
-                var item = $('<div class="lc-card selector"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + '<span class="lc-kind">' + (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм') + '</span></div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(String(date).slice(0, 4)) + '</div></div>');
+                var item = $('<div class="lc-card selector"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + '<span class="lc-kind">' + (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм') + '</span>' + ratingBadge(card) + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(String(date).slice(0, 4)) + '</div></div>');
                 row.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item); });
                 item.on('hover:enter', function () { if (onOpen) onOpen(); openCard(card, type); });
@@ -909,7 +918,7 @@
         backButton.on('click', function () { Lampa.Activity.backward(); });
         $('body').append(backButton);
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.4.1', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.4.2', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-detail-headless')) {
@@ -942,7 +951,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.4.1 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.4.2 ready');
     }
 
     function boot() {

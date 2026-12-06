@@ -101,7 +101,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.4.1');
+assert.equal(Lampa.Manifest.plugins.version, '4.4.2');
 menu.children[0].trigger('hover:enter');
 assert.equal(pushed[0].component, 'lampa_cinema_home');
 var screen = new components.lampa_cinema_home();
@@ -256,13 +256,15 @@ var mixed = new components.lampa_cinema_home({ cinema_page: 'browse', title: 'К
 active = mixed.activity = { loader: function () {}, toggle: function () {} };
 mixed.create();
 assert.deepEqual(mixedCalls.map(function (call) { return call.url; }), ['discover/movie', 'discover/tv'], 'genre requests films and series independently');
-mixedCalls[0].success({ total_pages: 1, results: [{ id: 1, title: 'Film' }] });
-mixedCalls[1].success({ total_pages: 1, results: [{ id: 2, name: 'Series' }] });
+mixedCalls[0].success({ total_pages: 1, results: [{ id: 1, title: 'Film', vote_average: 7.65 }] });
+mixedCalls[1].success({ total_pages: 1, results: [{ id: 2, name: 'Series', vote_average: 0 }] });
 var mixedContent = mixed.render().children[0].find('.lc-content');
 var mixedGrid = mixedContent.children.filter(function (child) { return child.markup && child.markup.indexOf('class="lc-grid"') >= 0; })[0];
 assert.equal(mixedGrid.children.length, 2);
 assert.ok(mixedGrid.children[0].markup.indexOf('Фильм') >= 0);
 assert.ok(mixedGrid.children[1].markup.indexOf('Сериал') >= 0);
+assert.ok(mixedGrid.children[0].markup.indexOf('lc-rating--high') >= 0 && mixedGrid.children[0].markup.indexOf('7.7') >= 0, 'known scores get a rounded rating badge');
+assert.ok(mixedGrid.children[1].markup.indexOf('lc-rating') < 0, 'missing scores do not get a fake rating');
 mixedGrid.children[1].trigger('hover:enter');
 assert.equal(pushed[pushed.length - 1].method, 'tv');
 mixed.destroy();
