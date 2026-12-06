@@ -19,7 +19,7 @@ Fake.prototype.empty = function () { this.children = []; return this; };
 Fake.prototype.remove = function () { return this; };
 Fake.prototype.addClass = function () { return this; };
 Fake.prototype.removeClass = function () { return this; };
-Fake.prototype.toggleClass = function () { return this; };
+Fake.prototype.toggleClass = function (name, value) { this.classes = this.classes || {}; this.classes[name] = value; return this; };
 Fake.prototype.css = function () { return this; };
 Fake.prototype.html = function (x) { this.value = x; return this; };
 Fake.prototype.attr = function (x) { return this.attributes && this.attributes[x]; };
@@ -47,9 +47,11 @@ Fake.prototype.find = function (name) {
 
 var head = new Fake();
 var menu = new Fake();
+var body = new Fake();
 function $(arg) {
     if (arg instanceof Fake) return arg;
     if (arg === 'head') return head;
+    if (arg === 'body') return body;
     if (arg === '.menu .menu__list') return menu;
     return new Fake(typeof arg === 'string' ? arg : '');
 }
@@ -57,16 +59,18 @@ function $(arg) {
 var requests = [];
 var pushed = [];
 var components = {};
+var listeners = {};
 var active;
 var controls;
-function Scroll() { this.root = new Fake(); }
+var scrollOptions;
+function Scroll(options) { this.root = new Fake(); scrollOptions = options; }
 Scroll.prototype.render = function () { return this.root; };
 Scroll.prototype.append = function (value) { this.root.append(value); };
 Scroll.prototype.minus = function () {};
 Scroll.prototype.update = function () {};
 Scroll.prototype.destroy = function () {};
 var Lampa = {
-    Listener: { follow: function () {} },
+    Listener: { follow: function (name, callback) { listeners[name] = callback; } },
     Component: { add: function (id, constructor) { components[id] = constructor; } },
     Manifest: {},
     Scroll: Scroll,
@@ -93,12 +97,14 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.0.0');
+assert.equal(Lampa.Manifest.plugins.version, '4.1.0');
 menu.children[0].trigger('hover:enter');
 assert.equal(pushed[0].component, 'lampa_cinema_home');
 var screen = new components.lampa_cinema_home();
 active = screen.activity = { loader: function () {}, toggle: function () {} };
 screen.create();
+assert.equal(scrollOptions.mask, false, 'Cinema has no masked top and bottom bands');
+assert.equal(scrollOptions.nopadding, true, 'Cinema removes built-in scroll padding');
 screen.start();
 assert.equal(requests.length, 5, 'five catalogue rows are requested');
 assert.equal(requests[0], 'movie/popular');
@@ -193,4 +199,18 @@ assert.ok(grid.children[0].markup.indexOf('Found film') >= 0, 'catalogue renders
 grid.children[0].trigger('hover:enter');
 assert.equal(pushed[pushed.length - 1].component, 'full');
 browse.destroy();
+var stack = [];
+Lampa.Activity.all = function () { return stack; };
+Lampa.Storage = { get: function (name, fallback) { return fallback; } };
+stack = [{ component: 'lampa_cinema_home' }, { component: 'full', cinema_origin: true }];
+listeners.activity({ type: 'start', component: 'full', object: stack[1] });
+assert.equal(body.classes['lc-theme-active'], true, 'Cinema theme follows the native film card');
+assert.equal(body.classes['lc-detail-active'], true, 'native film card receives scoped visual styling');
+assert.equal(body.classes['lc-shell-active'], false, 'native header remains available for film-card remote navigation');
+stack.push({ component: 'external_source' });
+listeners.activity({ type: 'start', component: 'external_source', object: stack[2] });
+assert.equal(body.classes['lc-theme-active'], true, 'Cinema theme follows source screens in the Cinema activity stack');
+stack.push({ component: 'main', cinema_native: true });
+listeners.activity({ type: 'start', component: 'main', object: stack[3] });
+assert.equal(body.classes['lc-theme-active'], false, 'ordinary Lampa exits the Cinema theme');
 console.log('Smoke test passed: featured carousel, catalogue, native cards, LGBT categories, search parameters, failures and lifecycle.');
