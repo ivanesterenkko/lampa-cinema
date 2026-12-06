@@ -24,6 +24,7 @@ Fake.prototype.css = function () { return this; };
 Fake.prototype.html = function (x) { this.value = x; return this; };
 Fake.prototype.attr = function (x) { return this.attributes && this.attributes[x]; };
 Fake.prototype.text = function (x) { if (x !== undefined) this.value = x; return this.value; };
+Fake.prototype.val = function (x) { if (x !== undefined) { this.value = x; return this; } return this.value; };
 Fake.prototype.on = function (name, fn) { this.events[name] = fn; return this; };
 Fake.prototype.trigger = function (name) { if (this.events[name]) this.events[name].call(this[0]); };
 Fake.prototype.each = function (fn) {
@@ -99,7 +100,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.2.0');
+assert.equal(Lampa.Manifest.plugins.version, '4.3.0');
 menu.children[0].trigger('hover:enter');
 assert.equal(pushed[0].component, 'lampa_cinema_home');
 var screen = new components.lampa_cinema_home();
@@ -180,7 +181,7 @@ var lgbt = genreGrid.children.filter(function (choice) { return choice.markup.in
 assert.ok(lgbt, 'LGBT collection is available alongside genres');
 lgbt.trigger('hover:enter');
 assert.equal(pushed[pushed.length - 1].cinema_theme, 'lgbt');
-assert.equal(pushed[pushed.length - 1].cinema_type, 'movie');
+assert.equal(pushed[pushed.length - 1].cinema_mixed, true);
 categories.destroy();
 
 var browseRequests = [];
@@ -248,4 +249,40 @@ active = emptyHome.activity = { loader: function () {}, toggle: function () {} }
 emptyHome.create();
 assert.ok(emptyHome.render().children[0].find('.lc-content').children[0].indexOf('Нет включённых подборок') >= 0, 'all-hidden rows produce guidance rather than a loading error');
 emptyHome.destroy();
+var mixedCalls = [];
+Lampa.Api.sources.tmdb.get = function (url, params, success, failure) { mixedCalls.push({ url: url, params: params, success: success, failure: failure }); };
+var mixed = new components.lampa_cinema_home({ cinema_page: 'browse', title: 'Комедии', cinema_mixed: true, cinema_genre_movie: 35, cinema_genre_tv: 35 });
+active = mixed.activity = { loader: function () {}, toggle: function () {} };
+mixed.create();
+assert.deepEqual(mixedCalls.map(function (call) { return call.url; }), ['discover/movie', 'discover/tv'], 'genre requests films and series independently');
+mixedCalls[0].success({ total_pages: 1, results: [{ id: 1, title: 'Film' }] });
+mixedCalls[1].success({ total_pages: 1, results: [{ id: 2, name: 'Series' }] });
+var mixedContent = mixed.render().children[0].find('.lc-content');
+var mixedGrid = mixedContent.children.filter(function (child) { return child.markup && child.markup.indexOf('class="lc-grid"') >= 0; })[0];
+assert.equal(mixedGrid.children.length, 2);
+assert.ok(mixedGrid.children[0].markup.indexOf('Фильм') >= 0);
+assert.ok(mixedGrid.children[1].markup.indexOf('Сериал') >= 0);
+mixedGrid.children[1].trigger('hover:enter');
+assert.equal(pushed[pushed.length - 1].method, 'tv');
+mixed.destroy();
+
+var searchCalls = [];
+Lampa.Api.sources.tmdb.get = function (url, params, success, failure) { searchCalls.push({ url: url, params: params, success: success, failure: failure }); };
+var search = new components.lampa_cinema_home({ cinema_page: 'search' });
+active = search.activity = { loader: function () {}, toggle: function () {} };
+search.create();
+var searchContent = search.render().children[0].find('.lc-content');
+var searchInput = searchContent.find('.lc-search-input');
+searchInput.val('в'); searchInput.trigger('input');
+searchInput.val('во'); searchInput.trigger('input');
+assert.equal(searchCalls.length, 2, 'each changed query schedules a search');
+assert.equal(searchCalls[1].params.query, encodeURIComponent('во'));
+searchCalls[1].success({ results: [{ id: 4, name: 'Новый результат', media_type: 'tv' }] });
+searchCalls[0].success({ results: [{ id: 5, title: 'Устаревший результат', media_type: 'movie' }] });
+var searchResults = searchContent.find('.lc-search-results');
+assert.equal(searchResults.children.length, 1, 'stale responses cannot add results');
+assert.ok(searchResults.children[0].children[0].markup.indexOf('Новый результат') >= 0);
+searchResults.children[0].children[0].trigger('hover:enter');
+assert.equal(preferences.lc_search_history[0], 'во', 'opening a result saves the query locally');
+search.destroy();
 console.log('Smoke test passed: featured carousel, catalogue, native cards, LGBT categories, search parameters, failures and lifecycle.');
