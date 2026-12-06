@@ -116,7 +116,8 @@
             '.lc-kind{position:absolute;top:.55em;left:.55em;z-index:1;padding:.35em .6em;border:1px solid rgba(255,255,255,.28);border-radius:.7em;background:rgba(15,18,24,.75);color:white;font-size:.7em;font-weight:700;line-height:1;text-shadow:0 1px 3px #000}.lc-kind{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}' +
             'body.lc-theme-active .selectbox__layer,body.lc-theme-active .settings__layer,body.lc-theme-active .modal{background:rgba(0,0,0,.48);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}body.lc-reduce-blur .selectbox__layer,body.lc-reduce-blur .settings__layer,body.lc-reduce-blur .modal,body.lc-reduce-blur .lc-kind{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}' +
             '.lc-search-bar{display:flex;gap:.6em;margin:1.2em 0;align-items:stretch}.lc-search-input{flex:1;min-width:0;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);border-radius:.85em;color:#fff;padding:.7em 1em;font-size:1.35em;outline:none}.lc-search-input.focus,.lc-search-input:focus{border-color:white;box-shadow:0 0 0 2px rgba(255,255,255,.5)}.lc-search-keyboard{max-width:57em;margin-bottom:1.4em}.lc-search-keyrow{display:flex;gap:.38em;margin:.38em 0}.lc-search-key{flex:1;min-width:0;display:flex;justify-content:center;align-items:center;min-height:2.55em;border-radius:.65em;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.10);font-size:1.15em;font-weight:600;cursor:pointer}.lc-search-key--action{font-size:.85em;min-height:3.3em;padding:0 .55em}.lc-search-key--wide{flex:3}.lc-search-key.focus,.lc-search-key:hover{background:#f5f6fa;color:#101116;transform:scale(1.05);box-shadow:0 .3em 1em rgba(0,0,0,.35)}.lc-search-history{margin:.5em 0 1.4em}.lc-search-history__title,.lc-search-status{color:rgba(255,255,255,.66);margin:.7em 0}.lc-search-history__row{display:flex;flex-wrap:wrap;gap:.5em}.lc-history-item{padding:.65em 1em;border-radius:2em;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);cursor:pointer}.lc-history-item.focus{background:#fff;color:#161820}.lc-search-privacy{max-width:60em;font-size:.72em;line-height:1.5;color:rgba(255,255,255,.55);margin:1em 0}.lc-search-results .lc-grid{margin-top:1em}' +
-            '.lc-category-grid .lc-choice__label{font-size:1.7em}@media screen and (max-width:800px){.lc-category-grid .lc-choice__label{font-size:1.45em}.lc-category-grid .lc-choice{height:6em}}';
+            '.lc-search-keyboard{max-width:47em}.lc-search-keyrow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(4em,1.35fr);gap:.25em;margin:.18em 0}.lc-search-key{min-height:2.3em;border:1px solid transparent;background:transparent;border-radius:.55em;font-size:1.3em;font-weight:500;box-shadow:none}.lc-search-key--side{font-size:.9em;color:rgba(255,255,255,.85)}.lc-search-key--side svg{width:1.45em;height:1.45em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.lc-search-keyrow--actions{display:flex;gap:.65em;margin-top:.7em}.lc-search-keyrow--actions .lc-search-key{flex:1;min-height:3.2em;padding:0 .6em;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.12);font-size:.88em;font-weight:650}.lc-search-key.focus,.lc-search-key:hover{border-color:rgba(255,255,255,.85);background:#f5f6fa;color:#101116;box-shadow:0 .25em 1em rgba(255,255,255,.16);transform:scale(1.05)}' +
+            '.lc-search-keyboard{max-width:50em}.lc-search-key{font-size:1.65em;min-height:2.1em}.lc-search-key--side{font-size:1.05em}.lc-search-keyrow--actions .lc-search-key{font-size:1.05em}.lc-category-grid .lc-choice__label{font-size:1.7em}@media screen and (max-width:800px){.lc-category-grid .lc-choice__label{font-size:1.45em}.lc-category-grid .lc-choice{height:6em}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -436,8 +437,8 @@
             content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-bar"><input class="lc-search-input selector" type="text" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-keyboard"></div><div class="lc-search-history"></div><div class="lc-search-status"></div><div class="lc-search-results"></div><div class="lc-search-privacy">Запросы отправляются в TMDB. История хранится на этом устройстве. Голосовой ввод зависит от устройства и может отправлять аудио сервису распознавания.</div>');
             var input = content.find('.lc-search-input'), keyboard = content.find('.lc-search-keyboard');
             var historyBlock = content.find('.lc-search-history'), status = content.find('.lc-search-status'), results = content.find('.lc-search-results');
-            var layouts = [ ['йцукенгшщзхъ', 'фывапролджэё', 'ячсмитьбю.,?'], ['qwertyuiop12', 'asdfghjkl345', 'zxcvbnm67890'], ['1234567890-+', '()[]:;!?.@/#', '0123456789.,'] ];
-            var language = 0, letterKeys = [], languageKey, resultStart = 0;
+            var layouts = [ ['абвгдеё', 'жзийклм', 'нопрсту', 'фхцчшщъ', 'ыьэюя.,'], ['abcdefg', 'hijklmn', 'opqrstu', "vwxyz-'", '.,!?&+#'], ['1234567', '890-/:;', '()&@".,', "?!'+=_%", '*#<>[]/'] ];
+            var language = 0, lastLanguage = 0, letterKeys = [], languageKey, resultStart = 0;
             var history = Lampa.Storage ? Lampa.Storage.get('lc_search_history', []) : [];
             if (!Array.isArray(history)) history = [];
             history = history.filter(function (entry) { return typeof entry === 'string' && entry.length; }).slice(0, 8);
@@ -459,7 +460,7 @@
                 navigationRows.push(row);
                 var element = $('<div class="' + className + '"></div>');
                 definitions.forEach(function (definition, index) {
-                    var item = $('<div class="' + definition.className + ' selector">' + safe(definition.title) + '</div>');
+                    var item = $('<div class="' + definition.className + ' selector"' + (definition.label ? ' aria-label="' + safe(definition.label) + '"' : '') + '>' + (definition.icon || safe(definition.title)) + '</div>');
                     row.push(item);
                     item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = index; focus(item); });
                     item.on('hover:enter', definition.action);
@@ -517,22 +518,32 @@
             input.on('hover:focus', function () { rowIndex = 0; columnIndex = 0; focus(input); });
             input.on('hover:enter', function () { if (input[0] && input[0].focus) input[0].focus(); });
             input.on('input', function () { setQuery(input.val()); });
-            for (var r = 0; r < 3; r++) {
+            function updateLanguage(next) {
+                language = next;
+                if (language !== 2) lastLanguage = language;
+                letterKeys.forEach(function (key) { key.item.text(layouts[language][key.row].charAt(key.column).toUpperCase()); });
+                if (languageKey) languageKey.text(lastLanguage === 0 ? 'АБВ' : 'ABC');
+            }
+            var sideKeys = [
+                { title: '⌫', label: 'Стереть символ', className: 'lc-search-key lc-search-key--side', action: function () { setQuery(query.slice(0, -1)); } },
+                { title: '&123', label: 'Цифры и символы', className: 'lc-search-key lc-search-key--side', action: function () { updateLanguage(language === 2 ? lastLanguage : 2); } },
+                { title: 'АБВ', label: 'Переключить язык', className: 'lc-search-key lc-search-key--side', init: function (item) { languageKey = item; }, action: function () { updateLanguage(lastLanguage === 0 ? 1 : 0); } },
+                { title: '', label: 'Голосовой ввод', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"></path></svg>', className: 'lc-search-key lc-search-key--side', action: voice },
+                { title: 'Клавиатура', label: 'Клавиатура устройства', className: 'lc-search-key lc-search-key--side', action: function () { Lampa.Input.edit({ title: 'Поиск фильмов и сериалов', value: query, free: true, nosave: true }, function (value) { if (!destroyed) { Lampa.Controller.toggle('content'); setQuery(value); } }); } }
+            ];
+            for (var r = 0; r < 5; r++) {
                 var definitions = [];
-                for (var c = 0; c < 12; c++) (function (row, column) {
+                for (var c = 0; c < 7; c++) (function (row, column) {
                     definitions.push({ title: layouts[0][row].charAt(column).toUpperCase(), className: 'lc-search-key', init: function (item) { letterKeys.push({ item: item, row: row, column: column }); }, action: function () { setQuery(query + layouts[language][row].charAt(column)); } });
                 })(r, c);
+                definitions.push(sideKeys[r]);
                 addSearchRow(keyboard, definitions, 'lc-search-keyrow');
             }
             addSearchRow(keyboard, [
-                { title: 'Язык: АБВ', className: 'lc-search-key lc-search-key--action', init: function (item) { languageKey = item; }, action: function () { language = (language + 1) % layouts.length; letterKeys.forEach(function (key) { key.item.text(layouts[language][key.row].charAt(key.column).toUpperCase()); }); languageKey.text('Язык: ' + ['АБВ', 'ABC', '123'][language]); } },
-                { title: 'Пробел', className: 'lc-search-key lc-search-key--action lc-search-key--wide', action: function () { setQuery(query + ' '); } },
-                { title: 'Стереть', className: 'lc-search-key lc-search-key--action', action: function () { setQuery(query.slice(0, -1)); } },
+                { title: 'Пробел', className: 'lc-search-key lc-search-key--action', action: function () { setQuery(query + ' '); } },
                 { title: 'Очистить', className: 'lc-search-key lc-search-key--action', action: function () { setQuery(''); } },
-                { title: 'Голос', className: 'lc-search-key lc-search-key--action', action: voice },
-                { title: 'Клавиатура устройства', className: 'lc-search-key lc-search-key--action', action: function () { Lampa.Input.edit({ title: 'Поиск фильмов и сериалов', value: query, free: true, nosave: true }, function (value) { if (!destroyed) { Lampa.Controller.toggle('content'); setQuery(value); } }); } },
                 { title: 'Готово', className: 'lc-search-key lc-search-key--action', action: function () { saveHistory(query); if (navigationRows[resultStart] && navigationRows[resultStart][0]) Navigator.focus(navigationRows[resultStart][0][0]); } }
-            ], 'lc-search-keyrow');
+            ], 'lc-search-keyrow lc-search-keyrow--actions');
             if (history.length) {
                 historyBlock.append('<div class="lc-search-history__title">Недавние запросы</div>');
                 var historyDefs = history.map(function (entry) { return { title: entry, className: 'lc-history-item', action: function () { setQuery(entry); } }; });
@@ -858,7 +869,7 @@
         backButton.on('click', function () { Lampa.Activity.backward(); });
         $('body').append(backButton);
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.3.0', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.3.1', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-detail-headless')) {
@@ -891,7 +902,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.3.0 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.3.1 ready');
     }
 
     function boot() {
