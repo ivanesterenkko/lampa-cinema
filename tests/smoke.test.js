@@ -104,7 +104,9 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.9.4');
+assert.equal(Lampa.Manifest.plugins.version, '4.9.5');
+context.window.lampa_settings.lgbt = { '123_tv': true };
+assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
 assert.equal(Lampa.Api.full({ id: 123, method: 'tv', cinema_origin: true }), false, 'Cinema card lookup passes the local list check');
 assert.strictEqual(context.window.lampa_settings.dcma, restrictions, 'the original restriction list is restored');
@@ -392,7 +394,7 @@ assert.deepEqual(recCalls.map(function (call) { return call.url; }), ['movie/pop
 recCalls[0].success({ results: [{ id: 51, title: 'Популярный фильм', poster_path: '/51.jpg' }] });
 recCalls[1].success({ results: [{ id: 52, name: 'Популярный сериал', poster_path: '/52.jpg' }] });
 var genericArea = genericRec.render().children[0].find('.lc-content').children.filter(function (child) { return child.markup && child.markup.indexOf('lc-rec-results') >= 0; })[0];
-genericArea.children[0].children[0].trigger('hover:enter');
+genericArea.children[0].children[1].trigger('hover:enter');
 assert.equal(preferences.lc_recommend_feedback.likes[0].id, 51, 'OK adds a title to taste preferences');
 genericRec.destroy();
 var fullBody = new Fake(), fullButtons = fullBody.find('.full-start-new__buttons');
@@ -425,5 +427,54 @@ disabledHome.create();
 assert.equal(favoriteReads.length, 0, 'personalization off does not read history or lists for recommendations');
 assert.equal(recCalls.filter(function (call) { return call.url.indexOf('/recommendations') >= 0; }).length, 0);
 disabledHome.destroy();
+var nativeLiked = [{ id: 62, title: 'Отмечено в Lampa', source: 'tmdb' }];
+preferences.lc_likes_migrated = false;
+preferences.lc_recommend_feedback = { likes: [{ id: 61, title: 'Отмечено в Cinema', source: 'tmdb' }], hidden: [] };
+Lampa.Favorite = {
+    check: function (card) { return { like: nativeLiked.some(function (item) { return item.id === card.id; }) }; },
+    add: function (type, card) { nativeLiked.push(card); },
+    remove: function (type, card) { nativeLiked = nativeLiked.filter(function (item) { return item.id !== card.id; }); },
+    get: function (options) { return options.type === 'like' ? nativeLiked.slice() : []; },
+    continues: function () { return []; }
+};
+var combined = new components.lampa_cinema_home({ cinema_page: 'favorite' });
+active = combined.activity = { loader: function () {}, toggle: function () {} };
+combined.create();
+assert.equal(preferences.lc_likes_migrated, true, 'old Cinema likes migrate only after Lampa confirms them');
+assert.equal(nativeLiked.length, 2, 'migration preserves native likes and adds old Cinema likes');
+var combinedRows = combined.render().children[0].find('.lc-content').children;
+var likesRow = combinedRows.filter(function (row) { return row.markup && row.markup.indexOf('Нравится') >= 0; })[0];
+assert.equal(likesRow.find('.lc-strip').children.length, 3, 'both likes appear in the shared list');
+var markedBody = new Fake();
+markedBody.find('.full-start-new__buttons').find('.lc-taste-button').length = 0;
+stack = [{ component: 'lampa_cinema_home' }];
+listeners.full({ type: 'complite', object: { cinema_origin: true, source: 'tmdb', method: 'movie' }, body: markedBody, data: { movie: { id: 62, title: 'Отмечено в Lampa' } } });
+var sharedHeart = markedBody.find('.full-start-new__buttons').find('.button--play').afterItem;
+assert.equal(sharedHeart.attr('aria-pressed'), 'true', 'native like is reflected by the Cinema heart');
+sharedHeart.trigger('hover:enter');
+assert.equal(nativeLiked.length, 1, 'removing a Cinema heart removes the native like');
+sharedHeart.trigger('hover:enter');
+assert.equal(nativeLiked.length, 2, 'adding a Cinema heart adds the native like');
+combined.destroy();
+var cloudItems = [], cloudPending = [];
+preferences.lc_likes_migrated = false;
+preferences.lc_recommend_feedback = { likes: [{ id: 71, title: 'Ожидание синхронизации', source: 'tmdb' }], hidden: [] };
+Lampa.Favorite = {
+    check: function (card) { return { like: cloudItems.some(function (item) { return item.id === card.id; }) }; },
+    add: function (type, card) { cloudPending.push(card); },
+    remove: function () {},
+    get: function (options) { return options.type === 'like' ? cloudItems.slice() : []; },
+    continues: function () { return []; }
+};
+var waiting = new components.lampa_cinema_home({ cinema_page: 'favorite' });
+active = waiting.activity = { loader: function () {}, toggle: function () {} };
+waiting.create();
+assert.equal(preferences.lc_likes_migrated, false, 'pending cloud migration is not marked complete');
+assert.equal(cloudPending.length, 1, 'pending cloud migration does not issue duplicate additions');
+assert.equal(preferences.lc_recommend_feedback.likes[0].id, 71, 'legacy preference remains preserved while awaiting sync');
+cloudItems = cloudPending.slice();
+waiting.pause(); waiting.start(); waiting.pause(); waiting.start();
+assert.equal(preferences.lc_likes_migrated, true, 'migration completes after the cloud confirms the like');
+waiting.destroy();
 delete Lampa.Favorite;
 console.log('Smoke test passed: featured carousel, catalogue, native cards, LGBT categories, search parameters, failures and lifecycle.');
