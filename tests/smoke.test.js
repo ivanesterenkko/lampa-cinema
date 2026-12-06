@@ -60,6 +60,8 @@ var requests = [];
 var pushed = [];
 var components = {};
 var listeners = {};
+var controllerListeners = {};
+var toggles = [];
 var active;
 var controls;
 var scrollOptions;
@@ -84,11 +86,11 @@ var Lampa = {
             ] });
         } } }
     },
-    Activity: { push: function (item) { pushed.push(item); }, active: function () { return { activity: active }; }, backward: function () {} },
-    Controller: { add: function (name, object) { controls = object; }, toggle: function () {}, collectionSet: function () {}, collectionFocus: function () {} }
+    Activity: { push: function (item) { pushed.push(item); }, active: function () { return active === null ? undefined : { activity: active }; }, backward: function () {} },
+    Controller: { listener: { follow: function (name, callback) { controllerListeners[name] = callback; } }, add: function (name, object) { controls = object; }, toggle: function (name) { toggles.push(name); }, collectionSet: function () {}, collectionFocus: function () {} }
 };
 var context = {
-    Lampa: Lampa, $: $, document: { getElementById: function () { return null; } },
+    Lampa: Lampa, $: $, document: { getElementById: function () { return null; }, body: { classList: { contains: function (name) { return !!(body.classes && body.classes[name]); } } } },
     window: { appready: true, Lampa: Lampa, console: console }, console: console,
     Navigator: { focus: function () {} },
     setTimeout: function (fn, delay) { if (delay < 12000) fn(); return 1; }, clearTimeout: function () {}
@@ -97,7 +99,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.1.0');
+assert.equal(Lampa.Manifest.plugins.version, '4.2.0');
 menu.children[0].trigger('hover:enter');
 assert.equal(pushed[0].component, 'lampa_cinema_home');
 var screen = new components.lampa_cinema_home();
@@ -206,11 +208,44 @@ stack = [{ component: 'lampa_cinema_home' }, { component: 'full', cinema_origin:
 listeners.activity({ type: 'start', component: 'full', object: stack[1] });
 assert.equal(body.classes['lc-theme-active'], true, 'Cinema theme follows the native film card');
 assert.equal(body.classes['lc-detail-active'], true, 'native film card receives scoped visual styling');
-assert.equal(body.classes['lc-shell-active'], false, 'native header remains available for film-card remote navigation');
+assert.equal(body.classes['lc-detail-headless'], true, 'Cinema cards hide the redundant native header');
+controllerListeners.toggle({ name: 'full_start' });
+controllerListeners.toggle({ name: 'head' });
+assert.equal(toggles[toggles.length - 1], 'full_start', 'a hidden header returns remote focus to the film controls');
 stack.push({ component: 'external_source' });
 listeners.activity({ type: 'start', component: 'external_source', object: stack[2] });
 assert.equal(body.classes['lc-theme-active'], true, 'Cinema theme follows source screens in the Cinema activity stack');
 stack.push({ component: 'main', cinema_native: true });
 listeners.activity({ type: 'start', component: 'main', object: stack[3] });
 assert.equal(body.classes['lc-theme-active'], false, 'ordinary Lampa exits the Cinema theme');
+var preferences = { lc_layout: { category_columns: 3, genres_hidden: ['Комедии'], genres_order: ['ЛГБТ', 'Боевики'], rows_order: ['movie/top_rated', 'movie/popular'], rows_hidden: ['movie/now_playing'], tabs_order: ['tv', 'home'], tabs_hidden: ['search'] } };
+Lampa.Storage = { get: function (name, fallback) { return Object.prototype.hasOwnProperty.call(preferences, name) ? preferences[name] : fallback; }, set: function (name, value) { preferences[name] = value; } };
+var coldCategories = new components.lampa_cinema_home({ cinema_page: 'categories' });
+active = null;
+coldCategories.activity = { loader: function () {}, toggle: function () { throw new Error('an inactive page must not take focus'); } };
+coldCategories.create();
+var coldHtml = coldCategories.render().children[0];
+assert.ok(coldHtml.markup.indexOf('data-page="tv"') < coldHtml.markup.indexOf('data-page="home"'), 'saved tab order is applied');
+assert.ok(coldHtml.markup.indexOf('data-page="search"') < 0, 'hidden tabs are not rendered');
+assert.ok(coldHtml.markup.indexOf('lc-brand') < 0, 'the bar has no Cinema label');
+var coldContent = coldHtml.find('.lc-content');
+var coldGrid = coldContent.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-category-grid') >= 0; })[0];
+assert.ok(coldGrid.markup.indexOf('lc-cols-3') >= 0, 'category column count is applied');
+assert.ok(coldGrid.children[0].markup.indexOf('ЛГБТ') >= 0, 'category order is applied');
+assert.ok(!coldGrid.children.some(function (child) { return child.markup.indexOf('Комедии') >= 0; }), 'hidden genres are not rendered');
+assert.ok(!coldGrid.children[0].markup.match(/<svg|<img/), 'category tiles use text without icons or images');
+coldCategories.destroy();
+var customHome = new components.lampa_cinema_home();
+active = customHome.activity = { loader: function () {}, toggle: function () {} };
+customHome.create();
+var customRows = customHome.render().children[0].find('.lc-content').children;
+assert.ok(customRows[0].markup.indexOf('Высоко оценённые фильмы') >= 0, 'saved home row order is applied');
+assert.ok(!customRows.some(function (row) { return row.markup && row.markup.indexOf('Новинки кино') >= 0; }), 'hidden home rows are not rendered');
+customHome.destroy();
+preferences.lc_layout.rows_hidden = ['__continue', 'movie/popular', 'movie/now_playing', 'tv/popular', 'movie/top_rated', 'discover/movie?with_genres=10751'];
+var emptyHome = new components.lampa_cinema_home();
+active = emptyHome.activity = { loader: function () {}, toggle: function () {} };
+emptyHome.create();
+assert.ok(emptyHome.render().children[0].find('.lc-content').children[0].indexOf('Нет включённых подборок') >= 0, 'all-hidden rows produce guidance rather than a loading error');
+emptyHome.destroy();
 console.log('Smoke test passed: featured carousel, catalogue, native cards, LGBT categories, search parameters, failures and lifecycle.');
