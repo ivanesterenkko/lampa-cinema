@@ -117,7 +117,12 @@
             'body.lc-theme-active .selectbox__layer,body.lc-theme-active .settings__layer,body.lc-theme-active .modal{background:rgba(0,0,0,.48);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}body.lc-reduce-blur .selectbox__layer,body.lc-reduce-blur .settings__layer,body.lc-reduce-blur .modal,body.lc-reduce-blur .lc-kind{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}' +
             '.lc-search-bar{display:flex;gap:.6em;margin:1.2em 0;align-items:stretch}.lc-search-input{flex:1;min-width:0;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);border-radius:.85em;color:#fff;padding:.7em 1em;font-size:1.35em;outline:none}.lc-search-input.focus,.lc-search-input:focus{border-color:white;box-shadow:0 0 0 2px rgba(255,255,255,.5)}.lc-search-keyboard{max-width:57em;margin-bottom:1.4em}.lc-search-keyrow{display:flex;gap:.38em;margin:.38em 0}.lc-search-key{flex:1;min-width:0;display:flex;justify-content:center;align-items:center;min-height:2.55em;border-radius:.65em;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.10);font-size:1.15em;font-weight:600;cursor:pointer}.lc-search-key--action{font-size:.85em;min-height:3.3em;padding:0 .55em}.lc-search-key--wide{flex:3}.lc-search-key.focus,.lc-search-key:hover{background:#f5f6fa;color:#101116;transform:scale(1.05);box-shadow:0 .3em 1em rgba(0,0,0,.35)}.lc-search-history{margin:.5em 0 1.4em}.lc-search-history__title,.lc-search-status{color:rgba(255,255,255,.66);margin:.7em 0}.lc-search-history__row{display:flex;flex-wrap:wrap;gap:.5em}.lc-history-item{padding:.65em 1em;border-radius:2em;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);cursor:pointer}.lc-history-item.focus{background:#fff;color:#161820}.lc-search-privacy{max-width:60em;font-size:.72em;line-height:1.5;color:rgba(255,255,255,.55);margin:1em 0}.lc-search-results .lc-grid{margin-top:1em}' +
             '.lc-search-keyboard{max-width:47em}.lc-search-keyrow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(4em,1.35fr);gap:.25em;margin:.18em 0}.lc-search-key{min-height:2.3em;border:1px solid transparent;background:transparent;border-radius:.55em;font-size:1.3em;font-weight:500;box-shadow:none}.lc-search-key--side{font-size:.9em;color:rgba(255,255,255,.85)}.lc-search-key--side svg{width:1.45em;height:1.45em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.lc-search-keyrow--actions{display:flex;gap:.65em;margin-top:.7em}.lc-search-keyrow--actions .lc-search-key{flex:1;min-height:3.2em;padding:0 .6em;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.12);font-size:.88em;font-weight:650}.lc-search-key.focus,.lc-search-key:hover{border-color:rgba(255,255,255,.85);background:#f5f6fa;color:#101116;box-shadow:0 .25em 1em rgba(255,255,255,.16);transform:scale(1.05)}' +
-            '.lc-search-keyboard{max-width:50em}.lc-search-key{font-size:1.65em;min-height:2.1em}.lc-search-key--side{font-size:1.05em}.lc-search-keyrow--actions .lc-search-key{font-size:1.05em}.lc-category-grid .lc-choice__label{font-size:1.7em}@media screen and (max-width:800px){.lc-category-grid .lc-choice__label{font-size:1.45em}.lc-category-grid .lc-choice{height:6em}}';
+            '.lc-search-keyboard{max-width:50em}.lc-search-key{font-size:1.65em;min-height:2.1em}.lc-search-key--side{font-size:1.05em}.lc-search-keyrow--actions .lc-search-key{font-size:1.05em}.lc-category-grid .lc-choice__label{font-size:1.7em}@media screen and (max-width:800px){.lc-category-grid .lc-choice__label{font-size:1.45em}.lc-category-grid .lc-choice{height:6em}}' +
+            '.lc-search-layout{display:grid;grid-template-columns:minmax(19em,34%) minmax(0,1fr);gap:3em;align-items:start;padding:0 3.2em 3em 0}.lc-search-panel{min-width:0;padding:1.4em;border:1px solid rgba(255,255,255,.13);border-radius:1.5em;background:linear-gradient(145deg,rgba(56,60,74,.68),rgba(22,24,31,.85));box-shadow:inset 0 1px rgba(255,255,255,.12),0 1em 2.5em rgba(0,0,0,.2)}.lc-search-bar{margin:0 0 .9em}.lc-search-input{font-size:1.05em;padding:.7em .8em;border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.055)}.lc-search-keyboard{max-width:none;margin-bottom:.65em}.lc-search-keyrow{gap:.15em;margin:.1em 0}.lc-search-key{font-size:1.12em;min-height:2em}.lc-search-key--side{font-size:.76em;min-height:2.9em}.lc-search-keyrow--actions{gap:.35em;margin-top:.5em}.lc-search-keyrow--actions .lc-search-key{font-size:.78em;min-height:3em;border-radius:.75em;background:rgba(255,255,255,.09)}.lc-search-history{margin:.8em 0 0}.lc-search-privacy{font-size:.65em;margin:1.2em 0 0}.lc-search-main{min-width:0}.lc-search-status{margin:.2em 0 1em;font-size:1.1em}.lc-search-results .lc-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5em 1em;padding:0;margin:0 0 2em}.lc-search-panel{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}body.lc-reduce-blur .lc-search-panel{-webkit-backdrop-filter:none;backdrop-filter:none;background:#20232b}' +
+            '.lc-nav,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item{transition:background .18s ease,transform .18s ease,box-shadow .18s ease,border-color .18s ease}.lc-tool,.lc-button,.lc-retry,.lc-search-keyrow--actions .lc-search-key{box-shadow:inset 0 1px rgba(255,255,255,.1)}.lc-grid .lc-card,.lc-strip .lc-card{transition:transform .2s ease,filter .2s ease}.lc-grid .lc-card.focus,.lc-strip .lc-card.focus{transform:scale(1.035)}' +
+            '.lc-editor-layer{position:fixed;inset:0;z-index:110;display:flex;align-items:center;justify-content:center;padding:2em;background:rgba(2,3,6,.58);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}.lc-editor-panel{width:42em;max-width:92vw;max-height:88vh;display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.19);border-radius:1.7em;background:linear-gradient(145deg,rgba(42,45,56,.96),rgba(19,21,28,.97));box-shadow:inset 0 1px rgba(255,255,255,.12),0 1.8em 5em rgba(0,0,0,.5);overflow:hidden}.lc-editor-head{padding:1.7em 1.8em .8em}.lc-editor-title{font-size:1.8em;font-weight:700;letter-spacing:-.03em}.lc-editor-hint{margin-top:.45em;color:rgba(255,255,255,.58);font-size:.8em;line-height:1.4}.lc-editor-scroll{min-height:0;overflow:hidden;padding:.25em 1.1em 1.2em}.lc-editor-row{display:flex;align-items:center;gap:.45em;min-height:3.55em;padding:.35em .45em .35em 1em;border-radius:1em}.lc-editor-row:nth-child(even){background:rgba(255,255,255,.045)}.lc-editor-name{flex:1;min-width:0;font-size:1.05em;line-height:1.3}.lc-editor-row.is-hidden .lc-editor-name{color:rgba(255,255,255,.46)}.lc-editor-control{width:2.7em;height:2.7em;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:.75em;background:rgba(255,255,255,.055);font-size:1em;font-weight:650;cursor:pointer}.lc-editor-control.is-disabled{opacity:.3}.lc-editor-control.focus,.lc-editor-control:hover{background:#f5f6fa;color:#15161c;box-shadow:0 .25em .8em rgba(0,0,0,.25)}.lc-editor-control svg{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}body.lc-reduce-blur .lc-editor-layer{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.78)}' +
+            '.lc-editor-layer{top:0;right:0;bottom:0;left:0}.lc-editor-scroll{height:60vh;max-height:30em}.lc-editor-scroll>.scroll{height:100%}' +
+            '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (prefers-reduced-motion:reduce){.lc-nav,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -156,6 +161,7 @@
         var layoutDirty = false;
         var mixedTotals = { movie: 500, tv: 500 };
         var searchRun = 0, searchTimer = null, recognition = null;
+        var searchResultsStart = 0, editorClose = null;
         function ownsActive() { var active = Lampa.Activity.active && Lampa.Activity.active(); return !!active && active.activity === self.activity; }
 
         html.find('.lc-nav__item').each(function (index) {
@@ -212,7 +218,8 @@
                 if (left < box.scrollLeft + 20) box.scrollLeft = Math.max(0, left - 20);
                 else if (left + target.offsetWidth > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = left + target.offsetWidth - box.clientWidth + 35;
             }
-            scroll.update(element, false);
+            if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && window.innerWidth > 600) scroll.update(html, false);
+            else scroll.update(element, false);
         }
 
         function addRow(title, cards, type, options) {
@@ -319,31 +326,62 @@
             } else openSettings();
         }
         function editList(key, title, source, getId, parent) {
-            var items = ordered(source, key, getId).map(function (item) {
-                var id = getId(item);
-                return { title: item.title + (visibleIn(key, id) ? '  ·  видно' : '  ·  скрыто'), value: id };
-            });
-            settingDialog(title, items, function (item) { editListItem(key, title, source, getId, item.value, parent); }, parent);
-        }
-        function editListItem(key, title, source, getId, id, parent) {
-            var entry = source.filter(function (item) { return getId(item) === id; })[0];
-            if (!entry) return parent();
-            var isVisible = visibleIn(key, id);
-            var actions = [{ title: isVisible ? 'Скрыть' : 'Показывать', value: 'visibility' }, { title: 'Переместить выше', value: 'up' }, { title: 'Переместить ниже', value: 'down' }];
-            settingDialog(entry.title, actions, function (action) {
+            var editor = $('<div class="lc-editor-layer"><div class="lc-editor-panel"><div class="lc-editor-head"><div class="lc-editor-title">' + safe(title) + '</div><div class="lc-editor-hint">Стрелки меняют порядок, галочка управляет видимостью. Изменения сохраняются сразу.</div></div><div class="lc-editor-scroll"></div></div></div>');
+            var editorScroll = new Lampa.Scroll({ mask: false, over: true, nopadding: true, step: 200 });
+            var rows = [], selectedRow = 0, selectedControl = 0, closed = false;
+            editor.find('.lc-editor-scroll').append(editorScroll.render());
+            $('body').append(editor);
+            function closeEditor(returnToMenu) {
+                if (closed) return;
+                closed = true; editorClose = null; editorScroll.destroy(); editor.remove();
+                if (returnToMenu && !destroyed && ownsActive()) { Lampa.Controller.toggle('content'); parent(); }
+            }
+            editorClose = closeEditor;
+            function update(id, action) {
                 var cfg = layout(), ids = ordered(source, key, getId).map(getId);
                 var hidden = Array.isArray(cfg[key + '_hidden']) ? cfg[key + '_hidden'].slice() : [];
-                var position = ids.indexOf(id), next;
-                if (action.value === 'visibility') {
+                var position = ids.indexOf(id), next = action === 'up' ? position - 1 : position + 1;
+                if (action === 'visibility') {
                     if (hidden.indexOf(id) >= 0) hidden.splice(hidden.indexOf(id), 1); else hidden.push(id);
                     cfg[key + '_hidden'] = hidden;
-                } else {
-                    next = action.value === 'up' ? position - 1 : position + 1;
-                    if (next >= 0 && next < ids.length) { ids[position] = ids[next]; ids[next] = id; cfg[key + '_order'] = ids; }
-                }
+                } else if (position >= 0 && next >= 0 && next < ids.length) {
+                    ids[position] = ids[next]; ids[next] = id; cfg[key + '_order'] = ids;
+                } else return;
                 Lampa.Storage.set('lc_layout', cfg); layoutDirty = true;
-                editList(key, title, source, getId, parent);
-            }, function () { editList(key, title, source, getId, parent); });
+                selectedRow = ids.indexOf(id); draw(); Lampa.Controller.toggle('lc_layout_editor');
+            }
+            function draw() {
+                rows = []; editorScroll.clear();
+                var list = ordered(source, key, getId);
+                list.forEach(function (entry, index) {
+                    var id = getId(entry), visible = visibleIn(key, id);
+                    var row = $('<div class="lc-editor-row' + (visible ? '' : ' is-hidden') + '"><div class="lc-editor-name">' + safe(entry.title) + '</div></div>');
+                    var controls = [];
+                    [
+                        { action: 'up', label: 'Переместить выше', disabled: index === 0, icon: '<path d="m5 14 7-7 7 7"/>' },
+                        { action: 'down', label: 'Переместить ниже', disabled: index === list.length - 1, icon: '<path d="m5 10 7 7 7-7"/>' },
+                        { action: 'visibility', label: visible ? 'Скрыть' : 'Показывать', icon: '<rect x="4" y="4" width="16" height="16" rx="3"/>' + (visible ? '<path d="m8 12 3 3 5-6"/>' : '') }
+                    ].forEach(function (control, column) {
+                        var item = $('<div class="lc-editor-control selector' + (control.disabled ? ' is-disabled' : '') + '" aria-label="' + safe(control.label + ': ' + entry.title) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + control.icon + '</svg></div>');
+                        controls.push(item);
+                        item.on('hover:focus', function () { selectedRow = index; selectedControl = column; editorScroll.update(item, true); });
+                        item.on('hover:enter', function () { update(id, control.action); });
+                        row.append(item);
+                    });
+                    rows.push(controls); editorScroll.append(row);
+                });
+            }
+            draw();
+            Lampa.Controller.add('lc_layout_editor', {
+                toggle: function () { Lampa.Controller.collectionSet(editor); if (rows[selectedRow] && rows[selectedRow][selectedControl]) Lampa.Controller.collectionFocus(rows[selectedRow][selectedControl], editor); },
+                up: function () { if (selectedRow > 0) Navigator.focus(rows[selectedRow - 1][selectedControl][0]); },
+                down: function () { if (selectedRow + 1 < rows.length) Navigator.focus(rows[selectedRow + 1][selectedControl][0]); },
+                left: function () { if (selectedControl > 0) Navigator.focus(rows[selectedRow][selectedControl - 1][0]); },
+                right: function () { if (selectedControl < 2) Navigator.focus(rows[selectedRow][selectedControl + 1][0]); },
+                back: function () { closeEditor(true); }
+            });
+            editor.on('click', function (event) { if (event.target === editor[0]) closeEditor(true); });
+            Lampa.Controller.toggle('lc_layout_editor');
         }
         function openLayoutMenu() {
             var cfg = layout();
@@ -387,12 +425,13 @@
             });
             content.append(tools);
         }
-        function addGrid(cards, type, target, onOpen) {
+        function addGrid(cards, type, target, onOpen, columns) {
             var grid = $('<div class="lc-grid"></div>');
             var row;
+            columns = columns || 5;
             cards.forEach(function (card, index) {
                 if (!card || !card.id || !(card.title || card.name) || card.media_type === 'person') return;
-                if (!row || row.length >= 5) { row = []; navigationRows.push(row); }
+                if (!row || row.length >= columns) { row = []; navigationRows.push(row); }
                 var rowNumber = navigationRows.length - 1;
                 var column = row.length;
                 var poster = image(card.poster_path || card.poster || card.img, 'w342');
@@ -434,7 +473,7 @@
         }
         function showSearch() {
             content.empty(); navigationRows = []; last = false;
-            content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-bar"><input class="lc-search-input selector" type="text" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-keyboard"></div><div class="lc-search-history"></div><div class="lc-search-status"></div><div class="lc-search-results"></div><div class="lc-search-privacy">Запросы отправляются в TMDB. История хранится на этом устройстве. Голосовой ввод зависит от устройства и может отправлять аудио сервису распознавания.</div>');
+            content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-panel"><div class="lc-search-bar"><input class="lc-search-input selector" type="text" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-keyboard"></div><div class="lc-search-history"></div><div class="lc-search-privacy">Запросы отправляются в TMDB. История хранится на этом устройстве. Голосовой ввод зависит от устройства и может отправлять аудио сервису распознавания.</div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
             var input = content.find('.lc-search-input'), keyboard = content.find('.lc-search-keyboard');
             var historyBlock = content.find('.lc-search-history'), status = content.find('.lc-search-status'), results = content.find('.lc-search-results');
             var layouts = [ ['абвгдеё', 'жзийклм', 'нопрсту', 'фхцчшщъ', 'ыьэюя.,'], ['abcdefg', 'hijklmn', 'opqrstu', "vwxyz-'", '.,!?&+#'], ['1234567', '890-/:;', '()&@".,', "?!'+=_%", '*#<>[]/'] ];
@@ -485,7 +524,7 @@
                             if (destroyed || token !== searchRun) return;
                             var cards = (data && data.results || []).filter(function (card) { return card && card.id && (card.media_type === 'movie' || card.media_type === 'tv'); });
                             status.text(cards.length || number > 1 ? 'Результаты поиска' : 'Ничего не найдено. Попробуйте другое название.');
-                            if (cards.length) addGrid(cards, 'movie', results, function () { saveHistory(requested); });
+                            if (cards.length) addGrid(cards, 'movie', results, function () { saveHistory(requested); }, 3);
                             if (number < Math.min(Number(data && data.total_pages) || 1, 500)) {
                                 var more = $('<div class="lc-grid-more"><span class="lc-retry selector">Показать ещё</span></div>');
                                 var next = more.find('.lc-retry'), rowNumber = navigationRows.length;
@@ -550,7 +589,7 @@
                 historyDefs.push({ title: 'Очистить историю', className: 'lc-history-item', action: function () { Lampa.Select.show({ title: 'Очистить историю поиска?', items: [{ title: 'Очистить', value: true }, { title: 'Отмена', value: false }], onSelect: function (choice) { Lampa.Controller.toggle('content'); if (choice.value) { history = []; if (Lampa.Storage) Lampa.Storage.set('lc_search_history', []); showSearch(); if (ownsActive() && self.activity && self.activity.toggle) self.activity.toggle(); } }, onBack: function () { Lampa.Controller.toggle('content'); } }); } });
                 addSearchRow(historyBlock, historyDefs, 'lc-search-history__row');
             }
-            resultStart = navigationRows.length;
+            resultStart = navigationRows.length; searchResultsStart = resultStart;
             setQuery(query);
             if (self.activity && self.activity.loader) self.activity.loader(false);
         }
@@ -800,7 +839,9 @@
                 return;
             }
             var nextColumn = columnIndex + direction;
-            if (nextColumn < 0) Lampa.Controller.toggle('menu');
+            if (page === 'search' && direction > 0 && rowIndex < searchResultsStart && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchResultsStart] && navigationRows[searchResultsStart].length) Navigator.focus(navigationRows[searchResultsStart][0][0]);
+            else if (page === 'search' && direction < 0 && rowIndex >= searchResultsStart && nextColumn < 0 && navigationRows[1] && navigationRows[1].length) Navigator.focus(navigationRows[1][navigationRows[1].length - 1][0]);
+            else if (nextColumn < 0) Lampa.Controller.toggle('menu');
             else if (nextColumn < navigationRows[rowIndex].length) Navigator.focus(navigationRows[rowIndex][nextColumn][0]);
         }
 
@@ -831,7 +872,7 @@
         this.pause = function () { if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
-        this.destroy = function () { destroyed = true; runId++; searchRun++; clearTimeout(searchTimer); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } scroll.destroy(); html.remove(); };
+        this.destroy = function () { destroyed = true; runId++; searchRun++; clearTimeout(searchTimer); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
     }
 
     function addMenu() {
@@ -869,7 +910,7 @@
         backButton.on('click', function () { Lampa.Activity.backward(); });
         $('body').append(backButton);
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.3.1', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.4.0', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-detail-headless')) {
@@ -902,7 +943,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.3.1 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.4.0 ready');
     }
 
     function boot() {

@@ -71,6 +71,7 @@ Scroll.prototype.render = function () { return this.root; };
 Scroll.prototype.append = function (value) { this.root.append(value); };
 Scroll.prototype.minus = function () {};
 Scroll.prototype.update = function () {};
+Scroll.prototype.clear = function () { this.root.empty(); };
 Scroll.prototype.destroy = function () {};
 var Lampa = {
     Listener: { follow: function (name, callback) { listeners[name] = callback; } },
@@ -100,7 +101,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.3.1');
+assert.equal(Lampa.Manifest.plugins.version, '4.4.0');
 menu.children[0].trigger('hover:enter');
 assert.equal(pushed[0].component, 'lampa_cinema_home');
 var screen = new components.lampa_cinema_home();
@@ -285,4 +286,28 @@ assert.ok(searchResults.children[0].children[0].markup.indexOf('Новый ре�
 searchResults.children[0].children[0].trigger('hover:enter');
 assert.equal(preferences.lc_search_history[0], 'во', 'opening a result saves the query locally');
 search.destroy();
+preferences.lc_layout = { rows_order: ['__continue', 'movie/popular'], rows_hidden: [], category_columns: 4 };
+var lastSelect;
+Lampa.Select = { show: function (options) { lastSelect = options; } };
+var editorScreen = new components.lampa_cinema_home({ cinema_page: 'categories' });
+active = editorScreen.activity = { loader: function () {}, toggle: function () {} };
+editorScreen.create(); editorScreen.start();
+var settingsNav = editorScreen.render().children[0].find('.lc-nav__item').items[6];
+settingsNav.trigger('hover:enter');
+lastSelect.onSelect({ action: 'layout' });
+lastSelect.onSelect({ action: 'rows' });
+var editor = body.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-editor-layer') >= 0; }).pop();
+var editorRows = editor.find('.lc-editor-scroll').children[0];
+assert.ok(editorRows.children[1].markup.indexOf('Популярные фильмы') >= 0);
+editorRows.children[1].children[0].trigger('hover:enter');
+assert.equal(preferences.lc_layout.rows_order[0], 'movie/popular', 'one activation moves a row and saves it');
+assert.equal(preferences.lc_layout.category_columns, 4, 'editing preserves unrelated settings');
+assert.ok(editorRows.children[0].markup.indexOf('Популярные фильмы') >= 0, 'editor immediately shows the new order');
+editorRows.children[0].children[2].trigger('hover:enter');
+assert.ok(preferences.lc_layout.rows_hidden.indexOf('movie/popular') >= 0, 'one activation toggles visibility');
+editorRows.children[0].children[2].trigger('hover:enter');
+assert.ok(preferences.lc_layout.rows_hidden.indexOf('movie/popular') < 0, 'visibility can be restored');
+controls.back();
+assert.equal(lastSelect.title, 'Настроить Cinema', 'back returns to the layout menu');
+editorScreen.destroy();
 console.log('Smoke test passed: featured carousel, catalogue, native cards, LGBT categories, search parameters, failures and lifecycle.');
