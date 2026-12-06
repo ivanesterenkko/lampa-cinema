@@ -237,7 +237,7 @@
         var navIndex = 0;
         var navItems = [];
         var featured = [];
-        var featuredIndex = 0, personalizedFeatured = false, started = false, tasteRevision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
+        var featuredIndex = 0, personalizedFeatured = false, started = false, paused = false, tasteRevision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
         var browseType = object.cinema_type || (page === 'tv' ? 'tv' : 'movie');
         var browsePage = 1;
         var browseTotal = 1;
@@ -1081,8 +1081,9 @@
                     recommendationFeedback().likes.forEach(function (card) { if (card && card.id) markedKeys[recommendationKey(card)] = true; });
                     html.find('.lc-taste-badge').each(function () { var badge = $(this), marked = !!markedKeys[badge.attr('data-taste-key')]; badge.toggleClass('is-selected', marked).attr('aria-label', marked ? 'В моих вкусах' : 'Не отмечено во вкусах'); });
                 }
-            } else if (started && page === 'home') { personalizedFeatured = false; load(); loadRecommendations(); }
+            } else if (started && paused && page === 'home') { personalizedFeatured = false; load(); loadRecommendations(); }
             started = true;
+            paused = false;
             Lampa.Controller.add('content', {
                 toggle: function () { Lampa.Controller.collectionSet(scroll.render()); Lampa.Controller.collectionFocus(last || (page === 'home' ? button : navItems[navIndex]), scroll.render()); },
                 up: function () { moveRow(-1); },
@@ -1094,7 +1095,7 @@
             Lampa.Controller.toggle('content');
         };
         this.back = function () { Lampa.Activity.backward(); };
-        this.pause = function () { if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
+        this.pause = function () { paused = true; if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
         this.destroy = function () { destroyed = true; runId++; searchRun++; recommendRun++; clearTimeout(searchTimer); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
@@ -1132,7 +1133,7 @@
         }
         styles();
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.9.2', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.9.3', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-headless')) {
@@ -1183,7 +1184,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.9.2 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.9.3 ready');
     }
 
     function boot() {
