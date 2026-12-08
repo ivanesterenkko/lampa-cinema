@@ -282,7 +282,7 @@
         var layoutDirty = false;
         var mixedTotals = { movie: 500, tv: 500 };
         var searchRun = 0, searchTimer = null, recognition = null, recommendRun = 0;
-        var searchResultsStart = 0, editorClose = null;
+        var searchResultsStart = 0, editorClose = null, featuredTimer = null, keyboardHandler = null;
         function ownsActive() { var active = Lampa.Activity.active && Lampa.Activity.active(); return !!active && active.activity === self.activity; }
 
         html.find('.lc-nav__item').each(function (index) {
@@ -726,7 +726,7 @@
         }
         function showSearch() {
             content.empty(); navigationRows = []; last = false;
-            content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-panel"><div class="lc-search-bar"><input class="lc-search-input selector" type="text" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
+            content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-panel"><div class="lc-search-bar"><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
             var input = content.find('.lc-search-input'), keyboard = content.find('.lc-search-keyboard');
             var historyBlock = content.find('.lc-search-history'), status = content.find('.lc-search-status'), results = content.find('.lc-search-results');
             var layouts = [ ['абвгдеё', 'жзийклм', 'нопрсту', 'фхцчшщъ', 'ыьэюя.,'], ['abcdefg', 'hijklmn', 'opqrstu', "vwxyz-'", '.,!?&+#'], ['1234567', '890-/:;', '()&@".,', "?!'+=_%", '*#<>[]/'] ];
@@ -765,7 +765,7 @@
                 query = String(value || '').slice(0, 100);
                 if (input.val() !== query) input.val(query);
                 searchRun++; clearTimeout(searchTimer);
-                if (rowIndex >= resultStart) { last = input; rowIndex = 0; columnIndex = 0; }
+                if (rowIndex >= resultStart && navigationRows[0] && navigationRows[0][0]) { last = navigationRows[0][0]; rowIndex = 0; columnIndex = 0; }
                 navigationRows.splice(resultStart); results.empty();
                 if (!query.trim()) { status.text('Введите название фильма или сериала.'); refreshFocus(); return; }
                 status.text('Ищем…');
@@ -784,7 +784,7 @@
                                 var next = more.find('.lc-retry'), rowNumber = navigationRows.length;
                                 navigationRows.push([next]);
                                 next.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = 0; focus(next); });
-                                next.on('hover:enter', function () { more.remove(); navigationRows.pop(); last = input; status.text('Загружаем…'); requestPage(number + 1); });
+                                next.on('hover:enter', function () { more.remove(); navigationRows.pop(); last = navigationRows[0][0]; status.text('Загружаем…'); requestPage(number + 1); });
                                 results.append(more);
                             }
                             refreshFocus();
@@ -807,10 +807,16 @@
                 } catch (ignore) { recognition = null; status.text('Не удалось запустить голосовой ввод. Используйте клавиатуру.'); }
             }
             input.val(query);
-            navigationRows.push([input]);
-            input.on('hover:focus', function () { rowIndex = 0; columnIndex = 0; focus(input); });
-            input.on('hover:enter', function () { if (input[0] && input[0].focus) input[0].focus(); });
-            input.on('input', function () { setQuery(input.val()); });
+            if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler);
+            keyboardHandler = function (event) {
+                if (destroyed || paused || !ownsActive() || (Lampa.Controller.enabled && Lampa.Controller.enabled().name !== 'content') || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+                var target = event.target, tag = target && target.tagName && target.tagName.toLowerCase();
+                if (tag === 'input' || tag === 'textarea' || (target && target.isContentEditable)) return;
+                if (event.key === 'Backspace' && event.keyCode !== 4) { setQuery(query.slice(0, -1)); event.preventDefault(); }
+                else if (event.key && event.key.length === 1 && event.key !== ' ') { setQuery(query + event.key); event.preventDefault(); }
+                else if (event.key === ' ' && event.code === 'Space') { setQuery(query + ' '); event.preventDefault(); }
+            };
+            if (window.addEventListener) window.addEventListener('keydown', keyboardHandler);
             function updateLanguage(next) {
                 language = next;
                 if (language !== 2) lastLanguage = language;
@@ -1060,6 +1066,7 @@
                 else if (!document.body.classList.contains('lc-shell-active')) Lampa.Controller.toggle('head');
                 return;
             }
+            if (page === 'search' && direction < 0 && rowIndex === searchResultsStart && navigationRows[0] && navigationRows[0][0]) { Navigator.focus(navigationRows[0][0][0]); return; }
             var nextRow = rowIndex + direction;
             if (nextRow < 0) {
                 if (rowIndex >= 0 && page === 'home') Navigator.focus(button[0]);
@@ -1080,10 +1087,7 @@
                 var nextNav = navIndex + direction;
                 if (nextNav < 0) Lampa.Controller.toggle('menu');
                 else if (nextNav < navItems.length) {
-                    var targetPage = navItems[nextNav].attr('data-page');
-                    var currentPage = page === 'browse' ? 'categories' : (page === 'personal_list' ? 'favorite' : page);
-                    if (targetPage === 'settings' || targetPage === currentPage) Navigator.focus(navItems[nextNav][0]);
-                    else openPage(targetPage, direction);
+                    Navigator.focus(navItems[nextNav][0]);
                 }
                 return;
             }
@@ -1098,7 +1102,7 @@
             }
             var nextColumn = columnIndex + direction;
             if (page === 'search' && direction > 0 && rowIndex < searchResultsStart && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchResultsStart] && navigationRows[searchResultsStart].length) Navigator.focus(navigationRows[searchResultsStart][0][0]);
-            else if (page === 'search' && direction < 0 && rowIndex >= searchResultsStart && nextColumn < 0 && navigationRows[1] && navigationRows[1].length) Navigator.focus(navigationRows[1][navigationRows[1].length - 1][0]);
+            else if (page === 'search' && direction < 0 && rowIndex >= searchResultsStart && nextColumn < 0 && navigationRows[0] && navigationRows[0].length) Navigator.focus(navigationRows[0][0][0]);
             else if (nextColumn < 0) Lampa.Controller.toggle('menu');
             else if (nextColumn < navigationRows[rowIndex].length) Navigator.focus(navigationRows[rowIndex][nextColumn][0]);
         }
@@ -1135,6 +1139,7 @@
             else if (started && wasPaused && page === 'favorite') showPersonal();
             else if (started && wasPaused && page === 'personal_list') showPersonalList();
             started = true;
+            if (page === 'home' && !featuredTimer) featuredTimer = setInterval(function () { if (!destroyed && !paused && ownsActive() && rowIndex < 0 && featured.length > 1 && !document.hidden) showFeatured(featuredIndex + 1); }, 8000);
             Lampa.Controller.add('content', {
                 toggle: function () { Lampa.Controller.collectionSet(scroll.render()); Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render()); },
                 up: function () { moveRow(-1); },
@@ -1146,10 +1151,10 @@
             Lampa.Controller.toggle('content');
         };
         this.back = function () { Lampa.Activity.backward(); };
-        this.pause = function () { paused = true; if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
+        this.pause = function () { paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
-        this.destroy = function () { destroyed = true; runId++; searchRun++; recommendRun++; clearTimeout(searchTimer); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
+        this.destroy = function () { destroyed = true; runId++; searchRun++; recommendRun++; clearTimeout(searchTimer); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
     }
 
     function addMenu() {
@@ -1226,7 +1231,7 @@
         }
         styles();
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.9.9', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.10.0', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-headless')) {
@@ -1277,7 +1282,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.9.9 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.10.0 ready');
     }
 
     function boot() {

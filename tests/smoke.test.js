@@ -72,6 +72,7 @@ var scrollOptions;
 var lastScrollUpdate;
 var lastCollectionFocus;
 var lastNavigationFocus;
+var keyboardListener, intervalCallback;
 function Scroll(options) { this.root = new Fake(); scrollOptions = options; }
 Scroll.prototype.render = function () { return this.root; };
 Scroll.prototype.append = function (value) { this.root.append(value); };
@@ -100,15 +101,15 @@ var Lampa = {
 };
 var context = {
     Lampa: Lampa, $: $, document: { getElementById: function () { return null; }, body: { classList: { contains: function (name) { return !!(body.classes && body.classes[name]); } } } },
-    window: { appready: true, Lampa: Lampa, console: console, lampa_settings: { dcma: [{ cat: 'tv', id: 123 }, { cat: 'movie', id: 456 }] } }, console: console,
+    window: { appready: true, Lampa: Lampa, console: console, lampa_settings: { dcma: [{ cat: 'tv', id: 123 }, { cat: 'movie', id: 456 }] }, addEventListener: function (name, fn) { if (name === 'keydown') keyboardListener = fn; }, removeEventListener: function (name, fn) { if (keyboardListener === fn) keyboardListener = null; } }, console: console,
     Navigator: { focus: function (item) { lastNavigationFocus = item; } },
-    setTimeout: function (fn, delay) { if (delay < 12000) fn(); return 1; }, clearTimeout: function () {}
+    setTimeout: function (fn, delay) { if (delay < 12000) fn(); return 1; }, clearTimeout: function () {}, setInterval: function (fn) { intervalCallback = fn; return 1; }, clearInterval: function () { intervalCallback = null; }
 };
 var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf8');
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.9.9');
+assert.equal(Lampa.Manifest.plugins.version, '4.10.0');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -143,13 +144,14 @@ assert.equal(lastScrollUpdate.center, true, 'focused cards are centered with bre
 var testNav = html.find('.lc-nav__item').items;
 testNav[0].trigger('hover:focus');
 controls.right();
-assert.equal(replaced[0].item.cinema_page, 'search', 'right immediately changes the active tab');
-assert.equal(replaced[0].item.cinema_nav_focus, true, 'the new page keeps focus in the navigation');
-assert.equal(replaced[0].item.cinema_transition, 'next');
-assert.equal(replaced[0].clear, true, 'tab navigation does not add a page to history');
+assert.strictEqual(lastNavigationFocus, testNav[1][0], 'right focuses the next tab without opening it');
+assert.equal(replaced.length, 0, 'tab focus does not change page');
+testNav[1].trigger('hover:enter');
+assert.equal(pushed[pushed.length - 1].cinema_page, 'search', 'OK opens the focused tab');
+pushed.pop();
 testNav[6].trigger('hover:focus');
 controls.left();
-assert.equal(replaced[1].item.cinema_page, 'favorite', 'left from the menu switches tabs');
+assert.strictEqual(lastNavigationFocus, testNav[5][0], 'left from the menu focuses the previous tab');
 firstCard.trigger('hover:enter');
 assert.equal(pushed[1].component, 'full');
 assert.equal(pushed[1].id, 17);
@@ -160,6 +162,9 @@ assert.equal(pushed[2].component, 'lampa_cinema_home');
 assert.equal(pushed[2].cinema_path, 'movie/popular');
 assert.equal(pushed[1].cinema_origin, true, 'full native card is tagged for Cinema styling');
 html.find('.lc-button').trigger('hover:focus');
+intervalCallback();
+assert.equal(html.find('.lc-title').value, 'Second film', 'featured carousel advances automatically');
+controls.left();
 controls.right();
 assert.equal(html.find('.lc-title').value, 'Second film', 'right moves the featured carousel');
 controls.left();
@@ -339,8 +344,8 @@ var searchContent = search.render().children[0].find('.lc-content');
 assert.ok(searchContent.children[0].indexOf('lc-search-privacy') < 0, 'search screen does not show the explanatory notice');
 assert.equal(searchContent.find('.lc-search-keyboard').children[4].children.length, 7, 'last row contains only letters and punctuation');
 var searchInput = searchContent.find('.lc-search-input');
-searchInput.val('в'); searchInput.trigger('input');
-searchInput.val('во'); searchInput.trigger('input');
+keyboardListener({ key: 'в', preventDefault: function () {} });
+keyboardListener({ key: 'о', preventDefault: function () {} });
 assert.equal(searchCalls.length, 2, 'each changed query schedules a search');
 assert.equal(searchCalls[1].params.query, encodeURIComponent('во'));
 searchCalls[1].success({ results: [{ id: 4, name: 'Новый результат', media_type: 'tv' }] });
@@ -348,6 +353,12 @@ searchCalls[0].success({ results: [{ id: 5, title: 'Устаревший рез�
 var searchResults = searchContent.find('.lc-search-results');
 assert.equal(searchResults.children.length, 1, 'stale responses cannot add results');
 assert.ok(searchResults.children[0].children[0].markup.indexOf('Новый результат') >= 0);
+search.start();
+searchResults.children[0].children[0].trigger('hover:focus');
+controls.left();
+assert.strictEqual(lastNavigationFocus, searchContent.find('.lc-search-keyboard').children[0].children[0][0], 'returning from results focuses the top keyboard row');
+controls.up();
+assert.strictEqual(lastNavigationFocus, searchContent.find('.lc-search-keyboard').children[0].children[0][0], 'up from first results row also reaches the top keyboard row');
 searchResults.children[0].children[0].trigger('hover:enter');
 assert.equal(preferences.lc_search_history[0], 'во', 'opening a result saves the query locally');
 search.destroy();
