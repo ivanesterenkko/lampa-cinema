@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.11.2';
+    var VERSION = '4.11.3';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -352,13 +352,12 @@
         html.find('.lc-nav__item').each(function (index) {
             var item = $(this);
             navItems.push(item);
-            item.on('hover:focus', function () { rowIndex = -2; navIndex = index; last = item; if (page === 'search') content.find('.lc-search-glow').css('opacity', 0); var node = item[0], indicator = html.find('.lc-nav__indicator'); if (node && node.offsetWidth) { html.find('.lc-nav').addClass('has-indicator'); if (indicator[0] && indicator[0].classList) { indicator[0].classList.remove('is-moving'); void indicator[0].offsetWidth; indicator[0].classList.add('is-moving'); } indicator.css({ width: node.offsetWidth + 'px', transform: 'translateX(' + node.offsetLeft + 'px)', opacity: 1 }); } scroll.update(html, false); });
+            item.on('hover:focus', function () { rowIndex = -2; navIndex = index; last = item; var node = item[0], indicator = html.find('.lc-nav__indicator'); if (node && node.offsetWidth) { html.find('.lc-nav').addClass('has-indicator'); if (indicator[0] && indicator[0].classList) { indicator[0].classList.remove('is-moving'); void indicator[0].offsetWidth; indicator[0].classList.add('is-moving'); } indicator.css({ width: node.offsetWidth + 'px', transform: 'translateX(' + node.offsetLeft + 'px)', opacity: 1 }); } scroll.update(html, false); });
             item.on('hover:enter', function () { openPage(item.attr('data-page')); });
         });
 
         function focus(element, card, type, strip) {
             last = element;
-            if (page === 'search' && element[0] && element[0].classList && !element[0].classList.contains('lc-search-key')) content.find('.lc-search-glow').css('opacity', 0);
             html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0);
             if (card) setHero(card, type);
             if (strip && strip[0] && element[0]) {
@@ -753,10 +752,9 @@
         }
         function showSearch() {
             content.empty(); navigationRows = []; last = false;
-            content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-panel"><div class="lc-search-glow" aria-hidden="true"></div><div class="lc-search-bar"><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
+            content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-panel"><div class="lc-search-bar"><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
             var input = content.find('.lc-search-input'), keyboard = content.find('.lc-search-keyboard');
             var historyBlock = content.find('.lc-search-history'), status = content.find('.lc-search-status'), results = content.find('.lc-search-results');
-            var searchPanel = content.find('.lc-search-panel'), searchGlow = content.find('.lc-search-glow');
             var layouts = [ ['абвгдеё', 'жзийклм', 'нопрсту', 'фхцчшщъ', 'ыьэюя.,'], ['abcdefg', 'hijklmn', 'opqrstu', "vwxyz-'", '.,!?&+#'], ['1234567', '890-/:;', '()&@".,', "?!'+=_%", '*#<>[]/'] ];
             var language = 0, lastLanguage = 0, letterKeys = [], languageKey, resultStart = 0;
             var history = Lampa.Storage ? Lampa.Storage.get('lc_search_history', []) : [];
@@ -782,14 +780,7 @@
                 definitions.forEach(function (definition, index) {
                     var item = $('<div class="' + definition.className + ' selector"' + (definition.label ? ' aria-label="' + safe(definition.label) + '"' : '') + '>' + (definition.icon || safe(definition.title)) + '</div>');
                     row.push(item);
-                    item.on('hover:focus', function () {
-                        rowIndex = rowNumber; columnIndex = index; focus(item);
-                        var node = item[0], panel = searchPanel[0];
-                        if (definition.className.indexOf('lc-search-key') >= 0 && node && node.getBoundingClientRect && panel && panel.getBoundingClientRect) {
-                            var keyRect = node.getBoundingClientRect(), panelRect = panel.getBoundingClientRect();
-                            searchGlow.css({ transform: 'translate(' + (keyRect.left - panelRect.left + keyRect.width / 2) + 'px,' + (keyRect.top - panelRect.top + keyRect.height / 2) + 'px)', opacity: 1 });
-                        } else searchGlow.css('opacity', 0);
-                    });
+                    item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = index; focus(item); });
                     item.on('hover:enter', definition.action);
                     if (definition.init) definition.init(item);
                     element.append(item);
