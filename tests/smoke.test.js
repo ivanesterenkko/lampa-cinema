@@ -110,10 +110,17 @@ var context = {
     setTimeout: function (fn, delay) { if (delay < 12000) fn(); return 1; }, clearTimeout: function () {}, setInterval: function (fn) { intervalCallback = fn; return 1; }, clearInterval: function () { intervalCallback = null; }
 };
 var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf8');
+var ratingSource = source.match(/function ratingBadge\(card\) \{[\s\S]*?\n    \}/);
+var ratingBadge = vm.runInNewContext('(' + ratingSource[0] + ')');
+[[0, 'low'], [5.9, 'low'], [6, 'neutral'], [7.4, 'neutral'], [7.5, 'good'], [8.4, 'good'], [8.5, 'gold'], [10, 'gold']].forEach(function (test) {
+    assert.ok(ratingBadge({ vote_average: test[0], vote_count: 1 }).indexOf('lc-rating--' + test[1]) >= 0, 'rating threshold ' + test[0]);
+});
+assert.ok(ratingBadge({ vote_average: 7.49, vote_count: 1 }).indexOf('lc-rating--good') >= 0, 'color matches the rounded score shown on screen');
+[{}, { vote_average: null }, { vote_average: '' }, { vote_average: 0 }, { vote_average: 8, vote_count: 0 }, { vote_average: 11 }].forEach(function (card) { assert.equal(ratingBadge(card), '', 'missing or invalid score is hidden'); });
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.11.4');
+assert.equal(Lampa.Manifest.plugins.version, '4.11.5');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -342,7 +349,7 @@ var mixedGrid = mixedContent.children.filter(function (child) { return child.mar
 assert.equal(mixedGrid.children.length, 2);
 assert.ok(mixedGrid.children[0].markup.indexOf('Фильм') >= 0);
 assert.ok(mixedGrid.children[1].markup.indexOf('Сериал') >= 0);
-assert.ok(mixedGrid.children[0].markup.indexOf('lc-rating--high') >= 0 && mixedGrid.children[0].markup.indexOf('7.7') >= 0, 'known scores get a rounded rating badge');
+assert.ok(mixedGrid.children[0].markup.indexOf('lc-rating--good') >= 0 && mixedGrid.children[0].markup.indexOf('7.7') >= 0, 'known scores get a rounded rating badge');
 assert.ok(mixedGrid.children[0].markup.indexOf('hsl(') < 0, 'rating uses the original gradient classes');
 assert.ok(mixedGrid.children[1].markup.indexOf('lc-rating') < 0, 'missing scores do not get a fake rating');
 mixedGrid.children[1].trigger('hover:enter');
