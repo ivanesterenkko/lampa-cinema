@@ -2,6 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
+    var VERSION = '4.10.2';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -434,6 +435,7 @@
                 { title: 'Скрывать верхнюю панель: ' + (setting('lc_hide_header') ? 'вкл.' : 'выкл.'), action: 'header' },
                 { title: 'Размытие стекла: ' + (setting('lc_glass_blur') ? 'вкл.' : 'выкл.'), action: 'blur' },
                 { title: 'Настроить Cinema', action: 'layout' },
+                { title: 'О плагине · версия ' + VERSION, action: 'about' },
                 { title: 'Настройки Lampa', action: 'settings' },
                 { title: 'Обычная Lampa', action: 'native' }
             ];
@@ -448,6 +450,8 @@
                     Lampa.Activity.push({ component: ID, title: 'Рекомендации', cinema_page: 'recommendations', page: 1 });
                 } else if (item.action === 'layout') {
                     openLayoutMenu();
+                } else if (item.action === 'about') {
+                    Lampa.Select.show({ title: 'О плагине Cinema', items: [{ title: 'Версия ' + VERSION }, { title: 'Назад' }], onSelect: function () { Lampa.Controller.toggle('content'); openSettings(); }, onBack: function () { Lampa.Controller.toggle('content'); openSettings(); } });
                 } else if (item.action === 'settings') {
                     Lampa.Controller.toggle('settings');
                 } else {
@@ -1233,7 +1237,7 @@
         }
         styles();
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.10.1', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: VERSION, name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-headless')) {
@@ -1284,7 +1288,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.10.1 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] ' + VERSION + ' ready');
     }
 
     function boot() {

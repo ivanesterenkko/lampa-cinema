@@ -109,7 +109,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.10.1');
+assert.equal(Lampa.Manifest.plugins.version, '4.10.2');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -369,6 +369,13 @@ var editorScreen = new components.lampa_cinema_home({ cinema_page: 'categories' 
 active = editorScreen.activity = { loader: function () {}, toggle: function () {} };
 editorScreen.create(); editorScreen.start();
 var settingsNav = editorScreen.render().children[0].find('.lc-nav__item').items[6];
+settingsNav.trigger('hover:enter');
+assert.ok(lastSelect.items.some(function (item) { return item.action === 'about' && item.title.indexOf(Lampa.Manifest.plugins.version) !== -1; }), 'settings display the plugin version');
+lastSelect.onSelect({ action: 'about' });
+assert.equal(lastSelect.title, 'О плагине Cinema');
+assert.equal(lastSelect.items[0].title, 'Версия ' + Lampa.Manifest.plugins.version);
+lastSelect.onBack();
+assert.equal(lastSelect.title, 'Меню Cinema', 'back returns from version information');
 settingsNav.trigger('hover:enter');
 assert.ok(lastSelect.items.some(function (item) { return item.action === 'recommendations'; }), 'recommendations are available in the Cinema menu');
 lastSelect.onSelect({ action: 'recommendations' });
