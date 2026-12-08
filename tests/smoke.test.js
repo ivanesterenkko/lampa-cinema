@@ -113,7 +113,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.10.7');
+assert.equal(Lampa.Manifest.plugins.version, '4.10.8');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -347,7 +347,7 @@ assert.equal(mixedGrid.children.length, 2);
 assert.ok(mixedGrid.children[0].markup.indexOf('Фильм') >= 0);
 assert.ok(mixedGrid.children[1].markup.indexOf('Сериал') >= 0);
 assert.ok(mixedGrid.children[0].markup.indexOf('lc-rating--high') >= 0 && mixedGrid.children[0].markup.indexOf('7.7') >= 0, 'known scores get a rounded rating badge');
-assert.ok(mixedGrid.children[0].markup.indexOf('hsl(92,75%,36%)') >= 0, 'rating hue follows the red-to-green score scale');
+assert.ok(mixedGrid.children[0].markup.indexOf('hsl(') < 0, 'rating uses the original gradient classes');
 assert.ok(mixedGrid.children[1].markup.indexOf('lc-rating') < 0, 'missing scores do not get a fake rating');
 mixedGrid.children[1].trigger('hover:enter');
 assert.equal(pushed[pushed.length - 1].method, 'tv');
