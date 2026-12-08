@@ -113,7 +113,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.11.3');
+assert.equal(Lampa.Manifest.plugins.version, '4.11.4');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -122,9 +122,8 @@ assert.strictEqual(context.window.lampa_settings.dcma, restrictions, 'the origin
 assert.equal(Lampa.Api.full({ id: 123, method: 'tv' }), true, 'ordinary Lampa lookups are unaffected');
 assert.ok(head.children[0].indexOf('Cinema Inter') >= 0, 'Cinema defines its font family');
 assert.ok(head.children[0].indexOf('body.lc-theme-active,.lc,.lc-editor-layer') >= 0, 'font styling is scoped to Cinema');
-assert.ok(head.children[0].indexOf('lc-glass-stretch') >= 0, 'navigation has a glass highlight transition');
-assert.ok(head.children[0].indexOf('lc-motion-off .lc-nav__indicator.is-moving:after{animation:none!important}') >= 0, 'glass highlight respects the motion setting');
-assert.ok(head.children[0].indexOf('scaleX(1.22)') >= 0, 'navigation capsule has a more pronounced stretch');
+assert.ok(head.children[0].indexOf('.lc-nav__indicator{transition:transform .28s ease-out,opacity .15s ease}') >= 0, 'navigation moves without animating its width');
+assert.ok(head.children[0].indexOf('.lc-nav__indicator:before{display:none!important}.lc-nav__indicator:after{animation:none!important}') >= 0, 'navigation has no stretching effect');
 assert.ok(head.children[0].indexOf('.lc-card .lc-poster:before,.lc-card .lc-poster:after{display:none!important}') >= 0, 'poster glare is disabled');
 menu.children[0].trigger('hover:enter');
 assert.equal(pushed[0].component, 'lampa_cinema_home');
