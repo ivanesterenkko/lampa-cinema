@@ -109,7 +109,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.10.2');
+assert.equal(Lampa.Manifest.plugins.version, '4.10.3');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -143,6 +143,9 @@ firstCard.trigger('hover:focus');
 assert.equal(lastScrollUpdate.center, true, 'focused cards are centered with breathing room');
 var testNav = html.find('.lc-nav__item').items;
 testNav[0].trigger('hover:focus');
+var togglesBeforeEdge = toggles.length;
+controls.left();
+assert.equal(toggles.length, togglesBeforeEdge, 'left at the first Cinema tab does not open the native menu');
 controls.right();
 assert.strictEqual(lastNavigationFocus, testNav[1][0], 'right focuses the next tab without opening it');
 assert.equal(replaced.length, 0, 'tab focus does not change page');
@@ -267,6 +270,8 @@ assert.equal(body.classes['lc-detail-headless'], true, 'Cinema cards hide the re
 assert.equal(body.classes['lc-headless'], true, 'native header is hidden in Cinema detail views');
 assert.equal(body.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-detail-back') >= 0; }).length, 0, 'no floating back button is injected');
 controllerListeners.toggle({ name: 'full_start' });
+controllerListeners.toggle({ name: 'menu' });
+assert.equal(toggles[toggles.length - 1], 'full_start', 'native side menu does not take focus in Cinema');
 controllerListeners.toggle({ name: 'head' });
 assert.equal(toggles[toggles.length - 1], 'full_start', 'a hidden header returns remote focus to the film controls');
 stack.push({ component: 'external_source' });
