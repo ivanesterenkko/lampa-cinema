@@ -241,7 +241,9 @@
             'body.lc-detail-active .full-start-new__buttons .full-start__button span{display:none!important}body.lc-detail-active .lc-taste-button svg{fill:#9b9ba3;stroke:#9b9ba3;stroke-width:1.6}body.lc-detail-active .lc-taste-button.is-selected svg{fill:#ef6270;stroke:#ef6270}body.lc-detail-active .lc-taste-button.focus:not(.is-selected) svg{fill:#71747d;stroke:#71747d}.lc-taste-badge{position:absolute;z-index:2;left:.6em;bottom:.6em;width:2em;height:2em;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(20,21,26,.76);border:1px solid rgba(255,255,255,.2);box-shadow:0 .2em .8em rgba(0,0,0,.28)}.lc-taste-badge svg{width:1.1em;height:1.1em;fill:#9b9ba3;stroke:#9b9ba3;stroke-width:1.5}.lc-taste-badge.is-selected svg{fill:#ef6270;stroke:#ef6270}body.lc-detail-active .full-start-new__poster{position:relative}' +
             '.lc-card--continue .lc-card__meta{font-size:.82em;line-height:1.35;color:rgba(255,255,255,.72)}.lc-card--continue .lc-progress{left:.65em;right:.65em;bottom:.5em;height:.2em;border-radius:1em;overflow:hidden;background:rgba(255,255,255,.3)}.lc-card--continue .lc-progress span{border-radius:1em}' +
             'body.lc-shell-active .scroll__bar,body.lc-shell-active .scroll__line{display:none!important}.lc-nav__item{transition:background .1s ease,color .1s ease}.lc-grid .lc-card,.lc-strip .lc-card{transition:transform .1s ease}' +
-            '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-nav,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}.lc-page-next .lc-content,.lc-page-next .lc-hero,.lc-page-prev .lc-content,.lc-page-prev .lc-hero{animation:none!important}}';
+            /* Static highlights evoke glass without animating a blurred full-screen layer. */
+            '.lc-nav,.lc-search-panel,.lc-editor-panel{border-color:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.17),inset 0 -1px 0 rgba(255,255,255,.035),0 .7em 2em rgba(0,0,0,.32)}.lc-nav__item{transition:background .16s ease,color .16s ease,transform .16s ease,box-shadow .16s ease}.lc-nav__item.focus{background:linear-gradient(160deg,#fff,#e4e6ed);box-shadow:inset 0 1px rgba(255,255,255,.9),0 .18em .7em rgba(0,0,0,.24);transform:scale(1.025)}.lc-button,.lc-tool,.lc-search-keyrow--actions .lc-search-key,.lc-editor-control{background-image:linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,0) 58%);box-shadow:inset 0 1px rgba(255,255,255,.17)}.lc-button.focus,.lc-tool.focus,.lc-search-key.focus,.lc-editor-control.focus{background-image:linear-gradient(155deg,#fff,#e7e9ef)}.lc-grid .lc-card,.lc-strip .lc-card{transition:transform .16s ease-out}.lc-poster{box-shadow:inset 0 1px rgba(255,255,255,.12),0 .4em 1.3em rgba(0,0,0,.25)}' +
+            '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-nav,.lc-nav__item,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}.lc-page-next .lc-content,.lc-page-next .lc-hero,.lc-page-prev .lc-content,.lc-page-prev .lc-hero{animation:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -1231,7 +1233,7 @@
         }
         styles();
         Lampa.Component.add(ID, Cinema);
-        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.10.0', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
+        if (Lampa.Manifest) Lampa.Manifest.plugins = { type: 'other', version: '4.10.1', name: 'Lampa Cinema', description: 'Каталог фильмов и сериалов', component: ID };
         var previousController = 'content';
         if (Lampa.Controller.listener && Lampa.Controller.listener.follow) Lampa.Controller.listener.follow('toggle', function (event) {
             if (event.name === 'head' && document.body.classList.contains('lc-headless')) {
@@ -1282,7 +1284,7 @@
         setTimeout(addMenu, 2500);
         setTimeout(addMenu, 5500);
         launchCinema();
-        if (window.console && console.log) console.log('[Lampa Cinema] 4.10.0 ready');
+        if (window.console && console.log) console.log('[Lampa Cinema] 4.10.1 ready');
     }
 
     function boot() {
