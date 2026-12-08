@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.10.3';
+    var VERSION = '4.10.4';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -245,7 +245,9 @@
             /* Static highlights evoke glass without animating a blurred full-screen layer. */
             '.lc-nav,.lc-search-panel,.lc-editor-panel{border-color:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.17),inset 0 -1px 0 rgba(255,255,255,.035),0 .7em 2em rgba(0,0,0,.32)}.lc-nav__item{transition:background .16s ease,color .16s ease,transform .16s ease,box-shadow .16s ease}.lc-nav__item.focus{background:linear-gradient(160deg,#fff,#e4e6ed);box-shadow:inset 0 1px rgba(255,255,255,.9),0 .18em .7em rgba(0,0,0,.24);transform:scale(1.025)}.lc-button,.lc-tool,.lc-search-keyrow--actions .lc-search-key,.lc-editor-control{background-image:linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,0) 58%);box-shadow:inset 0 1px rgba(255,255,255,.17)}.lc-button.focus,.lc-tool.focus,.lc-search-key.focus,.lc-editor-control.focus{background-image:linear-gradient(155deg,#fff,#e7e9ef)}.lc-grid .lc-card,.lc-strip .lc-card{transition:transform .16s ease-out}.lc-poster{box-shadow:inset 0 1px rgba(255,255,255,.12),0 .4em 1.3em rgba(0,0,0,.25)}' +
             'body.lc-theme-active .menu{visibility:hidden!important;pointer-events:none!important}.lc-nav{background:linear-gradient(160deg,rgba(103,112,130,.48),rgba(27,30,39,.78) 55%,rgba(15,17,23,.88));border:1px solid rgba(255,255,255,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 0 rgba(255,255,255,.08),0 .7em 2.2em rgba(0,0,0,.48)}@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.lc-nav{background:linear-gradient(160deg,rgba(124,135,156,.38),rgba(37,40,52,.59) 52%,rgba(19,22,29,.74));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}}.lc-nav__item.focus{background:linear-gradient(155deg,rgba(255,255,255,.99),rgba(218,227,240,.9));box-shadow:inset 0 1px 0 #fff,0 .15em .7em rgba(200,218,255,.35);animation:lc-glass-focus .24s ease-out both}.lc-grid .lc-card.focus,.lc-strip .lc-card.focus{animation:lc-card-focus .22s ease-out both}.lc-search-panel,.lc-editor-panel{background:linear-gradient(145deg,rgba(104,113,133,.48),rgba(28,31,42,.9) 54%,rgba(17,19,26,.96));border-color:rgba(255,255,255,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.27),0 1em 2.5em rgba(0,0,0,.38)}@keyframes lc-glass-focus{from{transform:scale(.94)}to{transform:scale(1.025)}}@keyframes lc-card-focus{from{transform:scale(1)}to{transform:scale(1.035)}}body.lc-reduce-blur .lc-nav,body.lc-reduce-blur .lc-search-panel{background:rgba(24,26,33,.98)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}' +
-            '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-nav,.lc-nav__item,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}.lc-nav__item.focus,.lc-grid .lc-card.focus,.lc-strip .lc-card.focus,.lc-page-next .lc-content,.lc-page-next .lc-hero,.lc-page-prev .lc-content,.lc-page-prev .lc-hero{animation:none!important}}';
+            /* A single focus-driven sheen and tilt; no continuous rendering loop. */
+            '.lc-card .lc-poster:after{content:"";position:absolute;z-index:3;top:0;bottom:0;left:-85%;width:65%;pointer-events:none;opacity:0;background:linear-gradient(105deg,transparent,rgba(255,255,255,.32),rgba(255,255,255,.08),transparent);transform:skewX(-18deg)}.lc-card.focus .lc-poster:after{animation:lc-glass-sheen .65s ease-out both}.lc-grid .lc-card.focus,.lc-strip .lc-card.focus{animation:lc-glass-tilt .38s cubic-bezier(.2,.7,.25,1) both}.lc-nav__item.focus{animation:lc-glass-pill .32s cubic-bezier(.2,.7,.25,1) both}@keyframes lc-glass-sheen{0%{opacity:0;left:-85%}18%{opacity:1}100%{opacity:0;left:125%}}@keyframes lc-glass-tilt{0%{transform:perspective(900px) rotateY(-3deg) scale(1)}60%{transform:perspective(900px) rotateY(1deg) scale(1.045)}100%{transform:perspective(900px) rotateY(0deg) scale(1.035)}}@keyframes lc-glass-pill{0%{transform:scale(.92)}65%{transform:scale(1.045)}100%{transform:scale(1.025)}}body.lc-motion-off .lc-card.focus .lc-poster:after{display:none}body.lc-motion-off .lc-nav__item.focus,body.lc-motion-off .lc-grid .lc-card.focus,body.lc-motion-off .lc-strip .lc-card.focus{animation:none!important;transition:none!important}' +
+            '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-nav,.lc-nav__item,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}.lc-card.focus .lc-poster:after,.lc-nav__item.focus,.lc-grid .lc-card.focus,.lc-strip .lc-card.focus,.lc-page-next .lc-content,.lc-page-next .lc-hero,.lc-page-prev .lc-content,.lc-page-prev .lc-hero{animation:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -425,6 +427,7 @@
             $('body').toggleClass('lc-shell-active', !!active && setting('lc_hide_header'));
             $('body').toggleClass('lc-headless', !!active && setting('lc_hide_header'));
             $('body').toggleClass('lc-reduce-blur', !!active && !setting('lc_glass_blur'));
+            $('body').toggleClass('lc-motion-off', !!active && !setting('lc_glass_motion'));
             var opacity = Lampa.Storage.get('lc_glass_opacity', 'medium');
             $('body').toggleClass('lc-glass-low', active && opacity === 'low').toggleClass('lc-glass-high', active && opacity === 'high');
             if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update();
@@ -435,6 +438,7 @@
                 { title: 'Открывать Cinema при запуске: ' + (setting('lc_auto_start') ? 'вкл.' : 'выкл.'), action: 'auto' },
                 { title: 'Скрывать верхнюю панель: ' + (setting('lc_hide_header') ? 'вкл.' : 'выкл.'), action: 'header' },
                 { title: 'Размытие стекла: ' + (setting('lc_glass_blur') ? 'вкл.' : 'выкл.'), action: 'blur' },
+                { title: 'Анимация стекла: ' + (setting('lc_glass_motion') ? 'вкл.' : 'выкл.'), action: 'motion' },
                 { title: 'Настроить Cinema', action: 'layout' },
                 { title: 'О плагине · версия ' + VERSION, action: 'about' },
                 { title: 'Настройки Lampa', action: 'settings' },
@@ -442,8 +446,8 @@
             ];
             Lampa.Select.show({ title: 'Меню Cinema', items: items, onSelect: function (item) {
                 Lampa.Controller.toggle('content');
-                if (item.action === 'auto' || item.action === 'header' || item.action === 'blur') {
-                    var key = item.action === 'auto' ? 'lc_auto_start' : item.action === 'header' ? 'lc_hide_header' : 'lc_glass_blur';
+                if (item.action === 'auto' || item.action === 'header' || item.action === 'blur' || item.action === 'motion') {
+                    var key = item.action === 'auto' ? 'lc_auto_start' : item.action === 'header' ? 'lc_hide_header' : item.action === 'motion' ? 'lc_glass_motion' : 'lc_glass_blur';
                     Lampa.Storage.set(key, !setting(key));
                     updateShell(true);
                     openSettings();
@@ -1278,7 +1282,7 @@
             var torrent = event.component === 'torrents' && themed;
             var hidden = Lampa.Storage.get('lc_hide_header', true) !== false;
             var opacity = Lampa.Storage.get('lc_glass_opacity', 'medium');
-            $('body').toggleClass('lc-shell-active', cinema && hidden).toggleClass('lc-headless', themed && hidden).toggleClass('lc-detail-active', !!detail).toggleClass('lc-detail-headless', !!detail && hidden).toggleClass('lc-torrent-active', !!torrent).toggleClass('lc-theme-active', themed).toggleClass('lc-reduce-blur', themed && Lampa.Storage.get('lc_glass_blur', true) === false).toggleClass('lc-glass-low', themed && opacity === 'low').toggleClass('lc-glass-high', themed && opacity === 'high');
+            $('body').toggleClass('lc-shell-active', cinema && hidden).toggleClass('lc-headless', themed && hidden).toggleClass('lc-detail-active', !!detail).toggleClass('lc-detail-headless', !!detail && hidden).toggleClass('lc-torrent-active', !!torrent).toggleClass('lc-theme-active', themed).toggleClass('lc-reduce-blur', themed && Lampa.Storage.get('lc_glass_blur', true) === false).toggleClass('lc-motion-off', themed && Lampa.Storage.get('lc_glass_motion', true) === false).toggleClass('lc-glass-low', themed && opacity === 'low').toggleClass('lc-glass-high', themed && opacity === 'high');
             if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update();
             launchCinema();
         });

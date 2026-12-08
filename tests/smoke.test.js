@@ -109,7 +109,7 @@ var source = fs.readFileSync(path.join(__dirname, '..', 'lampa-cinema.js'), 'utf
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.10.3');
+assert.equal(Lampa.Manifest.plugins.version, '4.10.4');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -375,6 +375,12 @@ active = editorScreen.activity = { loader: function () {}, toggle: function () {
 editorScreen.create(); editorScreen.start();
 var settingsNav = editorScreen.render().children[0].find('.lc-nav__item').items[6];
 settingsNav.trigger('hover:enter');
+assert.ok(lastSelect.items.some(function (item) { return item.action === 'motion'; }), 'glass motion can be disabled');
+lastSelect.onSelect({ action: 'motion' });
+assert.equal(preferences.lc_glass_motion, false, 'motion preference is saved');
+assert.equal(body.classes['lc-motion-off'], true, 'motion preference is applied');
+lastSelect.onSelect({ action: 'motion' });
+assert.equal(preferences.lc_glass_motion, true, 'glass motion can be restored');
 assert.ok(lastSelect.items.some(function (item) { return item.action === 'about' && item.title.indexOf(Lampa.Manifest.plugins.version) !== -1; }), 'settings display the plugin version');
 lastSelect.onSelect({ action: 'about' });
 assert.equal(lastSelect.title, 'О плагине Cinema');
