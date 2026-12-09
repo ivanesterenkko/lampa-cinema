@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.12.4';
+    var VERSION = '4.12.5';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -277,6 +277,7 @@
             '.lc-filter-tools{gap:.65em;align-items:center}.lc-filter-tools .lc-filter,.lc-filter-clear{display:inline-flex;align-items:center;justify-content:center;min-height:2.4em;padding:.35em 1em;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(35,38,46,.84);color:#fff;font-weight:600;line-height:1.2;box-shadow:inset 0 1px rgba(255,255,255,.1);transition:background .2s ease,border-color .2s ease}.lc-filter__arrow{margin-left:.5em;opacity:.7}.lc-filter-tools .lc-filter.is-active{background:rgba(96,112,139,.68);border-color:rgba(189,209,238,.5)}.lc-filter-clear{min-width:2.4em;padding:.3em;margin-left:-.5em;font-size:1em}.lc-filter-tools .lc-filter.focus,.lc-filter-clear.focus{background:#f5f6fa;color:#13151a;border-color:#fff}.lc-filter-clear.focus{box-shadow:0 0 0 2px rgba(255,255,255,.5)}@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.lc-filter-tools .lc-filter,.lc-filter-clear{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);background-color:rgba(35,38,46,.65)}.lc-filter-tools .lc-filter.is-active{background-color:rgba(96,112,139,.6)}}body.lc-reduce-blur .lc-filter-tools .lc-filter,body.lc-reduce-blur .lc-filter-clear{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(35,38,46,.96)}body.lc-reduce-blur .lc-filter-tools .lc-filter.is-active{background:rgba(85,101,127,.96)}body.lc-reduce-blur .lc-filter-tools .lc-filter.focus,body.lc-reduce-blur .lc-filter-clear.focus{background:#f5f6fa;color:#13151a}body.lc-filter-select-open.selectbox--open .selectbox:not(.selectbox--fullsize) .selectbox__content{border-radius:16px}' +
             'body.lc-filter-closing .selectbox:not(.selectbox--fullsize) .selectbox__content{top:50%;left:50%;bottom:auto;width:35em;max-width:88vw;height:auto!important;max-height:82vh;border-radius:16px;overflow:hidden;transform:translate(-50%,-50%)!important;pointer-events:none;animation:lc-filter-close .2s ease-out both!important}body.lc-filter-closing .selectbox__layer{display:block;pointer-events:none;animation:lc-filter-close .2s ease-out both}@keyframes lc-filter-close{from{opacity:1}to{opacity:0}}' +
             '.lc-filter__icon{display:block;width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.lc-filter__icon:not(:last-child){margin-right:.45em}.lc-filter-tools .lc-filter-reset{display:inline-flex;align-items:center;min-height:2.4em;padding:.35em .8em;border:1px solid transparent;border-radius:999px;background:none;color:rgba(255,255,255,.62);box-shadow:none;font-weight:600;transition:background .2s ease,color .2s ease}.lc-filter-tools .lc-filter-reset.focus,.lc-filter-tools .lc-filter-reset:hover{background:rgba(170,178,190,.25);color:#fff;border-color:transparent;box-shadow:none}' +
+            '.lc-search-layout{background:radial-gradient(ellipse at 18% 7%,rgba(35,91,157,.19),transparent 37%),radial-gradient(ellipse at 78% 12%,rgba(128,49,89,.13),transparent 35%),radial-gradient(ellipse at 35% 78%,rgba(74,49,119,.10),transparent 38%)}.lc-search-column{min-width:0}.lc-search-layout .lc-search-bar{display:flex;align-items:center;gap:.65em;margin:0 0 1.15em;padding:0 .9em;border-radius:999px;border:1px solid rgba(204,225,255,.55);background:linear-gradient(145deg,rgba(98,130,176,.38),rgba(22,28,40,.8));box-shadow:inset 0 1px rgba(255,255,255,.38),0 0 .85em rgba(130,190,255,.32),0 0 1.8em rgba(108,158,240,.12);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}.lc-search-bar svg{width:1.25em;height:1.25em;flex:none;fill:none;stroke:#e5f1ff;stroke-width:1.8;stroke-linecap:round}.lc-search-layout .lc-search-input{background:transparent;border:0;box-shadow:none;padding:.75em 0;min-width:0;color:#fff}.lc-search-layout .lc-search-input:focus{box-shadow:none}.lc-search-keyboard .lc-search-key.focus,.lc-search-keyboard .lc-search-key:hover,.lc-search-keyboard .lc-search-key:not(.lc-search-key--action).focus,.lc-search-keyboard .lc-search-key:not(.lc-search-key--action):hover{color:#fff;border-radius:12px;border-color:rgba(207,227,255,.85);background:linear-gradient(145deg,rgba(165,195,235,.35),rgba(65,88,123,.25));box-shadow:inset 0 1px rgba(255,255,255,.55),0 0 .65em rgba(160,207,255,.55),0 0 1.25em rgba(108,168,250,.22);transform:none}.lc-search-keyboard .lc-search-key:active,.lc-search-keyboard .lc-search-key.lc-key-pressed{box-shadow:inset 0 1px rgba(255,255,255,.7),0 0 1em rgba(185,222,255,.85)}body.lc-reduce-blur .lc-search-layout .lc-search-bar{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(31,40,55,.96)}' +
             '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-filter-tools .lc-filter,.lc-filter-clear{transition:none!important}.lc-taste-badge,.lc-rating{transition:none!important}.lc-search-glow{display:none!important}.lc-nav__indicator{transition:none!important}.lc-nav__indicator.is-moving:before,.lc-nav__indicator.is-moving:after,.lc-search-key.focus:after{animation:none!important;opacity:0}.lc-nav,.lc-nav__item,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}.lc-nav__item.focus,.lc-page-next .lc-content,.lc-page-next .lc-hero,.lc-page-prev .lc-content,.lc-page-prev .lc-hero,body.lc-theme-active .selectbox__content,body.lc-theme-active .settings__content,body.lc-theme-active .modal__content,body.lc-theme-active .settings-input__content,.lc-editor-panel{animation:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
@@ -784,7 +785,7 @@
         }
         function showSearch() {
             content.empty(); navigationRows = []; last = false;
-            content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-panel"><div class="lc-search-bar"><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
+            content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-column"><div class="lc-search-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"></circle><path d="m16 16 5 5"></path></svg><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-panel"><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
             var input = content.find('.lc-search-input'), keyboard = content.find('.lc-search-keyboard');
             var historyBlock = content.find('.lc-search-history'), status = content.find('.lc-search-status'), results = content.find('.lc-search-results');
             var layouts = [ ['абвгдеё', 'жзийклм', 'нопрсту', 'фхцчшщъ', 'ыьэюя.,'], ['abcdefg', 'hijklmn', 'opqrstu', "vwxyz-'", '.,!?&+#'], ['1234567', '890-/:;', '()&@".,', "?!'+=_%", '*#<>[]/'] ];
@@ -813,7 +814,7 @@
                     var item = $('<div class="' + definition.className + ' selector"' + (definition.label ? ' aria-label="' + safe(definition.label) + '"' : '') + '>' + (definition.icon || safe(definition.title)) + '</div>');
                     row.push(item);
                     item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = index; focus(item); });
-                    item.on('hover:enter', definition.action);
+                    item.on('hover:enter', function () { if (definition.className.indexOf('lc-search-key') >= 0) { item.addClass('lc-key-pressed'); setTimeout(function () { item.removeClass('lc-key-pressed'); }, 180); } definition.action(); });
                     if (definition.init) definition.init(item);
                     element.append(item);
                 });
@@ -854,17 +855,25 @@
                 searchTimer = setTimeout(function () { requestPage(1); }, 300);
                 refreshFocus();
             }
+            function systemVoiceInput() {
+                if (!input[0] || !input[0].focus) { status.text('Голосовой ввод недоступен на этом устройстве.'); return; }
+                status.text('Выберите микрофон на системной клавиатуре.');
+                input.removeAttr('readonly');
+                input[0].focus();
+            }
+            input.on('input', function () { if (!destroyed) setQuery(input.val()); });
+            input.on('blur', function () { input.attr('readonly', 'readonly'); });
             function voice() {
                 var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-                if (!Speech) { status.text('Голосовой ввод недоступен в этом браузере. Используйте экранную или системную клавиатуру.'); return; }
+                if (!Speech) { systemVoiceInput(); return; }
                 if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; return; }
                 try {
                     recognition = new Speech(); var session = recognition; session.lang = 'ru-RU'; session.interimResults = false; session.maxAlternatives = 1;
                     session.onresult = function (event) { if (!destroyed && recognition === session && event.results && event.results[0] && event.results[0][0]) setQuery(event.results[0][0].transcript); };
-                    session.onerror = function () { if (!destroyed && recognition === session) status.text('Голосовой ввод не сработал. Проверьте микрофон и разрешения или используйте клавиатуру.'); };
+                    session.onerror = function (event) { if (!destroyed && recognition === session) status.text(event && (event.error === 'not-allowed' || event.error === 'service-not-allowed') ? 'Разрешите доступ к микрофону в настройках устройства.' : 'Голосовой ввод не сработал. Проверьте микрофон или попробуйте ещё раз.'); };
                     session.onend = function () { if (recognition === session) recognition = null; };
                     session.start(); status.text('Слушаем…');
-                } catch (ignore) { recognition = null; status.text('Не удалось запустить голосовой ввод. Используйте клавиатуру.'); }
+                } catch (ignore) { recognition = null; systemVoiceInput(); }
             }
             input.val(query);
             if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler);
