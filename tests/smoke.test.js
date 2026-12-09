@@ -122,7 +122,7 @@ assert.equal(ratingBadge({ vote_average: 8.4, vote_count: 1 }).indexOf('lc-ratin
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.12.7');
+assert.equal(Lampa.Manifest.plugins.version, '4.12.8');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -395,7 +395,7 @@ var coldGrid = coldContent.children.filter(function (child) { return child.marku
 assert.ok(coldGrid.markup.indexOf('lc-cols-3') >= 0, 'category column count is applied');
 assert.ok(coldGrid.children[0].markup.indexOf('ЛГБТ') >= 0, 'category order is applied');
 assert.ok(!coldGrid.children.some(function (child) { return child.markup.indexOf('Комедии') >= 0; }), 'hidden genres are not rendered');
-assert.ok(!coldGrid.children[0].markup.match(/<svg|<img/), 'category tiles use text without icons or images');
+assert.ok(coldGrid.children.every(function (item) { return item.markup.indexOf('<svg') >= 0 && item.markup.indexOf('<img') < 0 && item.markup.indexOf('--lc-category-color:') >= 0; }), 'categories have monochrome SVG icons and individual colors without images');
 coldCategories.destroy();
 var customHome = new components.lampa_cinema_home();
 active = customHome.activity = { loader: function () {}, toggle: function () {} };
