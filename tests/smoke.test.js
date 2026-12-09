@@ -93,10 +93,13 @@ var Lampa = {
         full: function (params) { return context.window.lampa_settings.dcma.some(function (entry) { return entry.id === params.id && entry.cat === params.method; }); },
         img: function (value) { return 'https://images.example/' + value; },
         sources: { tmdb: { get: function (url, params, success) {
+            if (/\/images$/.test(url)) { success({ logos: [] }); return; }
             requests.push(url);
+            var ids = { 'movie/popular': 17, 'trending/all/day': 100, 'movie/now_playing': 200, 'tv/popular': 300, 'discover/movie': 400, 'movie/upcoming': 500 };
+            var id = ids[url] || 17;
             success({ results: [
-                { id: 17, title: 'Test film', poster_path: '/poster.jpg', backdrop_path: '/backdrop.jpg', release_date: '2025-01-01' },
-                { id: 18, title: 'Second film', poster_path: '/poster2.jpg', backdrop_path: '/backdrop2.jpg', release_date: '2024-01-01' }
+                { id: id, title: 'Test film', poster_path: '/poster.jpg', backdrop_path: '/backdrop.jpg', release_date: '2025-01-01', vote_average: 8.7, vote_count: 300 },
+                { id: id + 1, title: 'Second film', poster_path: '/poster2.jpg', backdrop_path: '/backdrop2.jpg', release_date: '2024-01-01', vote_average: 8.6, vote_count: 300 }
             ] });
         } } }
     },
@@ -122,7 +125,7 @@ assert.equal(ratingBadge({ vote_average: 8.4, vote_count: 1 }).indexOf('lc-ratin
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.12.9');
+assert.equal(Lampa.Manifest.plugins.version, '4.13.0');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -144,20 +147,24 @@ screen.create();
 assert.equal(scrollOptions.mask, false, 'Cinema has no masked top and bottom bands');
 assert.equal(scrollOptions.nopadding, true, 'Cinema removes built-in scroll padding');
 screen.start();
-assert.equal(requests.length, 9, 'nine catalogue rows are requested');
-assert.equal(requests[0], 'movie/popular');
-assert.equal(requests[2], 'tv/popular');
+assert.equal(requests.length, 6, 'six catalogue sources are requested');
+assert.equal(requests[0], 'trending/all/day');
+assert.ok(requests.indexOf('tv/popular') >= 0);
 var html = screen.render().children[0];
 assert.equal(html[0].listeners.mousemove, undefined, 'cards do not track pointer motion');
 var content = html.find('.lc-content');
-assert.equal(content.children.length, 9, 'all successful catalogue rows appear');
+assert.equal(content.children.length, 7, 'catalogue and mood rows appear');
+assert.ok(content.children[0].markup.indexOf('Топ-10 сегодня') >= 0, 'daily chart is first when there is no history or recommendations');
+assert.ok(content.children[0].find('.lc-strip').children[0].markup.indexOf('lc-rank') >= 0, 'daily chart cards show their ranking');
+assert.ok(content.children.some(function (row) { return row.markup && row.markup.indexOf('Выберите настроение') >= 0; }), 'mood section is present');
 screen.start();
-assert.equal(requests.length, 9, 'reactivating the current screen does not restart loading');
-assert.equal(content.children.length, 9, 'reactivation keeps the rendered rows');
+assert.equal(requests.length, 6, 'reactivating the current screen does not restart loading');
+assert.equal(content.children.length, 7, 'reactivation keeps the rendered rows');
 screen.pause();
 screen.start();
-assert.equal(requests.length, 18, 'returning after a pause refreshes the home screen');
-var firstCard = content.children[0].find('.lc-strip').children[0];
+assert.equal(requests.length, 12, 'returning after a pause refreshes the home screen');
+var popularRow = content.children.filter(function (row) { return row.markup && row.markup.indexOf('Популярные фильмы') >= 0; })[0];
+var firstCard = popularRow.find('.lc-strip').children[0];
 firstCard.trigger('hover:focus');
 assert.equal(lastScrollUpdate.center, true, 'focused cards are centered with breathing room');
 var testNav = html.find('.lc-nav__item').items;
@@ -178,17 +185,22 @@ firstCard.trigger('hover:enter');
 assert.equal(pushed[1].component, 'full');
 assert.equal(pushed[1].id, 17);
 assert.equal(pushed[1].source, 'tmdb');
-var more = content.children[0].find('.lc-strip').children[2];
+var more = popularRow.find('.lc-strip').children[2];
 more.trigger('hover:enter');
 assert.equal(pushed[2].component, 'lampa_cinema_home');
 assert.equal(pushed[2].cinema_path, 'movie/popular');
 assert.equal(pushed[1].cinema_origin, true, 'full native card is tagged for Cinema styling');
-html.find('.lc-button').trigger('hover:focus');
+html.find('.lc-hero-play').trigger('hover:focus');
+html.find('.lc-hero-play').trigger('hover:enter');
+assert.equal(pushed[pushed.length - 1].cinema_play, true, 'hero play opens the native source action');
 intervalCallback();
 assert.equal(html.find('.lc-title').value, 'Second film', 'featured carousel advances automatically');
 controls.left();
+html.find('.lc-hero-details').trigger('hover:focus');
 controls.right();
 assert.equal(html.find('.lc-title').value, 'Second film', 'right moves the featured carousel');
+controls.left();
+html.find('.lc-hero-play').trigger('hover:focus');
 controls.left();
 assert.equal(html.find('.lc-title').value, 'Test film', 'left returns to the previous featured title');
 assert.equal(typeof controls.down, 'function');
@@ -234,10 +246,10 @@ Lampa.Api.sources.tmdb.get = function (url, params, success, failure) { callback
 var offline = new components.lampa_cinema_home();
 active = offline.activity = { loader: function () {}, toggle: function () {} };
 offline.create();
-assert.equal(callbacks.length, 9, 'all catalogue requests start without serial timeouts');
+assert.equal(callbacks.length, 6, 'all catalogue requests start without serial timeouts');
 callbacks.forEach(function (request) { request.failure(); });
 var offlineContent = offline.render().children[0].find('.lc-content');
-assert.ok(offlineContent.children[0].indexOf('Не удалось загрузить каталог') >= 0, 'network errors produce a visible retry state');
+assert.ok(offlineContent.children.some(function (child) { return typeof child === 'string' && child.indexOf('Некоторые подборки') >= 0; }), 'network errors produce a visible retry state');
 offline.destroy();
 
 callbacks = [];
@@ -380,7 +392,7 @@ stack.push({ component: 'main', cinema_native: true });
 listeners.activity({ type: 'start', component: 'main', object: stack[4] });
 assert.equal(body.classes['lc-theme-active'], false, 'ordinary Lampa exits the Cinema theme');
 assert.equal(body.classes['lc-headless'], false, 'ordinary Lampa keeps its native header');
-var preferences = { lc_layout: { category_columns: 3, genres_hidden: ['Комедии'], genres_order: ['ЛГБТ', 'Боевики'], rows_order: ['movie/top_rated', 'movie/popular'], rows_hidden: ['movie/now_playing'], tabs_order: ['tv', 'home'], tabs_hidden: ['search'] } };
+var preferences = { lc_layout: { category_columns: 3, genres_hidden: ['Комедии'], genres_order: ['ЛГБТ', 'Боевики'], rows_order: ['discover/movie', 'movie/popular'], rows_hidden: ['movie/now_playing'], tabs_order: ['tv', 'home'], tabs_hidden: ['search'] } };
 Lampa.Storage = { get: function (name, fallback) { return Object.prototype.hasOwnProperty.call(preferences, name) ? preferences[name] : fallback; }, set: function (name, value) { preferences[name] = value; } };
 var coldCategories = new components.lampa_cinema_home({ cinema_page: 'categories' });
 active = null;
@@ -397,14 +409,15 @@ assert.ok(coldGrid.children[0].markup.indexOf('ЛГБТ') >= 0, 'category order 
 assert.ok(!coldGrid.children.some(function (child) { return child.markup.indexOf('Комедии') >= 0; }), 'hidden genres are not rendered');
 assert.ok(coldGrid.children.every(function (item) { return item.markup.indexOf('<svg') >= 0 && item.markup.indexOf('<img') < 0 && item.markup.indexOf('--lc-category-color:') >= 0; }), 'categories have monochrome SVG icons and individual colors without images');
 coldCategories.destroy();
+Lampa.Api.sources.tmdb.get = originalGet;
 var customHome = new components.lampa_cinema_home();
 active = customHome.activity = { loader: function () {}, toggle: function () {} };
 customHome.create();
 var customRows = customHome.render().children[0].find('.lc-content').children;
-assert.ok(customRows[0].markup.indexOf('Высоко оценённые фильмы') >= 0, 'saved home row order is applied');
+assert.ok(customRows[0].markup.indexOf('Шедевры кино') >= 0, 'saved home row order is applied');
 assert.ok(!customRows.some(function (row) { return row.markup && row.markup.indexOf('Новинки кино') >= 0; }), 'hidden home rows are not rendered');
 customHome.destroy();
-preferences.lc_layout.rows_hidden = ['__continue', 'movie/popular', 'movie/now_playing', 'tv/popular', 'movie/top_rated', 'discover/movie?with_genres=10751', 'trending/movie/week', 'tv/top_rated', 'discover/movie?with_genres=35', 'discover/movie?with_genres=99'];
+preferences.lc_layout.rows_hidden = ['__continue', '__recommend', '__mood', 'trending/all/day', 'movie/now_playing', 'movie/popular', 'tv/popular', 'discover/movie', 'movie/upcoming'];
 var emptyHome = new components.lampa_cinema_home();
 active = emptyHome.activity = { loader: function () {}, toggle: function () {} };
 emptyHome.create();
@@ -532,16 +545,18 @@ Lampa.Api.sources.tmdb.get = function (url, params, success, failure) { recCalls
 var recScreen = new components.lampa_cinema_home();
 active = recScreen.activity = { loader: function () {}, toggle: function () {} };
 recScreen.create();
-assert.deepEqual(recCalls.slice(-2).map(function (call) { return call.url; }), ['movie/11/recommendations', 'tv/22/recommendations'], 'home recommendations use both liked and watched titles');
-recCalls[9].success({ results: [{ id: 70, title: 'Найденный фильм', poster_path: '/70.jpg', backdrop_path: '/70-wide.jpg' }, { id: 11, title: 'Любимый фильм', poster_path: '/11.jpg', backdrop_path: '/11-wide.jpg' }, { id: 90, title: 'Скрытый фильм', poster_path: '/90.jpg', backdrop_path: '/90-wide.jpg' }] });
-recCalls[10].success({ results: [{ id: 80, name: 'Найденный сериал', poster_path: '/80.jpg', backdrop_path: '/80-wide.jpg' }] });
+var recommendationCalls = recCalls.filter(function (call) { return /\/recommendations$/.test(call.url); });
+assert.deepEqual(recommendationCalls.map(function (call) { return call.url; }), ['movie/11/recommendations', 'tv/22/recommendations'], 'home recommendations use both liked and watched titles');
+recommendationCalls[0].success({ results: [{ id: 70, title: 'Найденный фильм', poster_path: '/70.jpg', backdrop_path: '/70-wide.jpg' }, { id: 11, title: 'Любимый фильм', poster_path: '/11.jpg', backdrop_path: '/11-wide.jpg' }, { id: 90, title: 'Скрытый фильм', poster_path: '/90.jpg', backdrop_path: '/90-wide.jpg' }] });
+recommendationCalls[1].success({ results: [{ id: 80, name: 'Найденный сериал', poster_path: '/80.jpg', backdrop_path: '/80-wide.jpg' }] });
 var recHtml = recScreen.render().children[0];
 assert.equal(recHtml.find('.lc-title').value, 'Найденный фильм', 'personalized recommendations become the hero banner');
 assert.ok(recHtml.find('.lc-eyebrow').value.indexOf('Любимый фильм') >= 0, 'banner explains why it was chosen');
 recScreen.start();
+recHtml.find('.lc-hero-details').trigger('hover:focus');
 controls.right();
 assert.equal(recHtml.find('.lc-title').value, 'Найденный сериал', 'carousel includes recommendations from viewing history');
-recCalls.slice(0, 9).forEach(function (call) { call.success({ results: [{ id: 99, title: 'Популярное', poster_path: '/99.jpg', backdrop_path: '/99-wide.jpg' }] }); });
+recCalls.filter(function (call) { return !/\/recommendations$|\/images$/.test(call.url); }).forEach(function (call) { call.success({ results: [{ id: 99, title: 'Популярное', poster_path: '/99.jpg', backdrop_path: '/99-wide.jpg' }] }); });
 assert.notEqual(recHtml.find('.lc-title').value, 'Популярное', 'late popular results do not replace personalized banners');
 recScreen.destroy();
 
@@ -561,6 +576,12 @@ fullButtons.find('.lc-taste-button').length = 0;
 fullBody.find('.full-start-new__poster').find('.lc-taste-badge').length = 0;
 var fullStart = {};
 stack = [{ component: 'lampa_cinema_home' }];
+var sourceOpened = 0, playRequest = { cinema_origin: true, source: 'tmdb', method: 'movie', cinema_play: true };
+fullBody.find('.full-start-new__buttons .button--play').on('hover:enter', function () { sourceOpened++; });
+listeners.full({ type: 'complite', object: playRequest, body: fullBody, link: { items: [fullStart] }, data: { movie: { id: 51, title: 'Популярный фильм' } } });
+assert.equal(sourceOpened, 1, 'hero play invokes the native source chooser');
+assert.equal(playRequest.cinema_play, false, 'native play is invoked only once');
+fullButtons.find('.lc-taste-button').length = 0;
 listeners.full({ type: 'complite', object: { cinema_origin: true, source: 'tmdb', method: 'movie' }, body: fullBody, link: { items: [fullStart] }, data: { movie: { id: 51, title: 'Популярный фильм', poster_path: '/51.jpg' } } });
 var tasteButton = fullButtons.find('.button--play').afterItem;
 assert.equal(fullBody.find('.full-start-new__poster').children.length, 0, 'detail poster has no heart badge');
