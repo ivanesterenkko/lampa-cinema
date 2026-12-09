@@ -788,3 +788,18 @@ body.lc-detail-active .lc-detail-back{position:absolute;top:auto;bottom:calc(100
 body.lc-detail-active .full-start-new__buttons .full-start__button.focus,body.lc-detail-active .full-start-new__buttons .lc-taste-button.is-selected.focus,body.lc-detail-active .full-start-new__reactions .reaction.focus,body.lc-detail-active .full-start-new__reactions .lc-detail-reaction.reaction--voted.focus,body.lc-detail-active .tag-count.focus,body.lc-detail-active .full-person.focus .full-person__photo,body.lc-detail-active .lc-detail-card.focus .card__view,body.lc-detail-active .lc-detail-trailers__open.focus,body.lc-detail-active .lc-detail-back:hover,body.lc-detail-active .lc-detail-back:focus-visible{border-color:rgba(215,232,255,.6);box-shadow:inset 0 1px rgba(255,255,255,.48),0 0 .9em rgba(160,207,255,.68),0 0 1.6em rgba(108,158,240,.25)}
 /* The existing low-power setting consistently disables expensive blur. */
 body.lc-reduce-blur .lc,body.lc-reduce-blur .lc *,body.lc-detail-active.lc-reduce-blur .full-start-new,body.lc-detail-active.lc-reduce-blur .full-start-new *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* TVs can expose a narrow CSS viewport even on a large landscape screen. */
+body.lc-detail-active.lc-detail-tv .full-descr{display:flex;align-items:flex-start;gap:0}
+body.lc-detail-active.lc-detail-tv .full-descr__left{display:flex;flex:2.4 1 0%;flex-wrap:wrap;min-width:0;gap:0}
+body.lc-detail-active.lc-detail-tv .full-descr__text{flex:2 1 0%;width:auto;min-width:0}
+body.lc-detail-active.lc-detail-tv .full-descr__details{display:flex;flex:1 1 0%;flex-direction:column;min-width:0;margin:0 0 0 2em;border-left:1px solid rgba(255,255,255,.13);padding:0 0 0 1.5em;gap:0}
+body.lc-detail-active.lc-detail-tv .full-descr__details>*+*{margin-top:.65em!important}
+body.lc-detail-active.lc-detail-tv .full-descr__info{display:flex;align-items:baseline;gap:0}
+body.lc-detail-active.lc-detail-tv .full-descr__info-name{flex:0 0 43%;margin:0 .6em 0 0}
+body.lc-detail-active.lc-detail-tv .full-descr__info-body{flex:1 1 auto;min-width:0}
+body.lc-detail-active.lc-detail-tv .full-descr__tags{flex:0 0 100%;max-width:100%;margin:.3em 0 0}
+body.lc-detail-active.lc-detail-tv .lc-detail-cast{flex:1 1 0%;min-width:0;max-width:none;margin-left:2.2em;border-left:1px solid rgba(255,255,255,.13);padding:0 0 0 1.5em}
+body.lc-detail-active.lc-detail-tv .lc-detail-cast__list{display:flex;gap:0;margin:0 -.3em}
+body.lc-detail-active.lc-detail-tv .lc-detail-cast__person{box-sizing:border-box;flex:1 1 0%;min-width:0;padding:0 .3em}
+body.lc-detail-active.lc-detail-tv .lc-detail-cast__person img{height:5.5vw;object-fit:cover}
+@supports (aspect-ratio:1/1){body.lc-detail-active.lc-detail-tv .lc-detail-cast__person img{height:auto;aspect-ratio:1/1}}

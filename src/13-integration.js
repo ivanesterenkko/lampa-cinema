@@ -16,6 +16,14 @@
         return !!(event && (event.component === ID || (event.object && event.object.cinema_origin)));
     }
 
+    function tvDetailLayout() {
+        var platform = Lampa.Platform;
+        if (!platform) return false;
+        try {
+            return !!((platform.tv && platform.tv()) || (platform.is && platform.is('android') && platform.screen && platform.screen('tv')));
+        } catch (ignore) { return false; }
+    }
+
     function allowCinemaCardLookup() {
         if (!Lampa.Api || typeof Lampa.Api.full !== 'function') return;
         var original = Lampa.Api.full;
@@ -122,7 +130,7 @@
             var torrent = event.component === 'torrents' && themed;
             var hidden = Lampa.Storage.get('lc_hide_header', true) !== false;
             var opacity = Lampa.Storage.get('lc_glass_opacity', 'medium');
-            $('body').toggleClass('lc-shell-active', cinema && hidden).toggleClass('lc-headless', themed && hidden).toggleClass('lc-detail-active', !!detail).toggleClass('lc-detail-headless', !!detail && hidden).toggleClass('lc-torrent-active', !!torrent).toggleClass('lc-theme-active', themed).toggleClass('lc-reduce-blur', themed && Lampa.Storage.get('lc_glass_blur', true) === false).toggleClass('lc-motion-off', themed && Lampa.Storage.get('lc_glass_motion', true) === false).toggleClass('lc-glass-low', themed && opacity === 'low').toggleClass('lc-glass-high', themed && opacity === 'high');
+            $('body').toggleClass('lc-shell-active', cinema && hidden).toggleClass('lc-headless', themed && hidden).toggleClass('lc-detail-active', !!detail).toggleClass('lc-detail-tv', !!detail && tvDetailLayout()).toggleClass('lc-detail-headless', !!detail && hidden).toggleClass('lc-torrent-active', !!torrent).toggleClass('lc-theme-active', themed).toggleClass('lc-reduce-blur', themed && Lampa.Storage.get('lc_glass_blur', true) === false).toggleClass('lc-motion-off', themed && Lampa.Storage.get('lc_glass_motion', true) === false).toggleClass('lc-glass-low', themed && opacity === 'low').toggleClass('lc-glass-high', themed && opacity === 'high');
             if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update();
             launchCinema();
         });

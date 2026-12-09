@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.14.16';
+    var VERSION = '4.14.17';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -1218,7 +1218,22 @@
             ".lc-button.focus,.lc-button:hover,.lc-tool.focus,.lc-retry.focus,.lc-history-item.focus,.lc-editor-control.focus,.lc-editor-control:hover,.lc-filter-tools .lc-filter:not(.lc-filter-reset).focus,body.lc-theme-active .selectbox-item.focus,body.lc-theme-active .selectbox__text.selector.focus,body.lc-theme-active .settings-folder.focus,body.lc-theme-active .settings-param.focus,body.lc-theme-active .modal__button.focus,body.lc-torrent-active .explorer__files .torrent-filter .simple-button.focus{border-color:rgba(215,232,255,.6);box-shadow:inset 0 1px rgba(255,255,255,.48),0 0 .9em rgba(160,207,255,.62),0 0 1.6em rgba(108,158,240,.25)}" +
             "body.lc-detail-active .full-start-new__buttons .full-start__button.focus,body.lc-detail-active .full-start-new__buttons .lc-taste-button.is-selected.focus,body.lc-detail-active .full-start-new__reactions .reaction.focus,body.lc-detail-active .full-start-new__reactions .lc-detail-reaction.reaction--voted.focus,body.lc-detail-active .tag-count.focus,body.lc-detail-active .full-person.focus .full-person__photo,body.lc-detail-active .lc-detail-card.focus .card__view,body.lc-detail-active .lc-detail-trailers__open.focus,body.lc-detail-active .lc-detail-back:hover,body.lc-detail-active .lc-detail-back:focus-visible{border-color:rgba(215,232,255,.6);box-shadow:inset 0 1px rgba(255,255,255,.48),0 0 .9em rgba(160,207,255,.68),0 0 1.6em rgba(108,158,240,.25)}" +
             "/* The existing low-power setting consistently disables expensive blur. */" +
-            "body.lc-reduce-blur .lc,body.lc-reduce-blur .lc *,body.lc-detail-active.lc-reduce-blur .full-start-new,body.lc-detail-active.lc-reduce-blur .full-start-new *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}";
+            "body.lc-reduce-blur .lc,body.lc-reduce-blur .lc *,body.lc-detail-active.lc-reduce-blur .full-start-new,body.lc-detail-active.lc-reduce-blur .full-start-new *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}" +
+            "/* TVs can expose a narrow CSS viewport even on a large landscape screen. */" +
+            "body.lc-detail-active.lc-detail-tv .full-descr{display:flex;align-items:flex-start;gap:0}" +
+            "body.lc-detail-active.lc-detail-tv .full-descr__left{display:flex;flex:2.4 1 0%;flex-wrap:wrap;min-width:0;gap:0}" +
+            "body.lc-detail-active.lc-detail-tv .full-descr__text{flex:2 1 0%;width:auto;min-width:0}" +
+            "body.lc-detail-active.lc-detail-tv .full-descr__details{display:flex;flex:1 1 0%;flex-direction:column;min-width:0;margin:0 0 0 2em;border-left:1px solid rgba(255,255,255,.13);padding:0 0 0 1.5em;gap:0}" +
+            "body.lc-detail-active.lc-detail-tv .full-descr__details>*+*{margin-top:.65em!important}" +
+            "body.lc-detail-active.lc-detail-tv .full-descr__info{display:flex;align-items:baseline;gap:0}" +
+            "body.lc-detail-active.lc-detail-tv .full-descr__info-name{flex:0 0 43%;margin:0 .6em 0 0}" +
+            "body.lc-detail-active.lc-detail-tv .full-descr__info-body{flex:1 1 auto;min-width:0}" +
+            "body.lc-detail-active.lc-detail-tv .full-descr__tags{flex:0 0 100%;max-width:100%;margin:.3em 0 0}" +
+            "body.lc-detail-active.lc-detail-tv .lc-detail-cast{flex:1 1 0%;min-width:0;max-width:none;margin-left:2.2em;border-left:1px solid rgba(255,255,255,.13);padding:0 0 0 1.5em}" +
+            "body.lc-detail-active.lc-detail-tv .lc-detail-cast__list{display:flex;gap:0;margin:0 -.3em}" +
+            "body.lc-detail-active.lc-detail-tv .lc-detail-cast__person{box-sizing:border-box;flex:1 1 0%;min-width:0;padding:0 .3em}" +
+            "body.lc-detail-active.lc-detail-tv .lc-detail-cast__person img{height:5.5vw;object-fit:cover}" +
+            "@supports (aspect-ratio:1/1){body.lc-detail-active.lc-detail-tv .lc-detail-cast__person img{height:auto;aspect-ratio:1/1}}";
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -2339,6 +2354,14 @@
         return !!(event && (event.component === ID || (event.object && event.object.cinema_origin)));
     }
 
+    function tvDetailLayout() {
+        var platform = Lampa.Platform;
+        if (!platform) return false;
+        try {
+            return !!((platform.tv && platform.tv()) || (platform.is && platform.is('android') && platform.screen && platform.screen('tv')));
+        } catch (ignore) { return false; }
+    }
+
     function allowCinemaCardLookup() {
         if (!Lampa.Api || typeof Lampa.Api.full !== 'function') return;
         var original = Lampa.Api.full;
@@ -2445,7 +2468,7 @@
             var torrent = event.component === 'torrents' && themed;
             var hidden = Lampa.Storage.get('lc_hide_header', true) !== false;
             var opacity = Lampa.Storage.get('lc_glass_opacity', 'medium');
-            $('body').toggleClass('lc-shell-active', cinema && hidden).toggleClass('lc-headless', themed && hidden).toggleClass('lc-detail-active', !!detail).toggleClass('lc-detail-headless', !!detail && hidden).toggleClass('lc-torrent-active', !!torrent).toggleClass('lc-theme-active', themed).toggleClass('lc-reduce-blur', themed && Lampa.Storage.get('lc_glass_blur', true) === false).toggleClass('lc-motion-off', themed && Lampa.Storage.get('lc_glass_motion', true) === false).toggleClass('lc-glass-low', themed && opacity === 'low').toggleClass('lc-glass-high', themed && opacity === 'high');
+            $('body').toggleClass('lc-shell-active', cinema && hidden).toggleClass('lc-headless', themed && hidden).toggleClass('lc-detail-active', !!detail).toggleClass('lc-detail-tv', !!detail && tvDetailLayout()).toggleClass('lc-detail-headless', !!detail && hidden).toggleClass('lc-torrent-active', !!torrent).toggleClass('lc-theme-active', themed).toggleClass('lc-reduce-blur', themed && Lampa.Storage.get('lc_glass_blur', true) === false).toggleClass('lc-motion-off', themed && Lampa.Storage.get('lc_glass_motion', true) === false).toggleClass('lc-glass-low', themed && opacity === 'low').toggleClass('lc-glass-high', themed && opacity === 'high');
             if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update();
             launchCinema();
         });

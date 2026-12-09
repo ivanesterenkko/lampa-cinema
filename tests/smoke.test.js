@@ -145,6 +145,8 @@ var focusStyle = head.children[0].slice(focusStyleStart, head.children[0].indexO
 assert.ok(focusStyleStart >= 0 && focusStyle.indexOf('0 0 .85em rgba(160,207,255,.72)') >= 0, 'focused posters use a glow');
 assert.equal(focusStyle.indexOf('0 0 0 '), -1, 'focused posters have no solid outline');
 assert.ok(head.children[0].indexOf('body.lc-reduce-blur .lc *') >= 0, 'low-power mode consistently disables blur on Cinema elements');
+assert.ok(head.children[0].indexOf('body.lc-detail-active.lc-detail-tv .full-descr{display:flex') >= 0, 'TV detail columns have a flex layout without requiring CSS grid');
+assert.ok(head.children[0].indexOf('body.lc-detail-active.lc-detail-tv .lc-detail-cast{flex:1 1 0%') >= 0, 'TV cast preview remains beside the description');
 menu.children[0].trigger('hover:enter');
 assert.equal(pushed[0].component, 'lampa_cinema_home');
 var screen = new components.lampa_cinema_home();
@@ -458,6 +460,17 @@ stack = [{ component: 'lampa_cinema_home' }, { component: 'full', cinema_origin:
 listeners.activity({ type: 'start', component: 'full', object: stack[1] });
 assert.equal(body.classes['lc-theme-active'], true, 'Cinema theme follows the native film card');
 assert.equal(body.classes['lc-detail-active'], true, 'native film card receives scoped visual styling');
+assert.equal(body.classes['lc-detail-tv'], false, 'ordinary desktop detail pages keep their existing layout');
+Lampa.Platform = { tv: function () { return true; } };
+listeners.activity({ type: 'start', component: 'full', object: stack[1] });
+assert.equal(body.classes['lc-detail-tv'], true, 'TV detail page receives the landscape layout');
+Lampa.Platform = { tv: function () { return false; }, is: function (name) { return name === 'android'; }, screen: function (name) { return name === 'tv'; } };
+listeners.activity({ type: 'start', component: 'full', object: stack[1] });
+assert.equal(body.classes['lc-detail-tv'], true, 'Android TV clients use the TV layout');
+Lampa.Platform.screen = function () { return false; };
+listeners.activity({ type: 'start', component: 'full', object: stack[1] });
+assert.equal(body.classes['lc-detail-tv'], false, 'Android mobile pages do not receive the TV layout');
+delete Lampa.Platform;
 assert.equal(body.classes['lc-detail-headless'], true, 'Cinema cards hide the redundant native header');
 assert.equal(body.classes['lc-headless'], true, 'native header is hidden in Cinema detail views');
 assert.equal(body.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-detail-back') >= 0; }).length, 0, 'no floating back button is injected');
