@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.14.5';
+    var VERSION = '4.14.6';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -201,24 +201,42 @@
             if (!match || node._lcReactionBound) return;
             node._lcReactionBound = true;
             var type = match[1], key = method + '_' + movie.id, pending = false;
-            function hasVoted() { var mine = Lampa.Storage.get('mine_reactions', {}); return !!(mine && Array.isArray(mine[key]) && mine[key].indexOf(type) >= 0); }
+            function storedVote() { var mine = Lampa.Storage.get('mine_reactions', {}); return !!(mine && Array.isArray(mine[key]) && mine[key].indexOf(type) >= 0); }
+            function hiddenVote() { var hidden = Lampa.Storage.get('lc_reaction_hidden', {}); return !!(hidden && Array.isArray(hidden[key]) && hidden[key].indexOf(type) >= 0); }
+            function hasVoted() { return storedVote() && !hiddenVote(); }
+            function renderVote() { reaction.toggleClass('reaction--voted', hasVoted()).attr('aria-pressed', hasVoted() ? 'true' : 'false'); }
+            function setHidden(hiddenState) {
+                var hidden = Lampa.Storage.get('lc_reaction_hidden', {});
+                if (!hidden || typeof hidden !== 'object' || Array.isArray(hidden)) hidden = {};
+                var types = Array.isArray(hidden[key]) ? hidden[key].filter(function (value) { return value !== type; }) : [];
+                if (hiddenState) types.push(type);
+                if (types.length) hidden[key] = types; else delete hidden[key];
+                Lampa.Storage.set('lc_reaction_hidden', hidden); renderVote();
+            }
             function activate() {
-                if (pending || hasVoted()) return;
+                if (pending) return;
+                if (storedVote() && (!hasVoted() || typeof cub.reactionsRemove !== 'function')) {
+                    pending = true; var hiding = hasVoted(); setHidden(hiding);
+                    if (hiding && Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Отметка скрыта на этом устройстве; общий счётчик не изменился.');
+                    setTimeout(function () { pending = false; }, 250); return;
+                }
                 pending = true;
-                try { cub.reactionsAdd({ method: method, id: movie.id, type: type }, function () {
+                var removing = hasVoted(), request = removing ? cub.reactionsRemove : cub.reactionsAdd;
+                try { request.call(cub, { method: method, id: movie.id, type: type }, function () {
                     pending = false;
                     var mine = Lampa.Storage.get('mine_reactions', {});
                     if (!mine || typeof mine !== 'object' || Array.isArray(mine)) mine = {};
                     if (!Array.isArray(mine[key])) mine[key] = [];
-                    if (mine[key].indexOf(type) < 0) mine[key].push(type);
+                    if (removing) mine[key] = mine[key].filter(function (value) { return value !== type; });
+                    else if (mine[key].indexOf(type) < 0) mine[key].push(type);
                     Lampa.Storage.set('mine_reactions', mine);
                     var record = records.filter(function (item) { return item && item.type === type; })[0];
-                    if (record) { record.counter = (Number(record.counter) || 0) + 1; reaction.find('.reaction__count').text(Lampa.Utils && Lampa.Utils.bigNumberToShort ? Lampa.Utils.bigNumberToShort(record.counter) : String(record.counter)); }
-                    reaction.addClass('reaction--voted').attr('aria-pressed', 'true');
-                }, function () { pending = false; if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Не удалось поставить реакцию. Попробуйте ещё раз.'); }); }
-                catch (ignore) { pending = false; if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Не удалось поставить реакцию. Попробуйте ещё раз.'); }
+                    if (record) { record.counter = Math.max(0, (Number(record.counter) || 0) + (removing ? -1 : 1)); reaction.find('.reaction__count').text(Lampa.Utils && Lampa.Utils.bigNumberToShort ? Lampa.Utils.bigNumberToShort(record.counter) : String(record.counter)); }
+                    renderVote();
+                }, function () { pending = false; if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Не удалось изменить реакцию. Попробуйте ещё раз.'); }); }
+                catch (ignore) { pending = false; if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Не удалось изменить реакцию. Попробуйте ещё раз.'); }
             }
-            reaction.addClass('selector lc-detail-reaction').attr('role', 'button').attr('aria-label', labels[type]).attr('aria-pressed', hasVoted() ? 'true' : 'false');
+            reaction.addClass('selector lc-detail-reaction').attr('role', 'button').attr('aria-label', labels[type]); renderVote();
             reaction.on('hover:focus', function () { if (event.link && event.link.items && event.link.items[0]) event.link.items[0].last = node; });
             reaction.on('hover:enter', activate).on('click', activate);
         });
@@ -481,6 +499,7 @@
             'body.lc-detail-active .lc-detail-cast__role{font-size:.68em;color:rgba(255,255,255,.55);line-height:1.25;margin-top:.25em}body.lc-detail-active .lc-detail-cast__person img{box-shadow:inset 0 1px rgba(255,255,255,.15)}' +
             'body.lc-detail-active .full-start-new__buttons .button--reaction,body.lc-detail-active .full-start-new__buttons .lc-detail-trailer{display:none!important}body.lc-detail-active .lc-detail-kind,body.lc-detail-active .full-start-new__buttons .full-start__button,body.lc-detail-active .full-start-new__buttons .lc-taste-button.is-selected,body.lc-detail-active .full-start-new__reactions .reaction,body.lc-detail-active .lc-detail-nav,body.lc-detail-active .tag-count,body.lc-detail-active .full-start-new__poster,body.lc-detail-active .full-person__photo,body.lc-detail-active .lc-detail-cast__person img,body.lc-detail-active .lc-detail-card .card__view{border-color:rgba(220,233,255,.42);box-shadow:inset 0 1px rgba(235,245,255,.3),0 0 .8em rgba(130,190,255,.36),0 0 1.6em rgba(108,158,240,.15)}body.lc-detail-active .full-start-new__buttons .full-start__button.focus,body.lc-detail-active .full-start-new__buttons .lc-taste-button.is-selected.focus,body.lc-detail-active .full-start-new__reactions .reaction.focus,body.lc-detail-active .tag-count.focus,body.lc-detail-active .full-person.focus .full-person__photo,body.lc-detail-active .lc-detail-card.focus .card__view{border-color:rgba(255,255,255,.9);box-shadow:inset 0 1px rgba(255,255,255,.55),0 0 0 1px rgba(255,255,255,.8),0 0 1em rgba(175,216,255,.7),0 0 1.8em rgba(108,158,240,.25)}body.lc-detail-active .full-start-new__reactions .reaction.focus{background:rgba(106,132,169,.58);color:#fff;transform:scale(1.04)}body.lc-detail-active .lc-detail-nav__indicator{box-shadow:inset 0 1px rgba(255,255,255,.5),0 0 .7em rgba(175,216,255,.5)}body.lc-detail-active .lc-detail-reaction{cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,background .2s ease}' +
             'body.lc-detail-active .lc-detail-tab-hidden{display:none!important}body.lc-detail-active .lc-detail-trailers{padding:.8em 0 1.2em}body.lc-detail-active .lc-detail-trailers__title{font-size:1.15em;font-weight:600;margin-bottom:.6em}body.lc-detail-active .lc-detail-trailers__open{display:inline-flex;padding:.65em 1em;border:1px solid rgba(220,233,255,.42);border-radius:999px;background:rgba(42,46,57,.7);box-shadow:inset 0 1px rgba(235,245,255,.3),0 0 .8em rgba(130,190,255,.36)}body.lc-detail-active .lc-detail-trailers__open.focus{background:rgba(106,132,169,.58);box-shadow:0 0 0 1px #fff,0 0 1em rgba(175,216,255,.7)}@media screen and (min-width:801px){body.lc-detail-active .full-start-new{padding-bottom:.8em}body.lc-detail-active .full-start-new__body{padding:.45em 0 .6em!important}body.lc-detail-active .full-start-new__left{width:11vw;flex:0 0 11vw;max-width:12em;margin-right:2em}body.lc-detail-active .full-start-new__head{margin-bottom:.4em;font-size:.88em}body.lc-detail-active .full-start-new__title{font-size:2.4em;margin-bottom:.15em}body.lc-detail-active .lc-detail-logo{max-height:3.1em;margin-bottom:.45em}body.lc-detail-active .full-start-new__tagline{font-size:1em;margin:.15em 0 .5em}body.lc-detail-active .full-start-new__rate-line{margin-bottom:.45em}body.lc-detail-active .full-start-new__details{margin:.05em 0 .45em;font-size:.88em}body.lc-detail-active .full-start-new__reactions{margin-bottom:.45em}body.lc-detail-active .lc-detail-nav{margin-top:.35em;font-size:.88em}body.lc-detail-active .full-descr__text{font-size:.92em}body.lc-detail-active .items-line__head{margin-bottom:.5em}}' +
+            'body.lc-detail-active .full-start__background.loaded{top:0;left:22%;width:78%;height:58vh;object-fit:cover;object-position:center 25%}body.lc-detail-active .full-start-new__buttons .lc-taste-button.is-selected,body.lc-detail-active .full-start-new__buttons .lc-taste-button:not(.is-selected){order:2}body.lc-detail-active .full-start-new__buttons .button--book{order:3}body.lc-detail-active .full-start-new__reactions .lc-detail-reaction.reaction--voted{background:linear-gradient(145deg,rgba(132,174,225,.62),rgba(52,77,112,.82));border-color:rgba(222,239,255,.92);box-shadow:inset 0 1px rgba(255,255,255,.6),0 0 0 1px rgba(204,230,255,.6),0 0 1em rgba(130,190,255,.8)}body.lc-detail-active .full-start-new__reactions .lc-detail-reaction.reaction--voted.focus{background:linear-gradient(145deg,rgba(162,202,245,.78),rgba(67,94,132,.9));box-shadow:inset 0 1px rgba(255,255,255,.75),0 0 0 1px #fff,0 0 1.3em rgba(160,207,255,.95)}' +
             '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-filter-tools .lc-filter,.lc-filter-clear{transition:none!important}.lc-taste-badge,.lc-rating{transition:none!important}.lc-search-glow{display:none!important}.lc-nav__indicator{transition:none!important}.lc-nav__indicator.is-moving:before,.lc-nav__indicator.is-moving:after,.lc-search-key.focus:after{animation:none!important;opacity:0}.lc-nav,.lc-nav__item,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}.lc-nav__item.focus,.lc-page-next .lc-content,.lc-page-next .lc-hero,.lc-page-prev .lc-content,.lc-page-prev .lc-hero,body.lc-theme-active .selectbox__content,body.lc-theme-active .settings__content,body.lc-theme-active .modal__content,body.lc-theme-active .settings-input__content,.lc-editor-panel{animation:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
