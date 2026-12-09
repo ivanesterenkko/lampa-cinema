@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.14.13';
+    var VERSION = '4.14.14';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -109,9 +109,17 @@
         });
         return cards;
     }
-    function tasteMarked(card) { var key = recommendationKey(card); return likedCards().some(function (item) { return item && recommendationKey(item) === key; }); }
-    function tasteBadge(card) {
-        var marked = tasteMarked(card), source = card.source || 'tmdb';
+    function tasteIndex() {
+        var index = {};
+        likedCards().forEach(function (item) { if (item) index[recommendationKey(item)] = true; });
+        return index;
+    }
+    function tasteMarked(card, index) {
+        var key = recommendationKey(card);
+        return index ? !!index[key] : likedCards().some(function (item) { return item && recommendationKey(item) === key; });
+    }
+    function tasteBadge(card, index) {
+        var marked = tasteMarked(card, index), source = card.source || 'tmdb';
         if ((source !== 'tmdb' && source !== 'cub') || !/^\d+$/.test(String(card.id || ''))) return '';
         return '<span class="lc-taste-badge' + (marked ? ' is-selected' : '') + '" data-taste-key="' + safe(recommendationKey(card)) + '" aria-label="' + (marked ? 'Нравится' : 'Не отмечено как понравившееся') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2 4.4 13C.3 9.1 2.8 3.8 7.1 3.8c2.1 0 3.7 1.1 4.9 2.7 1.2-1.6 2.8-2.7 4.9-2.7 4.3 0 6.8 5.3 2.7 9.2Z"/></svg></span>';
     }
@@ -1342,8 +1350,10 @@
             var strip = section.find('.lc-strip');
             var rowNumber = navigationRows.length;
             var navigationRow = [];
+            var tastes;
             navigationRows.push(navigationRow);
             valid.forEach(function (card, column) {
+                if (!options.continue && !tastes) tastes = tasteIndex();
                 var titleText = card.title || card.name || '';
                 var date = card.release_date || card.first_air_date || '';
                 var art = options.wide && card.backdrop_path ? card.backdrop_path : (card.poster_path || card.poster || card.img);
@@ -1351,7 +1361,7 @@
                 var watch = options.continue ? continueDetails(card) : null;
                 var progress = watch ? watch.progress : 0;
                 var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '') + (options.ranked ? ' lc-card--ranked' : '');
-                var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
+                var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
                 var item = $(markup);
                 if (watch && watch.season != null && watch.episode != null && /^\d+$/.test(String(card.id)) && (!card.source || card.source === 'tmdb' || card.source === 'cub')) {
                     (function (target, season, episode, requestRun) {
@@ -1576,19 +1586,20 @@
             });
             content.append(tools);
         }
-        function addGrid(cards, type, target, onOpen, columns, onLong, onPick) {
+        function addGrid(cards, type, target, onOpen, columns, onLong, onPick, tastes) {
             var grid = $('<div class="lc-grid"></div>');
             var row;
             columns = columns || 5;
             cards.forEach(function (card, index) {
                 if (!card || !card.id || !(card.title || card.name) || card.media_type === 'person') return;
+                if (!tastes) tastes = tasteIndex();
                 if (!row || row.length >= columns) { row = []; navigationRows.push(row); }
                 var rowNumber = navigationRows.length - 1;
                 var column = row.length;
                 var poster = image(card.poster_path || card.poster || card.img, 'w342');
                 var titleText = card.title || card.name;
                 var date = card.release_date || card.first_air_date || '';
-                var item = $('<div class="lc-card selector"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + kindBadge(card, type) + ratingBadge(card) + tasteBadge(card) + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(String(date).slice(0, 4)) + '</div>' + (card._lc_reason ? '<div class="lc-rec-reason">' + safe(card._lc_reason) + '</div>' : '') + '</div>');
+                var item = $('<div class="lc-card selector"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes) + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(String(date).slice(0, 4)) + '</div>' + (card._lc_reason ? '<div class="lc-rec-reason">' + safe(card._lc_reason) + '</div>' : '') + '</div>');
                 row.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item); });
                 item.on('hover:enter', function () { if (onOpen) onOpen(); if (onPick) onPick(card, item); else openCard(card, type); });
@@ -1667,7 +1678,7 @@
                     if (existing) { if (!existing.poster_path && card.poster_path) existing.poster_path = card.poster_path; if (!existing.backdrop_path && card.backdrop_path) existing.backdrop_path = card.backdrop_path; return; }
                     unique[key] = card; card._lc_reason = selected[key] ? '✓ Нравится' : 'Нажмите OK, если нравится'; visible.push(card);
                 });
-                if (visible.length) addGrid(visible, 'movie', area, null, window.innerWidth && window.innerWidth <= 600 ? 2 : 3, null, toggleTaste);
+                if (visible.length) addGrid(visible, 'movie', area, null, window.innerWidth && window.innerWidth <= 600 ? 2 : 3, null, toggleTaste, selected);
                 else area.append('<div class="lc-message">' + (failures ? 'Не удалось загрузить произведения. Попробуйте поиск.' : 'Найдите фильм или сериал, чтобы отметить его.') + '</div>');
                 if (self.activity && self.activity.loader) self.activity.loader(false);
                 if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();
@@ -1796,9 +1807,10 @@
                             if (destroyed || token !== searchRun) return;
                             var cards = (data && data.results || []).filter(function (card) { return card && card.id && (card.media_type === 'movie' || card.media_type === 'tv'); });
                             status.text(cards.length || number > 1 ? 'Результаты поиска' : 'Ничего не найдено. Попробуйте другое название.');
-                            if (object.cinema_taste) cards.forEach(function (card) { card._lc_reason = tasteMarked(card) ? '✓ Нравится' : 'Нажмите OK, если нравится'; });
+                            var tastes = object.cinema_taste && cards.length ? tasteIndex() : null;
+                            if (object.cinema_taste) cards.forEach(function (card) { card._lc_reason = tasteMarked(card, tastes) ? '✓ Нравится' : 'Нажмите OK, если нравится'; });
                             var firstNewRow = navigationRows.length;
-                            if (cards.length) addGrid(cards, 'movie', results, function () { saveHistory(requested); }, 3, null, object.cinema_taste ? toggleTaste : null);
+                            if (cards.length) addGrid(cards, 'movie', results, function () { saveHistory(requested); }, 3, null, object.cinema_taste ? toggleTaste : null, tastes);
                             if (previousFocus && last === previousFocus && navigationRows[firstNewRow] && navigationRows[firstNewRow][0]) last = navigationRows[firstNewRow][0];
                             if (number < Math.min(Number(data && data.total_pages) || 1, 500)) {
                                 var more = $('<div class="lc-grid-more"><span class="lc-retry selector">Показать ещё</span></div>');

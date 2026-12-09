@@ -747,6 +747,35 @@ assert.equal(nativeLiked.length, 1, 'removing a Cinema heart removes the native 
 sharedHeart.trigger('hover:enter');
 assert.equal(nativeLiked.length, 2, 'adding a Cinema heart adds the native like');
 combined.destroy();
+// Rendering a page should read likes once, while a later page sees external edits.
+var performanceApi = Lampa.Api.sources.tmdb.get, performanceFavorite = Lampa.Favorite;
+var performanceLikes = [{ id: 1000, title: 'Отмеченный фильм' }, { id: 1002, name: 'Сериал с тем же номером', media_type: 'tv' }], performanceReads = 0;
+for (var perf = 0; perf < 1000; perf++) performanceLikes.push({ id: 3000 + perf, title: 'Другой фильм' });
+Lampa.Favorite = { get: function (options) { if (options.type === 'like') { performanceReads++; return performanceLikes.slice(); } return []; } };
+Lampa.Api.sources.tmdb.get = function (url, params, success) {
+    var cards = [];
+    for (var i = 0; i < 20; i++) cards.push({ id: 1000 + i, title: 'Фильм ' + i });
+    success({ total_pages: 2, results: cards });
+};
+preferences.lc_likes_migrated = true;
+var performanceBrowse = new components.lampa_cinema_home({ cinema_page: 'movie' });
+active = performanceBrowse.activity = { loader: function () {}, toggle: function () {} };
+performanceBrowse.create();
+var performanceContent = performanceBrowse.render().children[0].find('.lc-content');
+var performanceGrids = performanceContent.children.filter(function (child) { return child.markup && child.markup.indexOf('class="lc-grid"') >= 0; });
+assert.equal(performanceReads, 1, 'one likes lookup renders a full catalogue page');
+assert.ok(performanceGrids[0].children[0].markup.indexOf('is-selected') >= 0, 'the first liked item remains marked');
+assert.ok(performanceGrids[0].children[1].markup.indexOf('is-selected') < 0, 'unmarked items remain unmarked');
+assert.ok(performanceGrids[0].children[2].markup.indexOf('is-selected') < 0, 'a liked series does not mark a film with the same id');
+performanceLikes.push({ id: 1001, title: 'Новая отметка' });
+var performanceMore = performanceContent.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-grid-more') >= 0; })[0];
+performanceMore.find('.lc-retry').trigger('hover:enter');
+performanceGrids = performanceContent.children.filter(function (child) { return child.markup && child.markup.indexOf('class="lc-grid"') >= 0; });
+assert.equal(performanceReads, 2, 'next page reads a fresh likes snapshot');
+assert.ok(performanceGrids[1].children[1].markup.indexOf('is-selected') >= 0, 'external likes changes are visible on the next page');
+performanceBrowse.destroy();
+Lampa.Api.sources.tmdb.get = performanceApi;
+Lampa.Favorite = performanceFavorite;
 var cloudItems = [], cloudPending = [];
 preferences.lc_likes_migrated = false;
 preferences.lc_recommend_feedback = { likes: [{ id: 71, title: 'Ожидание синхронизации', source: 'tmdb' }], hidden: [] };

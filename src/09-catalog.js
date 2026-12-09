@@ -1,16 +1,17 @@
-        function addGrid(cards, type, target, onOpen, columns, onLong, onPick) {
+        function addGrid(cards, type, target, onOpen, columns, onLong, onPick, tastes) {
             var grid = $('<div class="lc-grid"></div>');
             var row;
             columns = columns || 5;
             cards.forEach(function (card, index) {
                 if (!card || !card.id || !(card.title || card.name) || card.media_type === 'person') return;
+                if (!tastes) tastes = tasteIndex();
                 if (!row || row.length >= columns) { row = []; navigationRows.push(row); }
                 var rowNumber = navigationRows.length - 1;
                 var column = row.length;
                 var poster = image(card.poster_path || card.poster || card.img, 'w342');
                 var titleText = card.title || card.name;
                 var date = card.release_date || card.first_air_date || '';
-                var item = $('<div class="lc-card selector"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + kindBadge(card, type) + ratingBadge(card) + tasteBadge(card) + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(String(date).slice(0, 4)) + '</div>' + (card._lc_reason ? '<div class="lc-rec-reason">' + safe(card._lc_reason) + '</div>' : '') + '</div>');
+                var item = $('<div class="lc-card selector"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes) + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(String(date).slice(0, 4)) + '</div>' + (card._lc_reason ? '<div class="lc-rec-reason">' + safe(card._lc_reason) + '</div>' : '') + '</div>');
                 row.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item); });
                 item.on('hover:enter', function () { if (onOpen) onOpen(); if (onPick) onPick(card, item); else openCard(card, type); });
@@ -89,7 +90,7 @@
                     if (existing) { if (!existing.poster_path && card.poster_path) existing.poster_path = card.poster_path; if (!existing.backdrop_path && card.backdrop_path) existing.backdrop_path = card.backdrop_path; return; }
                     unique[key] = card; card._lc_reason = selected[key] ? '✓ Нравится' : 'Нажмите OK, если нравится'; visible.push(card);
                 });
-                if (visible.length) addGrid(visible, 'movie', area, null, window.innerWidth && window.innerWidth <= 600 ? 2 : 3, null, toggleTaste);
+                if (visible.length) addGrid(visible, 'movie', area, null, window.innerWidth && window.innerWidth <= 600 ? 2 : 3, null, toggleTaste, selected);
                 else area.append('<div class="lc-message">' + (failures ? 'Не удалось загрузить произведения. Попробуйте поиск.' : 'Найдите фильм или сериал, чтобы отметить его.') + '</div>');
                 if (self.activity && self.activity.loader) self.activity.loader(false);
                 if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();

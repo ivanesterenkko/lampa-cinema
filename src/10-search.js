@@ -51,9 +51,10 @@
                             if (destroyed || token !== searchRun) return;
                             var cards = (data && data.results || []).filter(function (card) { return card && card.id && (card.media_type === 'movie' || card.media_type === 'tv'); });
                             status.text(cards.length || number > 1 ? 'Результаты поиска' : 'Ничего не найдено. Попробуйте другое название.');
-                            if (object.cinema_taste) cards.forEach(function (card) { card._lc_reason = tasteMarked(card) ? '✓ Нравится' : 'Нажмите OK, если нравится'; });
+                            var tastes = object.cinema_taste && cards.length ? tasteIndex() : null;
+                            if (object.cinema_taste) cards.forEach(function (card) { card._lc_reason = tasteMarked(card, tastes) ? '✓ Нравится' : 'Нажмите OK, если нравится'; });
                             var firstNewRow = navigationRows.length;
-                            if (cards.length) addGrid(cards, 'movie', results, function () { saveHistory(requested); }, 3, null, object.cinema_taste ? toggleTaste : null);
+                            if (cards.length) addGrid(cards, 'movie', results, function () { saveHistory(requested); }, 3, null, object.cinema_taste ? toggleTaste : null, tastes);
                             if (previousFocus && last === previousFocus && navigationRows[firstNewRow] && navigationRows[firstNewRow][0]) last = navigationRows[firstNewRow][0];
                             if (number < Math.min(Number(data && data.total_pages) || 1, 500)) {
                                 var more = $('<div class="lc-grid-more"><span class="lc-retry selector">Показать ещё</span></div>');

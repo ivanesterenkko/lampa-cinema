@@ -59,9 +59,17 @@
         });
         return cards;
     }
-    function tasteMarked(card) { var key = recommendationKey(card); return likedCards().some(function (item) { return item && recommendationKey(item) === key; }); }
-    function tasteBadge(card) {
-        var marked = tasteMarked(card), source = card.source || 'tmdb';
+    function tasteIndex() {
+        var index = {};
+        likedCards().forEach(function (item) { if (item) index[recommendationKey(item)] = true; });
+        return index;
+    }
+    function tasteMarked(card, index) {
+        var key = recommendationKey(card);
+        return index ? !!index[key] : likedCards().some(function (item) { return item && recommendationKey(item) === key; });
+    }
+    function tasteBadge(card, index) {
+        var marked = tasteMarked(card, index), source = card.source || 'tmdb';
         if ((source !== 'tmdb' && source !== 'cub') || !/^\d+$/.test(String(card.id || ''))) return '';
         return '<span class="lc-taste-badge' + (marked ? ' is-selected' : '') + '" data-taste-key="' + safe(recommendationKey(card)) + '" aria-label="' + (marked ? 'Нравится' : 'Не отмечено как понравившееся') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2 4.4 13C.3 9.1 2.8 3.8 7.1 3.8c2.1 0 3.7 1.1 4.9 2.7 1.2-1.6 2.8-2.7 4.9-2.7 4.3 0 6.8 5.3 2.7 9.2Z"/></svg></span>';
     }
