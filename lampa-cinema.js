@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.14.15';
+    var VERSION = '4.14.16';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -1244,6 +1244,7 @@
         var failedRows = 0;
         var loading = false;
         var navigationRows = [];
+        var homeNavigationDirty = false;
         var rowIndex = -1;
         var columnIndex = 0;
         var navIndex = 0;
@@ -2111,10 +2112,12 @@
                 content.append('<div class="lc-message">Нет включённых подборок. Их можно добавить в меню ☰ → Настроить Cinema → Главная.</div>');
                 html.find('.lc-description').text('Выберите подборки в настройках Cinema.');
             } else if (!rowCount) {
+                homeNavigationDirty = true;
                 content.append('<div class="lc-message">Не удалось загрузить каталог. Проверьте соединение и настройки источника TMDB.<br><div class="lc-retry selector">Повторить</div></div>');
                 html.find('.lc-description').text('Каталог пока недоступен.');
                 html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; last = $(this); scroll.update(last, false); }).on('hover:enter', load);
             } else if (failedRows) {
+                homeNavigationDirty = true;
                 content.append('<div class="lc-message">Некоторые подборки пока недоступны. <span class="lc-retry selector">Обновить</span></div>');
                 html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; last = $(this); scroll.update(last, false); }).on('hover:enter', load);
             }
@@ -2139,10 +2142,12 @@
             homeSeen = {};
             featuredIndex = 0;
             navigationRows = [];
+            homeNavigationDirty = true;
             rowIndex = -1;
             columnIndex = 0;
             content.empty();
             function flushReady() {
+                var previousRows = navigationRows.length, wasDirty = homeNavigationDirty;
                 while (nextHomeItem < homeItems.length) {
                     var item = homeItems[nextHomeItem], index = homeRows.indexOf(item);
                     if (index >= 0 && !ready[index]) break;
@@ -2159,6 +2164,14 @@
                     if (item.ranked) entries = entries.slice(0, 10);
                     if (item.masterpieces) entries = entries.filter(function (card) { return Number(card.vote_average) >= 8.5 && Number(card.vote_count) >= 200; });
                     addRow(item.title, entries, item.type, { wide: item.wide, ranked: item.ranked, row: item.path === '__recommend' ? null : item });
+                }
+                if (navigationRows.length > previousRows) {
+                    homeNavigationDirty = true;
+                    if (!wasDirty && started && !paused && ownsActive() && Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'content' && Lampa.Controller.collectionAppend) {
+                        var added = [];
+                        navigationRows.slice(previousRows).forEach(function (row) { row.forEach(function (element) { if (element && element[0]) added.push(element[0]); }); });
+                        if (added.length) { Lampa.Controller.collectionAppend(added); homeNavigationDirty = false; }
+                    }
                 }
                 if (!released && rowCount) {
                     released = true;
@@ -2201,34 +2214,41 @@
         button.on('hover:focus', function () { rowIndex = -1; last = button; html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0); showFeatured(featuredIndex); scroll.update(html, false); });
         button.on('hover:enter', function () { openCard(current, currentType); });
 
+        function focusNavigation(target) {
+            if (page === 'home' && homeNavigationDirty) {
+                Lampa.Controller.collectionSet(scroll.render());
+                homeNavigationDirty = false;
+            }
+            Navigator.focus(target);
+        }
         function moveRow(direction) {
             if (rowIndex === -2) {
-                if (direction > 0 && page === 'home') Navigator.focus(button[0]);
-                else if (direction > 0 && navigationRows.length) Navigator.focus(navigationRows[0][0][0]);
+                if (direction > 0 && page === 'home') focusNavigation(button[0]);
+                else if (direction > 0 && navigationRows.length) focusNavigation(navigationRows[0][0][0]);
                 else if (!document.body.classList.contains('lc-shell-active')) Lampa.Controller.toggle('head');
                 return;
             }
-            if (page === 'search' && direction < 0 && rowIndex === searchResultsStart && navigationRows[0] && navigationRows[0][0]) { Navigator.focus(navigationRows[0][0][0]); return; }
+            if (page === 'search' && direction < 0 && rowIndex === searchResultsStart && navigationRows[0] && navigationRows[0][0]) { focusNavigation(navigationRows[0][0][0]); return; }
             var nextRow = rowIndex + direction;
             if (nextRow < 0) {
-                if (rowIndex >= 0 && page === 'home') Navigator.focus(button[0]);
-                else if (navItems.length) Navigator.focus(navItems[navIndex][0]);
+                if (rowIndex >= 0 && page === 'home') focusNavigation(button[0]);
+                else if (navItems.length) focusNavigation(navItems[navIndex][0]);
                 return;
             }
             if (nextRow >= navigationRows.length) {
                 var retry = html.find('.lc-retry');
-                if (retry.length) Navigator.focus(retry[0]);
+                if (retry.length) focusNavigation(retry[0]);
                 return;
             }
             var nextColumn = page === 'home' ? 0 : Math.min(columnIndex, navigationRows[nextRow].length - 1);
-            Navigator.focus(navigationRows[nextRow][nextColumn][0]);
+            focusNavigation(navigationRows[nextRow][nextColumn][0]);
         }
 
         function moveColumn(direction) {
             if (rowIndex === -2) {
                 var nextNav = navIndex + direction;
                 if (nextNav >= 0 && nextNav < navItems.length) {
-                    Navigator.focus(navItems[nextNav][0]);
+                    focusNavigation(navItems[nextNav][0]);
                 }
                 return;
             }
@@ -2240,9 +2260,9 @@
                 return;
             }
             var nextColumn = columnIndex + direction;
-            if (page === 'search' && direction > 0 && rowIndex < searchResultsStart && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchResultsStart] && navigationRows[searchResultsStart].length) Navigator.focus(navigationRows[searchResultsStart][0][0]);
-            else if (page === 'search' && direction < 0 && rowIndex >= searchResultsStart && nextColumn < 0 && navigationRows[0] && navigationRows[0].length) Navigator.focus(navigationRows[0][0][0]);
-            else if (nextColumn >= 0 && nextColumn < navigationRows[rowIndex].length) Navigator.focus(navigationRows[rowIndex][nextColumn][0]);
+            if (page === 'search' && direction > 0 && rowIndex < searchResultsStart && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchResultsStart] && navigationRows[searchResultsStart].length) focusNavigation(navigationRows[searchResultsStart][0][0]);
+            else if (page === 'search' && direction < 0 && rowIndex >= searchResultsStart && nextColumn < 0 && navigationRows[0] && navigationRows[0].length) focusNavigation(navigationRows[0][0][0]);
+            else if (nextColumn >= 0 && nextColumn < navigationRows[rowIndex].length) focusNavigation(navigationRows[rowIndex][nextColumn][0]);
         }
 
         this.create = function () {
@@ -2285,7 +2305,7 @@
             started = true;
             if (page === 'home' && !featuredTimer) featuredTimer = setInterval(function () { if (!destroyed && !paused && ownsActive() && rowIndex < 0 && featured.length > 1 && !document.hidden) showFeatured(featuredIndex + 1); }, 8000);
             Lampa.Controller.add('content', {
-                toggle: function () { Lampa.Controller.collectionSet(scroll.render()); Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render()); },
+                toggle: function () { Lampa.Controller.collectionSet(scroll.render()); homeNavigationDirty = false; Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render()); },
                 up: function () { moveRow(-1); },
                 down: function () { moveRow(1); },
                 left: function () { moveColumn(-1); },

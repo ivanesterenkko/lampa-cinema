@@ -1,31 +1,38 @@
+        function focusNavigation(target) {
+            if (page === 'home' && homeNavigationDirty) {
+                Lampa.Controller.collectionSet(scroll.render());
+                homeNavigationDirty = false;
+            }
+            Navigator.focus(target);
+        }
         function moveRow(direction) {
             if (rowIndex === -2) {
-                if (direction > 0 && page === 'home') Navigator.focus(button[0]);
-                else if (direction > 0 && navigationRows.length) Navigator.focus(navigationRows[0][0][0]);
+                if (direction > 0 && page === 'home') focusNavigation(button[0]);
+                else if (direction > 0 && navigationRows.length) focusNavigation(navigationRows[0][0][0]);
                 else if (!document.body.classList.contains('lc-shell-active')) Lampa.Controller.toggle('head');
                 return;
             }
-            if (page === 'search' && direction < 0 && rowIndex === searchResultsStart && navigationRows[0] && navigationRows[0][0]) { Navigator.focus(navigationRows[0][0][0]); return; }
+            if (page === 'search' && direction < 0 && rowIndex === searchResultsStart && navigationRows[0] && navigationRows[0][0]) { focusNavigation(navigationRows[0][0][0]); return; }
             var nextRow = rowIndex + direction;
             if (nextRow < 0) {
-                if (rowIndex >= 0 && page === 'home') Navigator.focus(button[0]);
-                else if (navItems.length) Navigator.focus(navItems[navIndex][0]);
+                if (rowIndex >= 0 && page === 'home') focusNavigation(button[0]);
+                else if (navItems.length) focusNavigation(navItems[navIndex][0]);
                 return;
             }
             if (nextRow >= navigationRows.length) {
                 var retry = html.find('.lc-retry');
-                if (retry.length) Navigator.focus(retry[0]);
+                if (retry.length) focusNavigation(retry[0]);
                 return;
             }
             var nextColumn = page === 'home' ? 0 : Math.min(columnIndex, navigationRows[nextRow].length - 1);
-            Navigator.focus(navigationRows[nextRow][nextColumn][0]);
+            focusNavigation(navigationRows[nextRow][nextColumn][0]);
         }
 
         function moveColumn(direction) {
             if (rowIndex === -2) {
                 var nextNav = navIndex + direction;
                 if (nextNav >= 0 && nextNav < navItems.length) {
-                    Navigator.focus(navItems[nextNav][0]);
+                    focusNavigation(navItems[nextNav][0]);
                 }
                 return;
             }
@@ -37,9 +44,9 @@
                 return;
             }
             var nextColumn = columnIndex + direction;
-            if (page === 'search' && direction > 0 && rowIndex < searchResultsStart && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchResultsStart] && navigationRows[searchResultsStart].length) Navigator.focus(navigationRows[searchResultsStart][0][0]);
-            else if (page === 'search' && direction < 0 && rowIndex >= searchResultsStart && nextColumn < 0 && navigationRows[0] && navigationRows[0].length) Navigator.focus(navigationRows[0][0][0]);
-            else if (nextColumn >= 0 && nextColumn < navigationRows[rowIndex].length) Navigator.focus(navigationRows[rowIndex][nextColumn][0]);
+            if (page === 'search' && direction > 0 && rowIndex < searchResultsStart && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchResultsStart] && navigationRows[searchResultsStart].length) focusNavigation(navigationRows[searchResultsStart][0][0]);
+            else if (page === 'search' && direction < 0 && rowIndex >= searchResultsStart && nextColumn < 0 && navigationRows[0] && navigationRows[0].length) focusNavigation(navigationRows[0][0][0]);
+            else if (nextColumn >= 0 && nextColumn < navigationRows[rowIndex].length) focusNavigation(navigationRows[rowIndex][nextColumn][0]);
         }
 
         this.create = function () {
@@ -82,7 +89,7 @@
             started = true;
             if (page === 'home' && !featuredTimer) featuredTimer = setInterval(function () { if (!destroyed && !paused && ownsActive() && rowIndex < 0 && featured.length > 1 && !document.hidden) showFeatured(featuredIndex + 1); }, 8000);
             Lampa.Controller.add('content', {
-                toggle: function () { Lampa.Controller.collectionSet(scroll.render()); Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render()); },
+                toggle: function () { Lampa.Controller.collectionSet(scroll.render()); homeNavigationDirty = false; Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render()); },
                 up: function () { moveRow(-1); },
                 down: function () { moveRow(1); },
                 left: function () { moveColumn(-1); },

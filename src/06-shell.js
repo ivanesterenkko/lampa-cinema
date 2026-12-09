@@ -20,6 +20,7 @@
         var failedRows = 0;
         var loading = false;
         var navigationRows = [];
+        var homeNavigationDirty = false;
         var rowIndex = -1;
         var columnIndex = 0;
         var navIndex = 0;

@@ -152,10 +152,12 @@
                 content.append('<div class="lc-message">Нет включённых подборок. Их можно добавить в меню ☰ → Настроить Cinema → Главная.</div>');
                 html.find('.lc-description').text('Выберите подборки в настройках Cinema.');
             } else if (!rowCount) {
+                homeNavigationDirty = true;
                 content.append('<div class="lc-message">Не удалось загрузить каталог. Проверьте соединение и настройки источника TMDB.<br><div class="lc-retry selector">Повторить</div></div>');
                 html.find('.lc-description').text('Каталог пока недоступен.');
                 html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; last = $(this); scroll.update(last, false); }).on('hover:enter', load);
             } else if (failedRows) {
+                homeNavigationDirty = true;
                 content.append('<div class="lc-message">Некоторые подборки пока недоступны. <span class="lc-retry selector">Обновить</span></div>');
                 html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; last = $(this); scroll.update(last, false); }).on('hover:enter', load);
             }
@@ -180,10 +182,12 @@
             homeSeen = {};
             featuredIndex = 0;
             navigationRows = [];
+            homeNavigationDirty = true;
             rowIndex = -1;
             columnIndex = 0;
             content.empty();
             function flushReady() {
+                var previousRows = navigationRows.length, wasDirty = homeNavigationDirty;
                 while (nextHomeItem < homeItems.length) {
                     var item = homeItems[nextHomeItem], index = homeRows.indexOf(item);
                     if (index >= 0 && !ready[index]) break;
@@ -200,6 +204,14 @@
                     if (item.ranked) entries = entries.slice(0, 10);
                     if (item.masterpieces) entries = entries.filter(function (card) { return Number(card.vote_average) >= 8.5 && Number(card.vote_count) >= 200; });
                     addRow(item.title, entries, item.type, { wide: item.wide, ranked: item.ranked, row: item.path === '__recommend' ? null : item });
+                }
+                if (navigationRows.length > previousRows) {
+                    homeNavigationDirty = true;
+                    if (!wasDirty && started && !paused && ownsActive() && Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'content' && Lampa.Controller.collectionAppend) {
+                        var added = [];
+                        navigationRows.slice(previousRows).forEach(function (row) { row.forEach(function (element) { if (element && element[0]) added.push(element[0]); }); });
+                        if (added.length) { Lampa.Controller.collectionAppend(added); homeNavigationDirty = false; }
+                    }
                 }
                 if (!released && rowCount) {
                     released = true;

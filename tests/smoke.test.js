@@ -293,10 +293,43 @@ callbacks[0].success({ results: [{ id: 1001, title: 'Первая подборк
 assert.ok(progressiveContent.children[0].markup.indexOf('Топ-10 сегодня') >= 0, 'first ready rows render before all requests complete');
 assert.ok(progressiveContent.children[1].markup.indexOf('Новинки кино') >= 0, 'ready rows keep their configured order');
 assert.ok(progressiveLoaders.indexOf(false) >= 0, 'loading overlay is removed as soon as content is ready');
+var previousCollectionSet = Lampa.Controller.collectionSet, previousNavigatorFocus = context.Navigator.focus;
+var previousCollectionAppend = Lampa.Controller.collectionAppend, previousControllerEnabled = Lampa.Controller.enabled;
+var registeredElements = [], collectionSetCalls = 0;
+Lampa.Controller.collectionSet = function () {
+    collectionSetCalls++;
+    registeredElements = [];
+    progressiveContent.children.forEach(function (section) {
+        if (section.markup && section.markup.indexOf('lc-row') >= 0) section.find('.lc-strip').children.forEach(function (item) { registeredElements.push(item[0]); });
+    });
+};
+context.Navigator.focus = function (item) { if (registeredElements.indexOf(item) >= 0) lastNavigationFocus = item; };
+progressive.start();
+controls.toggle();
+var progressiveMood = progressiveContent.children.filter(function (section) { return section.markup && section.markup.indexOf('lc-mood') >= 0; })[0];
+progressiveMood.find('.lc-strip').children[0].trigger('hover:focus');
 var togglesAfterFirstRows = progressiveToggles;
-callbacks.slice(2).forEach(function (request, index) { request.success({ results: [{ id: 1100 + index, title: 'Поздняя подборка' }] }); });
+callbacks[2].success({ results: [{ id: 1100, title: 'Поздняя подборка' }] });
+var lateRow = progressiveContent.children.filter(function (section) { return section.markup && section.markup.indexOf('Популярные фильмы') >= 0; })[0];
+controls.down();
+assert.strictEqual(lastNavigationFocus, lateRow.find('.lc-strip').children[0][0], 'remote navigation reaches a row loaded after initial focus');
+lateRow.find('.lc-strip').children[0].trigger('hover:focus');
+var appendCalls = 0, setsBeforeAppend = collectionSetCalls;
+Lampa.Controller.enabled = function () { return { name: 'content' }; };
+Lampa.Controller.collectionAppend = function (elements) { appendCalls++; registeredElements = registeredElements.concat(elements); };
+callbacks[3].success({ results: [{ id: 1101, name: 'Поздний сериал' }] });
+var lateSeries = progressiveContent.children.filter(function (section) { return section.markup && section.markup.indexOf('Популярные сериалы') >= 0; })[0];
+assert.equal(appendCalls, 1, 'new rows are added to the active navigation collection');
+assert.equal(collectionSetCalls, setsBeforeAppend, 'adding a row keeps the existing focus');
+controls.down();
+assert.strictEqual(lastNavigationFocus, lateSeries.find('.lc-strip').children[0][0], 'remote navigation reaches an appended row');
+callbacks.slice(4).forEach(function (request, index) { request.success({ results: [{ id: 1102 + index, title: 'Поздняя подборка' }] }); });
 assert.equal(progressiveToggles, togglesAfterFirstRows, 'late rows do not reset user focus');
 progressive.destroy();
+Lampa.Controller.collectionSet = previousCollectionSet;
+Lampa.Controller.collectionAppend = previousCollectionAppend;
+Lampa.Controller.enabled = previousControllerEnabled;
+context.Navigator.focus = previousNavigatorFocus;
 
 callbacks = [];
 Lampa.Favorite = {
