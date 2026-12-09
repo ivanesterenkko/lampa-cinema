@@ -122,7 +122,7 @@ assert.equal(ratingBadge({ vote_average: 8.4, vote_count: 1 }).indexOf('lc-ratin
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.11.6');
+assert.equal(Lampa.Manifest.plugins.version, '4.11.7');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -276,6 +276,19 @@ assert.ok(grid.children[0].markup.indexOf('Found film') >= 0, 'catalogue renders
 grid.children[0].trigger('hover:enter');
 assert.equal(pushed[pushed.length - 1].component, 'full');
 browse.destroy();
+var sortDialog;
+Lampa.Select = { show: function (options) { sortDialog = options; } };
+var sortedBrowse = new components.lampa_cinema_home({ cinema_page: 'movie' });
+active = sortedBrowse.activity = { loader: function () {}, toggle: function () {} };
+sortedBrowse.create();
+var sortedContent = sortedBrowse.render().children[0].find('.lc-content');
+var sortControls = sortedContent.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-tools') >= 0; })[0];
+assert.equal(sortControls.children.length, 4, 'catalogue has three filters and sorting');
+assert.ok(sortControls.children[0].markup.indexOf('любой') < 0 && sortControls.children[0].markup.indexOf('lc-tool__arrow') >= 0, 'unset year is compact with an arrow');
+sortControls.children[3].trigger('hover:enter');
+sortDialog.onSelect({ value: 'vote_average.desc' });
+assert.equal(browseRequests[browseRequests.length - 1].params.filter.sort_by, 'vote_average.desc', 'sort selection is sent to the catalogue');
+sortedBrowse.destroy();
 var stack = [];
 Lampa.Activity.all = function () { return stack; };
 Lampa.Storage = { get: function (name, fallback) { return fallback; } };
@@ -351,6 +364,7 @@ var mixedGrid = mixedContent.children.filter(function (child) { return child.mar
 assert.equal(mixedGrid.children.length, 2);
 assert.ok(mixedGrid.children[0].markup.indexOf('Фильм') >= 0);
 assert.ok(mixedGrid.children[1].markup.indexOf('Сериал') >= 0);
+assert.equal(mixedGrid.children[0].markup.indexOf('lc-kind'), -1, 'film type is shown below the poster');
 assert.ok(mixedGrid.children[0].markup.indexOf('lc-rating--good') >= 0 && mixedGrid.children[0].markup.indexOf('7.7') >= 0, 'known scores get a rounded rating badge');
 assert.ok(mixedGrid.children[0].markup.indexOf('hsl(') < 0, 'rating uses the original gradient classes');
 assert.ok(mixedGrid.children[1].markup.indexOf('lc-rating') < 0, 'missing scores do not get a fake rating');
