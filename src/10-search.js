@@ -1,0 +1,158 @@
+        function showSearch() {
+            content.empty(); navigationRows = []; last = false;
+            content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-column"><div class="lc-search-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"></circle><path d="m16 16 5 5"></path></svg><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-panel"><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
+            var input = content.find('.lc-search-input'), keyboard = content.find('.lc-search-keyboard');
+            var historyBlock = content.find('.lc-search-history'), status = content.find('.lc-search-status'), results = content.find('.lc-search-results');
+            var layouts = [ ['абвгдеё', 'жзийклм', 'нопрсту', 'фхцчшщъ', 'ыьэюя.,'], ['abcdefg', 'hijklmn', 'opqrstu', "vwxyz-'", '.,!?&+#'], ['1234567', '890-/:;', '()&@".,', "?!'+=_%", '*#<>[]/'] ];
+            var language = 0, lastLanguage = 0, letterKeys = [], languageKey, resultStart = 0;
+            var history = Lampa.Storage ? Lampa.Storage.get('lc_search_history', []) : [];
+            if (!Array.isArray(history)) history = [];
+            history = history.filter(function (entry) { return typeof entry === 'string' && entry.length; }).slice(0, 8);
+            function saveHistory(value) {
+                value = String(value || '').trim().slice(0, 100);
+                if (!value || !Lampa.Storage) return;
+                history = history.filter(function (item) { return item.toLowerCase() !== value.toLowerCase(); });
+                history.unshift(value); history = history.slice(0, 8);
+                Lampa.Storage.set('lc_search_history', history);
+            }
+            function refreshFocus() {
+                if (!ownsActive() || !Lampa.Controller || !Lampa.Controller.collectionSet) return;
+                if (Lampa.Controller.enabled && Lampa.Controller.enabled().name !== 'content') return;
+                Lampa.Controller.collectionSet(scroll.render());
+                if (last) Lampa.Controller.collectionFocus(last, scroll.render());
+            }
+            function addSearchRow(container, definitions, className) {
+                var row = [], rowNumber = navigationRows.length;
+                navigationRows.push(row);
+                var element = $('<div class="' + className + '"></div>');
+                definitions.forEach(function (definition, index) {
+                    var item = $('<div class="' + definition.className + ' selector"' + (definition.label ? ' aria-label="' + safe(definition.label) + '"' : '') + '>' + (definition.icon || safe(definition.title)) + '</div>');
+                    row.push(item);
+                    item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = index; focus(item); });
+                    item.on('hover:enter', function () { if (definition.className.indexOf('lc-search-key') >= 0) { item.addClass('lc-key-pressed'); setTimeout(function () { item.removeClass('lc-key-pressed'); }, 180); } definition.action(); });
+                    if (definition.init) definition.init(item);
+                    element.append(item);
+                });
+                container.append(element);
+            }
+            function setQuery(value) {
+                query = String(value || '').slice(0, 100);
+                if (input.val() !== query) input.val(query);
+                searchRun++; clearTimeout(searchTimer);
+                if (rowIndex >= resultStart && navigationRows[0] && navigationRows[0][0]) { last = navigationRows[0][0]; rowIndex = 0; columnIndex = 0; }
+                navigationRows.splice(resultStart); results.empty();
+                if (!query.trim()) { status.text('Введите название фильма или сериала.'); refreshFocus(); return; }
+                status.text('Ищем…');
+                var token = searchRun, requested = query.trim();
+                function requestPage(number, previousFocus) {
+                    if (destroyed || token !== searchRun) return;
+                    try {
+                        Lampa.Api.sources.tmdb.get('search/multi', { page: number, query: encodeURIComponent(requested) }, function (data) {
+                            if (destroyed || token !== searchRun) return;
+                            var cards = (data && data.results || []).filter(function (card) { return card && card.id && (card.media_type === 'movie' || card.media_type === 'tv'); });
+                            status.text(cards.length || number > 1 ? 'Результаты поиска' : 'Ничего не найдено. Попробуйте другое название.');
+                            if (object.cinema_taste) cards.forEach(function (card) { card._lc_reason = tasteMarked(card) ? '✓ Нравится' : 'Нажмите OK, если нравится'; });
+                            var firstNewRow = navigationRows.length;
+                            if (cards.length) addGrid(cards, 'movie', results, function () { saveHistory(requested); }, 3, null, object.cinema_taste ? toggleTaste : null);
+                            if (previousFocus && last === previousFocus && navigationRows[firstNewRow] && navigationRows[firstNewRow][0]) last = navigationRows[firstNewRow][0];
+                            if (number < Math.min(Number(data && data.total_pages) || 1, 500)) {
+                                var more = $('<div class="lc-grid-more"><span class="lc-retry selector">Показать ещё</span></div>');
+                                var next = more.find('.lc-retry'), rowNumber = navigationRows.length;
+                                navigationRows.push([next]);
+                                next.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = 0; focus(next); });
+                                next.on('hover:enter', function () { more.remove(); navigationRows.pop(); var previous = navigationRows[navigationRows.length - 1]; last = previous && previous[previous.length - 1]; status.text('Загружаем…'); requestPage(number + 1, last); });
+                                results.append(more);
+                            }
+                            refreshFocus();
+                        }, function () { if (!destroyed && token === searchRun) status.text('Не удалось выполнить поиск. Измените запрос, чтобы повторить.'); });
+                    } catch (ignore) { if (!destroyed && token === searchRun) status.text('Не удалось выполнить поиск. Проверьте соединение.'); }
+                }
+                searchTimer = setTimeout(function () { requestPage(1); }, 300);
+                refreshFocus();
+            }
+            function systemVoiceInput() {
+                if (!input[0] || !input[0].focus) { status.text('Голосовой ввод недоступен на этом устройстве.'); return; }
+                status.text('Выберите микрофон на системной клавиатуре.');
+                input.removeAttr('readonly');
+                input[0].focus();
+            }
+            input.on('input', function () { if (!destroyed) setQuery(input.val()); });
+            input.on('blur', function () { input.attr('readonly', 'readonly'); });
+            function voice() {
+                var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (!Speech) { systemVoiceInput(); return; }
+                if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; return; }
+                try {
+                    recognition = new Speech(); var session = recognition; session.lang = 'ru-RU'; session.interimResults = false; session.maxAlternatives = 1;
+                    session.onresult = function (event) { if (!destroyed && recognition === session && event.results && event.results[0] && event.results[0][0]) setQuery(event.results[0][0].transcript); };
+                    session.onerror = function (event) { if (!destroyed && recognition === session) status.text(event && (event.error === 'not-allowed' || event.error === 'service-not-allowed') ? 'Разрешите доступ к микрофону в настройках устройства.' : 'Голосовой ввод не сработал. Проверьте микрофон или попробуйте ещё раз.'); };
+                    session.onend = function () { if (recognition === session) recognition = null; };
+                    session.start(); status.text('Слушаем…');
+                } catch (ignore) { recognition = null; systemVoiceInput(); }
+            }
+            input.val(query);
+            if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler);
+            keyboardHandler = function (event) {
+                if (destroyed || paused || !ownsActive() || (Lampa.Controller.enabled && Lampa.Controller.enabled().name !== 'content') || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+                var target = event.target, tag = target && target.tagName && target.tagName.toLowerCase();
+                if (tag === 'input' || tag === 'textarea' || (target && target.isContentEditable)) return;
+                if (event.key === 'Backspace' && event.keyCode !== 4) { setQuery(query.slice(0, -1)); event.preventDefault(); }
+                else if (event.key && event.key.length === 1 && event.key !== ' ') { setQuery(query + event.key); event.preventDefault(); }
+                else if (event.key === ' ' && event.code === 'Space') { setQuery(query + ' '); event.preventDefault(); }
+            };
+            if (window.addEventListener) window.addEventListener('keydown', keyboardHandler);
+            function updateLanguage(next) {
+                language = next;
+                if (language !== 2) lastLanguage = language;
+                letterKeys.forEach(function (key) { key.item.text(layouts[language][key.row].charAt(key.column).toUpperCase()); });
+                if (languageKey) languageKey.text(lastLanguage === 0 ? 'АБВ' : 'ABC');
+            }
+            var sideKeys = [
+                { title: '⌫', label: 'Стереть символ', className: 'lc-search-key lc-search-key--side', action: function () { setQuery(query.slice(0, -1)); } },
+                { title: '&123', label: 'Цифры и символы', className: 'lc-search-key lc-search-key--side', action: function () { updateLanguage(language === 2 ? lastLanguage : 2); } },
+                { title: 'АБВ', label: 'Переключить язык', className: 'lc-search-key lc-search-key--side', init: function (item) { languageKey = item; }, action: function () { updateLanguage(lastLanguage === 0 ? 1 : 0); } },
+                { title: '', label: 'Голосовой ввод', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"></path></svg>', className: 'lc-search-key lc-search-key--side', action: voice }
+            ];
+            for (var r = 0; r < 5; r++) {
+                var definitions = [];
+                for (var c = 0; c < 7; c++) (function (row, column) {
+                    definitions.push({ title: layouts[0][row].charAt(column).toUpperCase(), className: 'lc-search-key', init: function (item) { letterKeys.push({ item: item, row: row, column: column }); }, action: function () { setQuery(query + layouts[language][row].charAt(column)); } });
+                })(r, c);
+                if (sideKeys[r]) definitions.push(sideKeys[r]);
+                addSearchRow(keyboard, definitions, 'lc-search-keyrow');
+            }
+            addSearchRow(keyboard, [
+                { title: 'Пробел', className: 'lc-search-key lc-search-key--action', action: function () { setQuery(query + ' '); } },
+                { title: 'Очистить', className: 'lc-search-key lc-search-key--action', action: function () { setQuery(''); } },
+                { title: 'Готово', className: 'lc-search-key lc-search-key--action', action: function () { saveHistory(query); if (navigationRows[resultStart] && navigationRows[resultStart][0]) Navigator.focus(navigationRows[resultStart][0][0]); } }
+            ], 'lc-search-keyrow lc-search-keyrow--actions');
+            if (history.length) {
+                historyBlock.append('<div class="lc-search-history__title">Недавние запросы</div>');
+                var historyDefs = history.map(function (entry) { return { title: entry, className: 'lc-history-item', action: function () { setQuery(entry); } }; });
+                historyDefs.push({ title: 'Очистить историю', className: 'lc-history-item', action: function () { Lampa.Select.show({ title: 'Очистить историю поиска?', items: [{ title: 'Очистить', value: true }, { title: 'Отмена', value: false }], onSelect: function (choice) { Lampa.Controller.toggle('content'); if (choice.value) { history = []; if (Lampa.Storage) Lampa.Storage.set('lc_search_history', []); showSearch(); if (ownsActive() && self.activity && self.activity.toggle) self.activity.toggle(); } }, onBack: function () { Lampa.Controller.toggle('content'); } }); } });
+                addSearchRow(historyBlock, historyDefs, 'lc-search-history__row');
+            }
+            resultStart = navigationRows.length; searchResultsStart = resultStart;
+            setQuery(query);
+            if (self.activity && self.activity.loader) self.activity.loader(false);
+        }
+        function showPersonal() {
+            content.empty(); navigationRows = [];
+            content.append('<div class="lc-page-title">Моё</div><div class="lc-subtitle">Ваши списки Lampa</div>');
+            addContinue();
+            var lists = [{ title: 'История', type: 'history' }, { title: 'Избранное', type: 'book' }, { title: 'Буду смотреть', type: 'wath' }, { title: 'Нравится', type: 'like' }];
+            lists.forEach(function (list) {
+                try { addRow(list.title, list.type === 'like' ? likedCards() : (Lampa.Favorite && Lampa.Favorite.get ? Lampa.Favorite.get({ type: list.type }) || [] : []), 'movie', { personal: list.type }); } catch (ignore) {}
+            });
+            if (!navigationRows.length) content.append('<div class="lc-message">Здесь появятся ваши фильмы и сериалы из списков Lampa.</div>');
+            if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();
+        }
+        function showPersonalList() {
+            content.empty(); navigationRows = [];
+            content.append('<div class="lc-page-title">' + safe(object.title || 'Моё') + '</div>');
+            var cards = [];
+            try { cards = object.cinema_list === 'like' ? likedCards() : (Lampa.Favorite && Lampa.Favorite.get ? Lampa.Favorite.get({ type: object.cinema_list }) || [] : []); } catch (ignore) {}
+            if (cards.length) addGrid(cards, 'movie');
+            else content.append('<div class="lc-message">Этот список пока пуст.</div>');
+            if (self.activity && self.activity.loader) self.activity.loader(false);
+        }

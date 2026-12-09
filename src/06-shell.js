@@ -1,0 +1,51 @@
+    function Cinema(object) {
+        object = object || {};
+        var self = this;
+        var scroll = new Lampa.Scroll({ mask: false, over: true, nopadding: true, step: 300 });
+        var tabsMarkup = '';
+        ordered(TABS, 'tabs', tabId).forEach(function (tab) { if (visibleIn('tabs', tab.id)) tabsMarkup += '<div class="lc-nav__item selector" data-page="' + tab.id + '">' + safe(tab.title) + '</div>'; });
+        tabsMarkup += '<div class="lc-nav__item selector" data-page="settings" aria-label="Настройки">☰</div>';
+        var html = $('<div class="lc"><div class="lc-nav"><span class="lc-nav__indicator" aria-hidden="true"></span>' + tabsMarkup + '</div><div class="lc-hero"><div class="lc-hero__image"></div><div class="lc-hero__next"></div><div class="lc-hero__shade"></div><div class="lc-hero__content"><div class="lc-eyebrow">РЕКОМЕНДУЕМ</div><img class="lc-hero__logo lc-hidden" alt=""><div class="lc-title">Кино начинается здесь</div><div class="lc-hero__metadata"><div class="lc-meta"></div><div class="lc-hero__rating"></div></div><div class="lc-description">Загружаем фильмы и сериалы</div><div class="lc-hero__actions"><div class="lc-button lc-hero-details selector">Подробнее</div></div></div><div class="lc-hero__pagination"></div></div><div class="lc-content"></div></div>');
+        var page = object.cinema_page || 'home';
+        if (object.cinema_transition === 'next') html.addClass('lc-page-next');
+        else if (object.cinema_transition === 'prev') html.addClass('lc-page-prev');
+        var content = html.find('.lc-content');
+        var button = html.find('.lc-hero-details'), logoCache = {}, backdropRun = 0, backdropTimer = null, currentBackdrop = '';
+        var current = null;
+        var currentType = 'movie';
+        var last = false;
+        var destroyed = false;
+        var runId = 0;
+        var rowCount = 0;
+        var failedRows = 0;
+        var loading = false;
+        var navigationRows = [];
+        var rowIndex = -1;
+        var columnIndex = 0;
+        var navIndex = 0;
+        var navItems = [];
+        var featured = [];
+        var homeSeen = {};
+        var featuredIndex = 0, personalizedFeatured = false, started = false, paused = false, tasteRevision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
+        var browseType = object.cinema_type || (page === 'tv' ? 'tv' : 'movie');
+        var browsePage = 1;
+        var browseMoreFocus = null;
+        var browseTotal = 1;
+        var query = object.cinema_query || '';
+        var filter = { year: '', country: '', genre: [], rating: '', sort: '' };
+        var filterFocus = '', filterCloseTimer = null;
+        var keywordIds = '';
+        var layoutDirty = false;
+        var mixedTotals = { movie: 500, tv: 500 };
+        var searchRun = 0, searchTimer = null, recognition = null, recommendRun = 0;
+        var searchResultsStart = 0, editorClose = null, featuredTimer = null, keyboardHandler = null;
+        function ownsActive() { var active = Lampa.Activity.active && Lampa.Activity.active(); return !!active && active.activity === self.activity; }
+        html.find('.lc-hero__logo').on('error', function () { html.find('.lc-hero__logo').addClass('lc-hidden'); html.find('.lc-title').removeClass('lc-hidden'); });
+
+        html.find('.lc-nav__item').each(function (index) {
+            var item = $(this);
+            item.removeClass('is-current');
+            if (item.attr('data-page') === (page === 'browse' ? 'categories' : page === 'personal_list' ? 'favorite' : page)) { item.addClass('is-current'); navIndex = index; }
+        });
+        if (page !== 'home') { html.addClass('lc-inner'); html.find('.lc-hero').addClass('lc-hidden'); }
+

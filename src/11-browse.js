@@ -1,0 +1,231 @@
+        var filterCountries = [{ title: 'Любая страна', value: '' }, { title: 'США', value: 'US' }, { title: 'Россия', value: 'RU' }, { title: 'Великобритания', value: 'GB' }, { title: 'Франция', value: 'FR' }, { title: 'Южная Корея', value: 'KR' }, { title: 'Япония', value: 'JP' }, { title: 'Германия', value: 'DE' }, { title: 'Испания', value: 'ES' }];
+        function applyFilter(key, value) { filter[key] = value; filterFocus = key; showBrowse(true); }
+        function clearYear() { filter.year = ''; filterFocus = 'year'; showBrowse(true); }
+        function yearOptions() {
+            var result = [], latest = new Date().getFullYear() + 2;
+            for (var year = latest; year >= 1900; year--) result.push({ title: String(year), value: String(year) });
+            return result;
+        }
+        function filterGenre(type) {
+            var ids = [];
+            GENRES.forEach(function (genre) { if (filter.genre.indexOf(genre.title) >= 0 && genre[type] && ids.indexOf(String(genre[type])) < 0) ids.push(String(genre[type])); });
+            return ids.join('|');
+        }
+        function filterParams(params, type) {
+            var dateKey = type === 'tv' ? 'first_air_date' : 'primary_release_date';
+            if (filter.year) params.filter[type === 'tv' ? 'first_air_date_year' : 'primary_release_year'] = filter.year;
+            if (filter.country) params.filter.with_origin_country = filter.country;
+            if (filter.rating) { params.filter['vote_average.gte'] = filter.rating; params.filter['vote_count.gte'] = '50'; }
+            if (filter.sort) params.filter.sort_by = filter.sort === 'date' ? dateKey + '.desc' : filter.sort === 'old' ? dateKey + '.asc' : filter.sort === 'name' ? (type === 'tv' ? 'name.asc' : 'title.asc') : filter.sort;
+            if (object.cinema_masterpieces) { params.filter['vote_average.gte'] = '8.5'; params.filter['vote_count.gte'] = '200'; }
+        }
+        function filtersActive() { return !!(filter.year || filter.country || filter.genre.length || filter.rating || filter.sort); }
+        function showBrowse(reset) {
+            if (loading) return;
+            if (reset) {
+                browsePage = 1; navigationRows = []; content.empty(); last = false;
+                mixedTotals = { movie: 500, tv: 500 };
+                var heading = page === 'movie' ? 'Фильмы' : page === 'tv' ? 'Сериалы' : page === 'search' ? 'Поиск' : object.title || 'Подборка';
+                content.append('<div class="lc-page-title">' + safe(heading) + '</div>');
+                if (object.cinema_mixed && !object.cinema_theme && (!object.cinema_genre_movie || !object.cinema_genre_tv)) content.append('<div class="lc-subtitle">В TMDB для этого жанра доступен только один тип контента.</div>');
+                if (!object.cinema_path) {
+                    var countryName = filterCountries.filter(function (country) { return country.value === filter.country; })[0];
+                    var genreChoices = GENRES.filter(function (genre) { return !genre.theme && (object.cinema_mixed ? genre.movie || genre.tv : genre[browseType]); }).map(function (genre) { return { title: genre.title, value: genre.title }; });
+                    var sortChoices = [{ title: 'По популярности', value: '' }, { title: 'Сначала новые', value: 'date' }, { title: 'Сначала старые', value: 'old' }, { title: 'По рейтингу', value: 'vote_average.desc' }, { title: 'По названию', value: 'name' }];
+                    var sortName = sortChoices.filter(function (choice) { return choice.value === filter.sort; })[0];
+                    var definitions = [
+                        { key: 'year', filter: true, active: !!filter.year, title: filter.year || 'Год', action: function () { selectOptions('Год', [{ title: 'Любой год', value: '' }].concat(yearOptions()), filter.year, function (value) { applyFilter('year', value); }); }, clear: clearYear, clearLabel: 'год' },
+                        { key: 'country', filter: true, active: !!filter.country, title: filter.country && countryName ? countryName.title : 'Страна', action: function () { selectOptions('Страна', filterCountries, filter.country, function (v) { applyFilter('country', v); }); }, clear: function () { applyFilter('country', ''); }, clearLabel: 'страну' },
+                        { key: 'genre', filter: true, active: !!filter.genre.length, title: filter.genre[0] || 'Жанр', action: function () { selectOptions('Жанр', [{ title: 'Любой жанр', value: '' }].concat(genreChoices), filter.genre[0] || '', function (v) { applyFilter('genre', v ? [v] : []); }); }, clear: function () { applyFilter('genre', []); }, clearLabel: 'жанр' },
+                        { key: 'rating', filter: true, active: !!filter.rating, title: filter.rating ? Number(filter.rating).toFixed(1) + '+' : 'Рейтинг', action: function () { selectOptions('Рейтинг TMDB', [{ title: 'Любой рейтинг', value: '' }, { title: 'От 6', value: '6' }, { title: 'От 7', value: '7' }, { title: 'От 8', value: '8' }, { title: 'От 8.5', value: '8.5' }, { title: 'От 9', value: '9' }], filter.rating, function (v) { applyFilter('rating', v); }); }, clear: function () { applyFilter('rating', ''); }, clearLabel: 'рейтинг' },
+                        { key: 'sort', filter: true, icon: 'sort', active: !!filter.sort, title: filter.sort && sortName ? sortName.title : 'Сортировка', action: function () { selectOptions('Сортировка', sortChoices, filter.sort, function (v) { applyFilter('sort', v); }); }, clear: function () { applyFilter('sort', ''); }, clearLabel: 'сортировку' }
+                    ];
+                    if (page === 'browse' && (object.cinema_genre || object.cinema_genre_movie || object.cinema_genre_tv || object.cinema_theme)) definitions = definitions.filter(function (definition) { return definition.key !== 'genre'; });
+                    if (filtersActive()) definitions.push({ key: 'reset', title: 'Сбросить', action: function () { filter = { year: '', country: '', genre: [], rating: '', sort: '' }; filterFocus = 'year'; showBrowse(true); } });
+                    addControls(definitions);
+                }
+            }
+            if (object.cinema_theme && !keywordIds) {
+                loading = true;
+                Lampa.Api.sources.tmdb.get('search/keyword', { query: 'lgbt', page: 1 }, function (data) {
+                    loading = false;
+                    if (destroyed) return;
+                    keywordIds = (data.results || []).filter(function (item) { return item.id && /lgbt/i.test(item.name || ''); }).slice(0, 12).map(function (item) { return item.id; }).join('|');
+                    if (keywordIds) showBrowse(false); else showBrowseError('Не удалось найти метки ЛГБТ в TMDB.');
+                }, function () { loading = false; if (!destroyed) showBrowseError('Не удалось загрузить метки ЛГБТ.'); });
+                return;
+            }
+            loading = true;
+            var path = page === 'search' ? 'search/multi' : object.cinema_path || 'discover/' + browseType;
+            var params = { page: browsePage };
+            if (page === 'search') params.query = encodeURIComponent(query);
+            var selectedGenre = filterGenre(browseType), baseGenre = object.cinema_genre ? String(object.cinema_genre) : '';
+            if (baseGenre || selectedGenre) params.genres = [baseGenre, selectedGenre].filter(function (value, index, list) { return value && list.indexOf(value) === index; }).join(',');
+            if (keywordIds) params.keywords = keywordIds;
+            params.filter = {};
+            filterParams(params, browseType);
+            if (object.cinema_mixed) { loadMixed(); return; }
+            Lampa.Api.sources.tmdb.get(path, params, function (data) { renderBrowse(data, ''); }, function () { loading = false; if (!destroyed) showBrowseError('Не удалось загрузить каталог. Проверьте соединение и настройки TMDB.'); });
+        }
+        function loadMixed() {
+            var types = ['movie', 'tv'].filter(function (type) { return browsePage <= mixedTotals[type] && (object.cinema_theme || object['cinema_genre_' + type]) && (!filter.genre.length || filterGenre(type)); });
+            var pending = types.length, found = {}, failures = [];
+            if (!pending) { renderBrowse({ results: [], total_pages: browsePage }, ''); return; }
+            types.forEach(function (type) {
+                var params = { page: browsePage, filter: {} };
+                if (keywordIds) params.keywords = keywordIds;
+                var existingGenre = keywordIds ? '' : String(object['cinema_genre_' + type] || ''), additionalGenre = filterGenre(type);
+                if (existingGenre || additionalGenre) params.genres = [existingGenre, additionalGenre].filter(function (value, index, list) { return value && list.indexOf(value) === index; }).join(',');
+                filterParams(params, type);
+                var done = false;
+                var timer = setTimeout(function () { complete(null); }, 12000);
+                function complete(data) {
+                    if (done || destroyed) return;
+                    done = true; clearTimeout(timer);
+                    if (data) {
+                        mixedTotals[type] = Math.min(Number(data.total_pages) || 1, 500);
+                        found[type] = (data.results || []).filter(function (card) { return !!card; }).map(function (card) { card.media_type = type; return card; });
+                    } else { failures.push(type); found[type] = []; mixedTotals[type] = Math.max(0, browsePage - 1); }
+                    pending--;
+                    if (!pending) {
+                        if (failures.length === types.length) { loading = false; showBrowseError('Не удалось загрузить фильмы и сериалы. Проверьте соединение.'); return; }
+                        var a = found.movie || [], b = found.tv || [], combined = [], i;
+                        for (i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) combined.push(a[i]); if (b[i]) combined.push(b[i]); }
+                        if (filter.sort === 'date') combined.sort(function (x, y) { return String(y.release_date || y.first_air_date || '').localeCompare(String(x.release_date || x.first_air_date || '')); });
+                        else if (filter.sort === 'old') combined.sort(function (x, y) { return String(x.release_date || x.first_air_date || '9999').localeCompare(String(y.release_date || y.first_air_date || '9999')); });
+                        else if (filter.sort === 'name') combined.sort(function (x, y) { return String(x.title || x.name || '').localeCompare(String(y.title || y.name || '')); });
+                        else if (filter.sort === 'vote_average.desc') combined.sort(function (x, y) { return (Number(y.vote_average) || 0) - (Number(x.vote_average) || 0); });
+                        var total = Math.max(object.cinema_theme || object.cinema_genre_movie ? mixedTotals.movie : 0, object.cinema_theme || object.cinema_genre_tv ? mixedTotals.tv : 0);
+                        renderBrowse({ results: combined, total_pages: total }, failures.length ? 'Часть подборки не загрузилась. Попробуйте обновить страницу.' : '');
+                    }
+                }
+                try { Lampa.Api.sources.tmdb.get('discover/' + type, params, complete, function () { complete(null); }); }
+                catch (ignore) { complete(null); }
+            });
+        }
+        function renderBrowse(data, warning) {
+                loading = false;
+                if (destroyed) return;
+                content.find('.lc-grid-more').remove();
+                var cards = (data.results || []).filter(function (card) { return card && card.id && (card.title || card.name) && card.media_type !== 'person'; });
+                if (!cards.length && browsePage === 1) content.append('<div class="lc-message">Ничего не найдено. Попробуйте изменить фильтры.</div>');
+                var previousFocus = browseMoreFocus, firstNewRow = navigationRows.length;
+                addGrid(cards, browseType);
+                if (browsePage > 1 && previousFocus && last === previousFocus && navigationRows[firstNewRow] && navigationRows[firstNewRow][0]) last = navigationRows[firstNewRow][0];
+                browseMoreFocus = null;
+                if (warning) {
+                    var retry = $('<div class="lc-message">' + safe(warning) + '<br><span class="lc-retry selector">Обновить подборку</span></div>');
+                    var retryItem = retry.find('.lc-retry'), retryRow = navigationRows.length;
+                    navigationRows.push([retryItem]);
+                    retryItem.on('hover:focus', function () { rowIndex = retryRow; columnIndex = 0; focus(retryItem); });
+                    retryItem.on('hover:enter', function () { showBrowse(true); });
+                    content.append(retry);
+                }
+                browseTotal = Math.min(Number(data.total_pages) || 1, 500);
+                if (browsePage < browseTotal) {
+                    var more = $('<div class="lc-grid-more"><span class="lc-retry selector">Показать ещё</span></div>');
+                    var item = more.find('.lc-retry');
+                    var rowNumber = navigationRows.length;
+                    navigationRows.push([item]);
+                    item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = 0; focus(item); });
+                    item.on('hover:enter', function () { if (loading) return; navigationRows.pop(); var previous = navigationRows[navigationRows.length - 1]; last = previous && previous[previous.length - 1]; browseMoreFocus = last; browsePage++; showBrowse(false); });
+                    content.append(more);
+                }
+                if (self.activity && self.activity.loader) self.activity.loader(false);
+                if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();
+        }
+        function showBrowseError(message) {
+            content.append('<div class="lc-message">' + safe(message) + '<br><span class="lc-retry selector">Повторить</span></div>');
+            var item = content.find('.lc-retry');
+            var rowNumber = navigationRows.length;
+            navigationRows.push([item]);
+            item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = 0; focus(item); });
+            item.on('hover:enter', function () { showBrowse(true); });
+            if (self.activity && self.activity.loader) self.activity.loader(false);
+            if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();
+        }
+
+        function finish() {
+            loading = false;
+            if (!rowCount && !failedRows) {
+                content.append('<div class="lc-message">Нет включённых подборок. Их можно добавить в меню ☰ → Настроить Cinema → Главная.</div>');
+                html.find('.lc-description').text('Выберите подборки в настройках Cinema.');
+            } else if (!rowCount) {
+                content.append('<div class="lc-message">Не удалось загрузить каталог. Проверьте соединение и настройки источника TMDB.<br><div class="lc-retry selector">Повторить</div></div>');
+                html.find('.lc-description').text('Каталог пока недоступен.');
+                html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; last = $(this); scroll.update(last, false); }).on('hover:enter', load);
+            } else if (failedRows) {
+                content.append('<div class="lc-message">Некоторые подборки пока недоступны. <span class="lc-retry selector">Обновить</span></div>');
+                html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; last = $(this); scroll.update(last, false); }).on('hover:enter', load);
+            }
+            if (self.activity && self.activity.loader) self.activity.loader(false);
+            if (self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
+        }
+
+        function load() {
+            if (loading) return;
+            loading = true;
+            runId++;
+            var run = runId;
+            var homeItems = ordered([{ title: 'Продолжить просмотр', path: '__continue' }].concat(ROWS), 'rows', rowId).filter(function (row) { return visibleIn('rows', rowId(row)); });
+            var homeRows = homeItems.filter(function (row) { return row.path !== '__continue' && row.path !== '__mood'; });
+            var pending = homeRows.length;
+            var results = [];
+            rowCount = 0;
+            failedRows = 0;
+            current = null;
+            last = false;
+            featured = [];
+            homeSeen = {};
+            featuredIndex = 0;
+            navigationRows = [];
+            rowIndex = -1;
+            columnIndex = 0;
+            content.empty();
+            if (!pending) { homeItems.forEach(function (item) { if (item.path === '__continue') addContinue(); else if (item.path === '__mood') addMood(); }); finish(); return; }
+
+            function loadRow(row, index) {
+                var settled = false;
+                function complete(data) {
+                    if (settled || destroyed || run !== runId) return;
+                    settled = true;
+                    clearTimeout(timer);
+                    results[index] = data;
+                    pending--;
+                    if (pending) return;
+                    homeItems.forEach(function (item) {
+                        if (item.path === '__continue') { addContinue(); return; }
+                        if (item.path === '__mood') { addMood(); return; }
+                        var result = results[homeRows.indexOf(item)];
+                        if ((!result || !result.results) && item.path !== '__recommend') failedRows++;
+                        if (!personalizedFeatured && item.path === 'movie/popular' && result && result.results) {
+                            featured = result.results.filter(function (card) { return card && card.id && card.backdrop_path; }).slice(0, 5);
+                            if (featured.length) showFeatured(0);
+                        }
+                        var entries = result && result.results ? result.results : [];
+                        if (item.ranked) entries = entries.slice(0, 10);
+                        if (item.masterpieces) entries = entries.filter(function (card) { return Number(card.vote_average) >= 8.5 && Number(card.vote_count) >= 200; });
+                        addRow(item.title, entries, item.type, { wide: item.wide, ranked: item.ranked, row: item.path === '__recommend' ? null : item });
+                    });
+                    finish();
+                }
+                var timer = setTimeout(function () { complete(null); }, 12000);
+                try {
+                    if (row.path === '__recommend') { loadRecommendations(function (cards) { complete({ results: cards }); }); return; }
+                    var parameters = { page: 1 };
+                    if (row.masterpieces) parameters.filter = { 'vote_average.gte': '8.5', 'vote_count.gte': '200', sort_by: 'vote_average.desc' };
+                    Lampa.Api.sources.tmdb.get(row.path, parameters, function (data) {
+                        complete(data);
+                    }, function () {
+                        complete(null);
+                    });
+                } catch (error) {
+                    complete(null);
+                }
+            }
+            homeRows.forEach(loadRow);
+        }
+
+        button.on('hover:focus', function () { rowIndex = -1; last = button; html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0); showFeatured(featuredIndex); scroll.update(html, false); });
+        button.on('hover:enter', function () { openCard(current, currentType); });
+
