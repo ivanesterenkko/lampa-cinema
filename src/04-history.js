@@ -59,6 +59,92 @@
         return parts.join('  ·  ');
     }
 
+    function creditsStorageKey() {
+        try { return 'lc_completed_credits_' + (Lampa.Timeline && Lampa.Timeline.filename ? Lampa.Timeline.filename() : 'default'); }
+        catch (ignore) { return 'lc_completed_credits_default'; }
+    }
+    function creditsCompleted() {
+        try {
+            var saved = Lampa.Storage && Lampa.Storage.get ? Lampa.Storage.get(creditsStorageKey(), {}) : {};
+            return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+        } catch (ignore) { return {}; }
+    }
+    function setCreditsCompleted(key, completed) {
+        if (!key || !Lampa.Storage || !Lampa.Storage.set) return;
+        try {
+            var old = creditsCompleted(), next = {};
+            Object.keys(old).forEach(function (item) { if (item !== key) next[item] = old[item]; });
+            if (completed) next[key] = Date.now();
+            Lampa.Storage.set(creditsStorageKey(), next);
+        } catch (ignore) {}
+    }
+    function isFinalSeriesEpisode(card, season, episode) {
+        if (!card || !card.last_episode_to_air || card.next_episode_to_air) return false;
+        var status = String(card.status || '').toLowerCase(), last = card.last_episode_to_air;
+        return (status === 'ended' || status === 'canceled' || status === 'cancelled') && season != null && episode != null && last.season_number != null && last.episode_number != null && Number(season) === Number(last.season_number) && Number(episode) === Number(last.episode_number);
+    }
+    function continueIsComplete(card, info, completed) {
+        var key;
+        try { key = Lampa.Timeline && Lampa.Timeline.link && Lampa.Timeline.link(card, 0, 0); } catch (ignore) {}
+        if (key && key.card && completed[key.card]) return true;
+        if (info.progress < 100) return false;
+        return kind(card, 'movie') !== 'tv' || isFinalSeriesEpisode(card, info.season, info.episode);
+    }
+    function setupCreditsTracking() {
+        var player = Lampa.Player, video = Lampa.PlayerVideo, session = null;
+        if (!player || !player.listener || !player.listener.follow || !video || !video.listener || !video.listener.follow) return;
+        player.listener.follow('start', function (data) {
+            session = null;
+            try {
+                if (!data || data.iptv || !inCinemaContext() || !data.timeline || typeof data.timeline.card !== 'string') return;
+                var meta = data.timeline, match = meta.card.match(/(?:^|_)(movie|tv)_\d+$/);
+                if (!match) return;
+                var completed = creditsCompleted();
+                if (completed[meta.card]) setCreditsCompleted(meta.card, false);
+                var segments = data.segments, duration = segments && Number(segments.duration_ms) / 1000;
+                if (!segments || !Array.isArray(segments.skip) || !isFinite(duration) || duration <= 0) return;
+                var tail = null;
+                segments.skip.forEach(function (entry) {
+                    var start = Number(entry && entry.start), end = Number(entry && entry.end);
+                    if (!isFinite(start) || !isFinite(end) || start < Math.max(30, duration * .55) || end < duration - 15 || end > duration + 2 || start >= end) return;
+                    if (!tail || end > tail.end) tail = { start: start, end: end };
+                });
+                if (tail) session = { key: meta.card, type: match[1], season: meta.season, episode: meta.episode, duration: duration, tail: tail, handled: false };
+            } catch (ignore) { session = null; }
+        });
+        player.listener.follow('destroy', function () { session = null; });
+        video.listener.follow('timeupdate', function (event) {
+            if (!session || session.handled || !event) return;
+            try {
+                var duration = Number(event.duration), current = Number(event.current), activeSession = session;
+                if (!isFinite(duration) || Math.abs(duration - activeSession.duration) > 2 || !isFinite(current) || current < activeSession.tail.start || current > activeSession.tail.end + 1) return;
+                activeSession.handled = true;
+                if (activeSession.type === 'movie') { setCreditsCompleted(activeSession.key, true); return; }
+                var playlist = Lampa.PlayerPlaylist, next;
+                try {
+                    if (playlist && playlist.canNext && playlist.canNext() && playlist.get && playlist.position && playlist.next) {
+                        var entries = playlist.get(), position = playlist.position();
+                        next = entries && entries[position + 1] && entries[position + 1].timeline;
+                        if (next && next.card === activeSession.key && /^\d+$/.test(String(next.season)) && /^\d+$/.test(String(next.episode)) && /^\d+$/.test(String(activeSession.season)) && /^\d+$/.test(String(activeSession.episode)) && ((Number(next.season) === Number(activeSession.season) && Number(next.episode) === Number(activeSession.episode) + 1) || (Number(next.season) === Number(activeSession.season) + 1 && Number(next.episode) === 1))) {
+                            setTimeout(function () {
+                                if (session !== activeSession) return;
+                                try { if (playlist.canNext() && playlist.position() === position) playlist.next(); } catch (ignore) {}
+                            }, 0);
+                            return;
+                        }
+                    }
+                } catch (ignore) {}
+                var stack = Lampa.Activity && Lampa.Activity.all ? Lampa.Activity.all() : [];
+                for (var i = stack.length - 1; i >= 0; i--) {
+                    var card = stack[i] && (stack[i].card || stack[i].movie), linked;
+                    if (!card) continue;
+                    try { linked = Lampa.Timeline && Lampa.Timeline.link && Lampa.Timeline.link(card, activeSession.season, activeSession.episode); } catch (ignore) {}
+                    if (linked && linked.card === activeSession.key && isFinalSeriesEpisode(card, activeSession.season, activeSession.episode)) { setCreditsCompleted(activeSession.key, true); break; }
+                }
+            } catch (ignore) {}
+        });
+    }
+
     function openCard(card, type) {
         if (!card || !card.id) return;
         Lampa.Activity.push({ component: 'full', id: card.id, method: kind(card, type), source: card.source || 'tmdb', card: card, cinema_origin: true });

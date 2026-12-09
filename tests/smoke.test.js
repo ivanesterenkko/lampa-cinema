@@ -23,8 +23,8 @@ Fake.prototype.prepend = function (x) { this.children.unshift(x); return this; }
 Fake.prototype.after = function (x) { this.afterItem = x; return this; };
 Fake.prototype.empty = function () { this.children = []; return this; };
 Fake.prototype.remove = function () { return this; };
-Fake.prototype.addClass = function () { return this; };
-Fake.prototype.removeClass = function () { return this; };
+Fake.prototype.addClass = function (names) { var self = this; self.classes = self.classes || {}; String(names || '').split(/\s+/).forEach(function (name) { if (name) self.classes[name] = true; }); return self; };
+Fake.prototype.removeClass = function (names) { var self = this; self.classes = self.classes || {}; String(names || '').split(/\s+/).forEach(function (name) { if (name) self.classes[name] = false; }); return self; };
 Fake.prototype.toggleClass = function (name, value) { this.classes = this.classes || {}; this.classes[name] = value; return this; };
 Fake.prototype.css = function (key, value) { this.styles = this.styles || {}; if (typeof key === 'object') Object.assign(this.styles, key); else if (value !== undefined) this.styles[key] = value; return this; };
 Fake.prototype.html = function (x) { this.value = x; return this; };
@@ -106,6 +106,9 @@ var Lampa = {
     Activity: { push: function (item) { pushed.push(item); }, replace: function (item, clear) { replaced.push({ item: item, clear: clear }); }, active: function () { return active === null ? undefined : { activity: active }; }, backward: function () {} },
     Controller: { listener: { follow: function (name, callback) { controllerListeners[name] = callback; } }, add: function (name, object) { controls = object; }, toggle: function (name) { toggles.push(name); }, collectionSet: function () {}, collectionFocus: function (item) { lastCollectionFocus = item; } }
 };
+var playerEventHandlers = {}, videoEventHandlers = {};
+Lampa.Player = { listener: { follow: function (name, fn) { playerEventHandlers[name] = playerEventHandlers[name] || []; playerEventHandlers[name].push(fn); } } };
+Lampa.PlayerVideo = { listener: { follow: function (name, fn) { videoEventHandlers[name] = videoEventHandlers[name] || []; videoEventHandlers[name].push(fn); } } };
 var context = {
     Lampa: Lampa, $: $, document: { getElementById: function () { return null; }, body: { classList: { contains: function (name) { return !!(body.classes && body.classes[name]); } } } },
     window: { appready: true, Lampa: Lampa, console: console, lampa_settings: { dcma: [{ cat: 'tv', id: 123 }, { cat: 'movie', id: 456 }] }, addEventListener: function (name, fn) { if (name === 'keydown') keyboardListener = fn; }, removeEventListener: function (name, fn) { if (keyboardListener === fn) keyboardListener = null; } }, console: console,
@@ -125,6 +128,8 @@ assert.equal(ratingBadge({ vote_average: 8.4, vote_count: 1 }).indexOf('lc-ratin
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
+assert.equal(playerEventHandlers.start.length, 1, 'credit tracking is installed once');
+assert.equal(videoEventHandlers.timeupdate.length, 1, 'credit tracking listens for player progress once');
 assert.equal(Lampa.Manifest.plugins.version, require('../package.json').version);
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
@@ -175,9 +180,12 @@ assert.equal(requests.length, 6, 'returning to unchanged home reuses the loaded 
 var popularRow = content.children.filter(function (row) { return row.markup && row.markup.indexOf('Популярные фильмы') >= 0; })[0];
 var firstCard = popularRow.find('.lc-strip').children[0];
 firstCard.trigger('hover:focus');
+assert.equal(firstCard.classes.focus, true, 'Cinema marks focused cards even if the host does not add the class');
 assert.equal(lastScrollUpdate.center, true, 'focused cards are centered with breathing room');
 var testNav = html.find('.lc-nav__item').items;
 testNav[0].trigger('hover:focus');
+assert.equal(firstCard.classes.focus, false, 'moving focus clears the previous Cinema card');
+assert.equal(testNav[0].classes.focus, true, 'Cinema marks the newly focused navigation item');
 var togglesBeforeEdge = toggles.length;
 controls.left();
 assert.equal(toggles.length, togglesBeforeEdge, 'left at the first Cinema tab does not open the native menu');
@@ -203,13 +211,26 @@ assert.ok(html.markup.indexOf('lc-hero-play') < 0, 'hero has no duplicate watch 
 html.find('.lc-hero-details').trigger('hover:focus');
 html.find('.lc-hero-details').trigger('hover:enter');
 assert.equal(pushed[pushed.length - 1].component, 'full', 'details opens the film card');
+var originalTimeout = context.setTimeout, heroTimers = [];
+context.setTimeout = function (fn, delay) { if (delay === 650) { heroTimers.push(fn); return heroTimers.length; } return originalTimeout(fn, delay); };
 intervalCallback();
 assert.equal(html.find('.lc-title').value, 'Second film', 'featured carousel advances automatically');
+assert.equal(html.find('.lc-hero__content').classes['lc-enter-right'], true, 'automatic banner transition arrives from the right');
+assert.equal(html.find('.lc-hero__image').classes['lc-exit-left'], true, 'the previous background exits left');
+assert.equal(html.find('.lc-hero__next').classes['lc-from-right'], true, 'the next background enters from the right');
+heroTimers.shift()();
 controls.left();
+assert.equal(html.find('.lc-hero__content').classes['lc-enter-left'], true, 'left arrow slides the banner from the left');
+assert.equal(html.find('.lc-hero__image').classes['lc-exit-right'], true, 'the previous background exits right');
+assert.equal(html.find('.lc-hero__next').classes['lc-from-left'], true, 'the previous background enters from the left');
+heroTimers.shift()();
 controls.right();
+assert.equal(html.find('.lc-hero__content').classes['lc-enter-right'], true, 'right arrow slides the banner from the right');
+heroTimers.shift()();
 assert.equal(html.find('.lc-title').value, 'Second film', 'right moves the featured carousel');
 controls.left();
 assert.equal(html.find('.lc-title').value, 'Test film', 'left returns to the previous featured title');
+heroTimers.shift()(); context.setTimeout = originalTimeout;
 assert.equal(typeof controls.down, 'function');
 assert.equal(typeof controls.back, 'function');
 screen.destroy();
@@ -244,12 +265,13 @@ navFocusedPage.destroy();
 
 var movieHistory = { id: 21, title: 'Unfinished film', original_title: 'Unfinished', poster_path: '/21.jpg', source: 'tmdb' };
 var seriesHistory = { id: 22, name: 'Unfinished series', original_name: 'Unfinished Series', first_air_date: '2024-01-01', backdrop_path: '/series-wide.jpg', source: 'tmdb' };
+var finishedHistory = { id: 23, title: 'Finished film', original_title: 'Finished', poster_path: '/23.jpg', source: 'tmdb' };
 Lampa.Favorite = {
-    continues: function (type) { return type === 'movie' ? [movieHistory] : type === 'tv' ? [seriesHistory] : []; },
-    get: function () { return [seriesHistory, movieHistory]; }
+    continues: function (type) { return type === 'movie' ? [movieHistory, finishedHistory] : type === 'tv' ? [seriesHistory] : []; },
+    get: function () { return [seriesHistory, finishedHistory, movieHistory]; }
 };
 var timelineReads = 0;
-Lampa.Storage = { get: function (name, fallback) { if (name === 'test_timeline') { timelineReads++; return { a: { card: 'tv_22', season: 2, episode: 3, percent: 40, time: 600, duration: 3600, updated: 10 }, b: { card: 'tv_22', season: 3, episode: 4, percent: 50, time: 1200, duration: 3600, updated: 20 } }; } return fallback; } };
+Lampa.Storage = { get: function (name, fallback) { if (name === 'test_timeline') { timelineReads++; return { a: { card: 'tv_22', season: 2, episode: 3, percent: 40, time: 600, duration: 3600, updated: 10 }, b: { card: 'tv_22', season: 3, episode: 4, percent: 50, time: 1200, duration: 3600, updated: 20 }, c: { card: 'movie_23', percent: 100, time: 6000, duration: 6000, updated: 30 } }; } return fallback; } };
 Lampa.Timeline = { watched: function () { return 42; }, filename: function () { return 'test_timeline'; }, link: function (card) { return { card: (card.original_name ? 'tv_' : 'movie_') + card.id }; } };
 var originalGet = Lampa.Api.sources.tmdb.get;
 Lampa.Api.sources.tmdb.get = function (url, params, success) { if (url === 'tv/22/season/3/episode/4') success({ still_path: '/episode.jpg' }); else originalGet(url, params, success); };
@@ -260,6 +282,7 @@ assert.equal(timelineReads, 1, 'viewing progress is read once for the whole cont
 var historyRow = personal.render().children[0].find('.lc-content').children[0];
 var historyCards = historyRow.find('.lc-strip').children;
 assert.ok(historyRow.markup.indexOf('Продолжить просмотр') >= 0);
+assert.equal(historyCards.length, 2, 'finished movies are excluded without removing unfinished entries');
 assert.ok(historyCards[0].markup.indexOf('Unfinished series') >= 0, 'history order is preserved across media types');
 assert.ok(historyCards[1].markup.indexOf('width:42%') >= 0, 'known film progress appears on the card');
 assert.ok(historyCards[0].markup.indexOf('Сезон 3 · Серия 4') >= 0, 'latest known episode is displayed');

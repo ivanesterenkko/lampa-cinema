@@ -14,6 +14,7 @@
         var current = null;
         var currentType = 'movie';
         var last = false;
+        var visualFocus = null;
         var destroyed = false;
         var runId = 0;
         var rowCount = 0;
@@ -55,7 +56,7 @@
                     likes: list('like'), bookmarks: list('book'),
                     movie: continues('movie'), tv: continues('tv'), anime: continues('anime'),
                     timeline: timeline && timeline.filename ? saved(timeline.filename(), {}) : {},
-                    online: saved('online_watched_last', {})
+                    online: saved('online_watched_last', {}), completed: saved(creditsStorageKey(), {})
                 });
             } catch (ignore) { return null; }
         }

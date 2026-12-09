@@ -1,4 +1,4 @@
-        function setHero(card, type) {
+        function setHero(card, type, direction) {
             var title = card.title || card.name || card.original_title || card.original_name || 'Без названия';
             var date = card.release_date || card.first_air_date || '';
             var backdrop = image(card.backdrop_path || card.background_image || card.poster_path || card.img, 'w1280');
@@ -11,18 +11,30 @@
             html.find('.lc-hero__rating').html(ratingBadge(card));
             html.find('.lc-description').text(card.overview || '');
             html.find('.lc-eyebrow').text(card._lc_reason || 'ПОПУЛЯРНОЕ В TMDB');
+            if (direction && setting('lc_glass_motion')) {
+                var heroContent = html.find('.lc-hero__content');
+                heroContent.removeClass('lc-enter-right lc-enter-left');
+                if (heroContent[0]) void heroContent[0].offsetWidth;
+                heroContent.addClass(direction > 0 ? 'lc-enter-right' : 'lc-enter-left');
+            }
             if (backdrop !== currentBackdrop) {
                 var imageRun = ++backdropRun, url = backdrop ? 'url("' + backdrop.replace(/["\\\n\r]/g, '') + '")' : 'none';
                 function swapBackdrop() {
                     if (destroyed || imageRun !== backdropRun) return;
                     var base = html.find('.lc-hero__image'), next = html.find('.lc-hero__next');
                     clearTimeout(backdropTimer);
-                    if (!currentBackdrop || !setting('lc_glass_motion')) { base.css('background-image', url); next.removeClass('is-visible'); }
+                    base.addClass('lc-slide-reset').removeClass('lc-exit-left lc-exit-right');
+                    next.removeClass('is-visible lc-from-right lc-from-left');
+                    if (base[0]) void base[0].offsetWidth;
+                    base.removeClass('lc-slide-reset');
+                    if (!currentBackdrop || !setting('lc_glass_motion')) { base.css('background-image', url); }
                     else {
-                        next.removeClass('is-visible').css('background-image', url);
+                        next.css('background-image', url);
+                        if (direction) next.addClass(direction > 0 ? 'lc-from-right' : 'lc-from-left');
                         if (next[0]) void next[0].offsetWidth;
+                        if (direction) base.addClass(direction > 0 ? 'lc-exit-left' : 'lc-exit-right');
                         next.addClass('is-visible');
-                        backdropTimer = setTimeout(function () { if (!destroyed && imageRun === backdropRun) { base.css('background-image', url); next.removeClass('is-visible'); } }, 650);
+                        backdropTimer = setTimeout(function () { if (!destroyed && imageRun === backdropRun) { base.addClass('lc-slide-reset').removeClass('lc-exit-left lc-exit-right').css('background-image', url); next.removeClass('is-visible lc-from-right lc-from-left'); if (base[0]) void base[0].offsetWidth; base.removeClass('lc-slide-reset'); } }, 650);
                     }
                     currentBackdrop = backdrop;
                 }
@@ -41,10 +53,10 @@
             }
         }
 
-        function showFeatured(index) {
+        function showFeatured(index, direction) {
             if (!featured.length) return;
             featuredIndex = (index + featured.length) % featured.length;
-            setHero(featured[featuredIndex], 'movie');
+            setHero(featured[featuredIndex], 'movie', direction);
             var dots = '<span>‹ &nbsp;</span>';
             var i;
             for (i = 0; i < featured.length; i++) dots += '<span class="lc-dot' + (i === featuredIndex ? ' active' : '') + '"></span>';
@@ -67,12 +79,18 @@
         html.find('.lc-nav__item').each(function (index) {
             var item = $(this);
             navItems.push(item);
-            item.on('hover:focus', function () { rowIndex = -2; navIndex = index; last = item; var node = item[0], indicator = html.find('.lc-nav__indicator'); if (node && node.offsetWidth) { html.find('.lc-nav').addClass('has-indicator'); indicator.css({ width: node.offsetWidth + 'px', transform: 'translateX(' + node.offsetLeft + 'px)', opacity: 1 }); } scroll.update(html, false); });
+            item.on('hover:focus', function () { rowIndex = -2; navIndex = index; markFocus(item); var node = item[0], indicator = html.find('.lc-nav__indicator'); if (node && node.offsetWidth) { var position = 'translateX(' + node.offsetLeft + 'px)'; html.find('.lc-nav').addClass('has-indicator'); indicator.css({ width: node.offsetWidth + 'px', transform: position, '-webkit-transform': position, opacity: 1 }); } scroll.update(html, false); });
             item.on('hover:enter', function () { openPage(item.attr('data-page')); });
         });
 
-        function focus(element, card, type, strip) {
+        function markFocus(element) {
+            if (visualFocus && visualFocus !== element) visualFocus.removeClass('focus');
+            visualFocus = element;
             last = element;
+            element.addClass('focus');
+        }
+        function focus(element, card, type, strip) {
+            markFocus(element);
             html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0);
             if (card) setHero(card, type);
             if (strip && strip[0] && element[0]) {
@@ -102,7 +120,7 @@
             var strip = section.find('.lc-strip');
             var rowNumber = navigationRows.length;
             var navigationRow = [];
-            var tastes, timelineIndex = options.continue ? continueTimelineIndex() : null;
+            var tastes, timelineIndex = options.continue ? (options.timelineIndex || continueTimelineIndex()) : null;
             navigationRows.push(navigationRow);
             valid.forEach(function (card, column) {
                 if (!options.continue && !tastes) tastes = tasteIndex();
@@ -167,7 +185,9 @@
                     cards.forEach(function (card) { eligible[String(card.id) + ':' + (card.source || 'tmdb')] = true; });
                     cards = (Lampa.Favorite.get({ type: 'history' }) || []).filter(function (card) { return eligible[String(card.id) + ':' + (card.source || 'tmdb')]; });
                 }
-                addRow('Продолжить просмотр', cards, 'movie', { wide: true, continue: true });
+                var timelineIndex = continueTimelineIndex(), completed = creditsCompleted();
+                cards = cards.filter(function (card) { return card && !continueIsComplete(card, continueDetails(card, timelineIndex), completed); });
+                addRow('Продолжить просмотр', cards, 'movie', { wide: true, continue: true, timelineIndex: timelineIndex });
             } catch (error) {
                 if (window.console && console.warn) console.warn('[Lampa Cinema] continue unavailable', error);
             }

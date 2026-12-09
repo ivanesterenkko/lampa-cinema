@@ -67,6 +67,7 @@
         window.lampaCinemaStarted = true;
         allowCinemaCardLookup();
         allowLgbtCards();
+        try { setupCreditsTracking(); } catch (ignore) {}
         migrateLikes();
         setTimeout(migrateLikes, 2500);
         setTimeout(migrateLikes, 10000);

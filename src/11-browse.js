@@ -251,6 +251,6 @@
             homeRows.forEach(loadRow);
         }
 
-        button.on('hover:focus', function () { rowIndex = -1; last = button; html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0); showFeatured(featuredIndex); scroll.update(html, false); });
+        button.on('hover:focus', function () { rowIndex = -1; markFocus(button); html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0); showFeatured(featuredIndex); scroll.update(html, false); });
         button.on('hover:enter', function () { openCard(current, currentType); });
 

@@ -1,12 +1,12 @@
 {
   "name": "lampa-cinema",
-  "version": "4.14.18",
+  "version": "4.14.19",
   "private": true,
   "description": "Apple TV-inspired catalogue plugin for Lampa",
   "scripts": {
     "build": "node scripts/build.js",
     "check": "node scripts/build.js --check && node --check lampa-cinema.js",
-    "test": "npm run check && node tests/build.test.js && node tests/smoke.test.js"
+    "test": "npm run check && node tests/build.test.js && node tests/credits.test.js && node tests/smoke.test.js"
   },
   "license": "MIT"
 }
