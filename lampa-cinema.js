@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.11.11';
+    var VERSION = '4.12.0';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -274,7 +274,9 @@
             '.lc-kind{display:inline-flex;align-items:center;gap:.3em;border-radius:999px;background:rgba(20,23,30,.76);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1px rgba(255,255,255,.18);color:#fff}.lc-kind svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.lc-rating--low,.lc-card.focus .lc-rating--low{background:linear-gradient(145deg,rgba(248,113,113,.42),rgba(22,20,26,.76));border-color:rgba(248,113,113,.85)}.lc-rating--neutral,.lc-card.focus .lc-rating--neutral{background:linear-gradient(145deg,rgba(155,164,177,.4),rgba(22,25,32,.78));border-color:rgba(220,227,235,.68)}.lc-rating--good,.lc-card.focus .lc-rating--good{background:linear-gradient(145deg,rgba(74,222,128,.4),rgba(18,30,25,.78));border-color:rgba(74,222,128,.85)}.lc-rating--gold,.lc-card.focus .lc-rating--gold{background:linear-gradient(145deg,rgba(245,208,120,.44),rgba(32,27,17,.8));border-color:rgba(245,208,120,.9)}.lc-taste-badge,.lc-taste-badge.is-selected{cursor:pointer;background:rgba(20,23,30,.76);border:1px solid rgba(255,255,255,.36);box-shadow:inset 0 1px rgba(255,255,255,.2),0 .2em .7em rgba(0,0,0,.3);transition:transform .18s ease,background .18s ease}.lc-taste-badge svg{fill:none;stroke:#fff;stroke-width:1.8}.lc-taste-badge.is-selected svg{fill:#fa79a3;stroke:#fa79a3}.lc-taste-badge.is-pressed{transform:scale(.85)}@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.lc-kind,.lc-taste-badge{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}body.lc-reduce-blur .lc-kind,body.lc-reduce-blur .lc-taste-badge,body.lc-reduce-blur .lc-taste-badge.is-selected{background:rgba(20,23,30,.96);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}body.lc-reduce-blur .lc-rating--low{background:rgba(128,49,53,.94)}body.lc-reduce-blur .lc-rating--neutral{background:rgba(59,67,78,.95)}body.lc-reduce-blur .lc-rating--good{background:rgba(28,92,55,.95)}body.lc-reduce-blur .lc-rating--gold{background:rgba(104,79,31,.95)}body.lc-motion-off .lc-taste-badge{transition:none!important}' +
             '.lc-kind,.lc-taste-badge{border-color:rgba(218,227,237,.72);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .5em rgba(200,215,230,.3)}.lc-taste-badge.is-selected{border-color:rgba(250,121,163,.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .55em rgba(250,121,163,.48)}.lc-taste-badge{pointer-events:none;cursor:default}' +
             '.lc-kind,.lc-taste-badge{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .7em rgba(200,215,230,.6)}.lc-taste-badge.is-selected{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .75em rgba(250,121,163,.9)}.lc-rating--low,.lc-card.focus .lc-rating--low{box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 0 .75em rgba(248,113,113,.9)}.lc-rating--neutral,.lc-card.focus .lc-rating--neutral{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .7em rgba(200,215,230,.6)}.lc-rating--good,.lc-card.focus .lc-rating--good{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .75em rgba(74,222,128,.9)}.lc-rating--gold,.lc-card.focus .lc-rating--gold{box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 0 .85em rgba(245,208,120,.95)}' +
-            '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-taste-badge,.lc-rating{transition:none!important}.lc-search-glow{display:none!important}.lc-nav__indicator{transition:none!important}.lc-nav__indicator.is-moving:before,.lc-nav__indicator.is-moving:after,.lc-search-key.focus:after{animation:none!important;opacity:0}.lc-nav,.lc-nav__item,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}.lc-nav__item.focus,.lc-page-next .lc-content,.lc-page-next .lc-hero,.lc-page-prev .lc-content,.lc-page-prev .lc-hero,body.lc-theme-active .selectbox__content,body.lc-theme-active .settings__content,body.lc-theme-active .modal__content,body.lc-theme-active .settings-input__content,.lc-editor-panel{animation:none!important}}';
+            '.lc-filter-tools{gap:.65em;align-items:center}.lc-filter-tools .lc-filter,.lc-filter-clear{display:inline-flex;align-items:center;justify-content:center;min-height:2.4em;padding:.35em 1em;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(35,38,46,.84);color:#fff;font-weight:600;line-height:1.2;box-shadow:inset 0 1px rgba(255,255,255,.1);transition:background .2s ease,border-color .2s ease}.lc-filter__arrow{margin-left:.5em;opacity:.7}.lc-filter-tools .lc-filter.is-active{background:rgba(96,112,139,.68);border-color:rgba(189,209,238,.5)}.lc-filter-clear{min-width:2.4em;padding:.3em;margin-left:-.5em;font-size:1em}.lc-filter-tools .lc-filter.focus,.lc-filter-clear.focus{background:#f5f6fa;color:#13151a;border-color:#fff}.lc-filter-clear.focus{box-shadow:0 0 0 2px rgba(255,255,255,.5)}@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.lc-filter-tools .lc-filter,.lc-filter-clear{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);background-color:rgba(35,38,46,.65)}.lc-filter-tools .lc-filter.is-active{background-color:rgba(96,112,139,.6)}}body.lc-reduce-blur .lc-filter-tools .lc-filter,body.lc-reduce-blur .lc-filter-clear{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(35,38,46,.96)}body.lc-reduce-blur .lc-filter-tools .lc-filter.is-active{background:rgba(85,101,127,.96)}body.lc-reduce-blur .lc-filter-tools .lc-filter.focus,body.lc-reduce-blur .lc-filter-clear.focus{background:#f5f6fa;color:#13151a}body.lc-filter-select-open.selectbox--open .selectbox:not(.selectbox--fullsize) .selectbox__content{border-radius:16px}' +
+            'body.lc-filter-closing .selectbox:not(.selectbox--fullsize) .selectbox__content{top:50%;left:50%;bottom:auto;width:35em;max-width:88vw;height:auto!important;max-height:82vh;border-radius:16px;overflow:hidden;transform:translate(-50%,-50%)!important;pointer-events:none;animation:lc-filter-close .2s ease-out both!important}body.lc-filter-closing .selectbox__layer{display:block;pointer-events:none;animation:lc-filter-close .2s ease-out both}@keyframes lc-filter-close{from{opacity:1}to{opacity:0}}' +
+            '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-filter-tools .lc-filter,.lc-filter-clear{transition:none!important}.lc-taste-badge,.lc-rating{transition:none!important}.lc-search-glow{display:none!important}.lc-nav__indicator{transition:none!important}.lc-nav__indicator.is-moving:before,.lc-nav__indicator.is-moving:after,.lc-search-key.focus:after{animation:none!important;opacity:0}.lc-nav,.lc-nav__item,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}.lc-nav__item.focus,.lc-page-next .lc-content,.lc-page-next .lc-hero,.lc-page-prev .lc-content,.lc-page-prev .lc-hero,body.lc-theme-active .selectbox__content,body.lc-theme-active .settings__content,body.lc-theme-active .modal__content,body.lc-theme-active .settings-input__content,.lc-editor-panel{animation:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -310,7 +312,8 @@
         var browsePage = 1;
         var browseTotal = 1;
         var query = object.cinema_query || '';
-        var filter = { year: '', country: '', rating: '' };
+        var filter = { yearFrom: '', yearTo: '', country: '', genre: '', rating: '', sort: '' };
+        var filterFocus = '', filterCloseTimer = null;
         var keywordIds = '';
         var layoutDirty = false;
         var mixedTotals = { movie: 500, tv: 500 };
@@ -584,20 +587,38 @@
             }, leaveLayout);
         }
 
-        function selectOptions(title, items, callback) {
-            Lampa.Select.show({ title: title, items: items, onSelect: function (item) { Lampa.Controller.toggle('content'); callback(item.value); }, onBack: function () { Lampa.Controller.toggle('content'); } });
+        function selectOptions(title, items, selected, callback, onBack) {
+            var choices = items.map(function (item) { var checked = String(item.value) === String(selected); return { title: item.title, value: item.value, selected: checked }; });
+            $('body').addClass('lc-filter-select-open');
+            function closeFilter(next) {
+                $('body').removeClass('lc-filter-select-open');
+                var reduced = !setting('lc_glass_motion') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+                if (!reduced) $('body').addClass('lc-filter-closing');
+                filterCloseTimer = setTimeout(function () { $('body').removeClass('lc-filter-closing'); filterCloseTimer = null; if (!destroyed) { Lampa.Controller.toggle('content'); next(); } }, reduced ? 0 : 200);
+            }
+            Lampa.Select.show({ title: title, items: choices, onSelect: function (item) { closeFilter(function () { callback(item.value); }); }, onBack: function () { closeFilter(function () { if (onBack) onBack(); else if (last && last[0]) Navigator.focus(last[0]); }); } });
         }
         function addControls(definitions) {
-            var tools = $('<div class="lc-tools"></div>');
+            var tools = $('<div class="lc-tools' + (definitions.some(function (definition) { return definition.filter; }) ? ' lc-filter-tools' : '') + '"></div>');
             var row = [];
             var rowNumber = navigationRows.length;
             navigationRows.push(row);
             definitions.forEach(function (definition, index) {
-                var item = $('<div class="lc-tool selector">' + safe(definition.title) + '</div>');
+                var item = $('<div class="lc-tool selector' + (definition.filter ? ' lc-filter' : '') + (definition.active ? ' is-active' : '') + '">' + safe(definition.title) + (definition.filter ? '<span class="lc-filter__arrow" aria-hidden="true">⌄</span>' : '') + '</div>');
+                var controlIndex = row.length;
                 row.push(item);
-                item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = index; focus(item); });
+                item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = controlIndex; focus(item); });
                 item.on('hover:enter', definition.action);
                 tools.append(item);
+                if (definition.key && definition.key === filterFocus) { last = item; rowIndex = rowNumber; columnIndex = controlIndex; }
+                if (definition.active && definition.clear) {
+                    var clear = $('<div class="lc-filter-clear selector" role="button" aria-label="Сбросить ' + safe(definition.clearLabel || definition.title) + '">×</div>');
+                    row.push(clear);
+                    var clearIndex = row.length - 1;
+                    clear.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = clearIndex; focus(clear); });
+                    clear.on('hover:enter', definition.clear);
+                    tools.append(clear);
+                }
             });
             content.append(tools);
         }
@@ -911,6 +932,35 @@
             else content.append('<div class="lc-message">Этот список пока пуст.</div>');
             if (self.activity && self.activity.loader) self.activity.loader(false);
         }
+        var filterCountries = [{ title: 'Любая страна', value: '' }, { title: 'США', value: 'US' }, { title: 'Россия', value: 'RU' }, { title: 'Великобритания', value: 'GB' }, { title: 'Франция', value: 'FR' }, { title: 'Южная Корея', value: 'KR' }, { title: 'Япония', value: 'JP' }];
+        function applyFilter(key, value) { filter[key] = value; filterFocus = key; showBrowse(true); }
+        function clearYear() { filter.yearFrom = ''; filter.yearTo = ''; filterFocus = 'year'; showBrowse(true); }
+        function yearOptions(minimum) {
+            var result = [], latest = new Date().getFullYear() + 2;
+            for (var year = latest; year >= (minimum || 1900); year--) result.push({ title: String(year), value: String(year) });
+            return result;
+        }
+        function selectYearRange() {
+            selectOptions('Год: от', [{ title: 'Любой год', value: '' }].concat(yearOptions()), filter.yearFrom, function (from) {
+                if (!from) { clearYear(); return; }
+                selectOptions('Год: до', yearOptions(Number(from)), filter.yearTo || from, function (to) {
+                    filter.yearFrom = from; filter.yearTo = to; filterFocus = 'year'; showBrowse(true);
+                }, function () { selectYearRange(); });
+            });
+        }
+        function filterGenre(type) {
+            var picked = GENRES.filter(function (genre) { return genre.title === filter.genre; })[0];
+            return picked && picked[type] ? String(picked[type]) : '';
+        }
+        function filterParams(params, type) {
+            var dateKey = type === 'tv' ? 'first_air_date' : 'primary_release_date';
+            if (filter.yearFrom) params.filter[dateKey + '.gte'] = filter.yearFrom + '-01-01';
+            if (filter.yearTo) params.filter[dateKey + '.lte'] = filter.yearTo + '-12-31';
+            if (filter.country) params.filter.with_origin_country = filter.country;
+            if (filter.rating) { params.filter['vote_average.gte'] = filter.rating; params.filter['vote_count.gte'] = '50'; }
+            if (filter.sort) params.filter.sort_by = filter.sort === 'date' ? dateKey + '.desc' : filter.sort;
+        }
+        function filtersActive() { return !!(filter.yearFrom || filter.yearTo || filter.country || filter.genre || filter.rating || filter.sort); }
         function showBrowse(reset) {
             if (loading) return;
             if (reset) {
@@ -920,11 +970,19 @@
                 content.append('<div class="lc-page-title">' + safe(heading) + '</div>');
                 if (object.cinema_mixed && !object.cinema_theme && (!object.cinema_genre_movie || !object.cinema_genre_tv)) content.append('<div class="lc-subtitle">В TMDB для этого жанра доступен только один тип контента.</div>');
                 if (!object.cinema_path) {
-                    addControls([
-                        { title: 'Год: ' + (filter.year || 'любой'), action: function () { var year = new Date().getFullYear(); var options = [{ title: 'Любой год', value: '' }]; for (var i = 0; i < 15; i++) options.push({ title: String(year - i), value: String(year - i) }); selectOptions('Год', options, function (v) { filter.year = v; showBrowse(true); }); } },
-                        { title: 'Страна: ' + (filter.country || 'любая'), action: function () { selectOptions('Страна', [{ title: 'Любая', value: '' }, { title: 'США', value: 'US' }, { title: 'Россия', value: 'RU' }, { title: 'Великобритания', value: 'GB' }, { title: 'Франция', value: 'FR' }, { title: 'Южная Корея', value: 'KR' }, { title: 'Япония', value: 'JP' }], function (v) { filter.country = v; showBrowse(true); }); } },
-                        { title: 'Рейтинг: ' + (filter.rating ? 'от ' + filter.rating : 'любой'), action: function () { selectOptions('Рейтинг TMDB', [{ title: 'Любой', value: '' }, { title: 'От 6', value: '6' }, { title: 'От 7', value: '7' }, { title: 'От 8', value: '8' }], function (v) { filter.rating = v; showBrowse(true); }); } }
-                    ]);
+                    var countryName = filterCountries.filter(function (country) { return country.value === filter.country; })[0];
+                    var genreChoices = [{ title: 'Любой жанр', value: '' }].concat(GENRES.filter(function (genre) { return !genre.theme && (object.cinema_mixed ? genre.movie || genre.tv : genre[browseType]); }).map(function (genre) { return { title: genre.title, value: genre.title }; }));
+                    var sortChoices = [{ title: 'По популярности', value: '' }, { title: 'Сначала новые', value: 'date' }, { title: 'По рейтингу', value: 'vote_average.desc' }];
+                    var sortName = sortChoices.filter(function (choice) { return choice.value === filter.sort; })[0];
+                    var definitions = [
+                        { key: 'year', filter: true, active: !!filter.yearFrom, title: filter.yearFrom ? (filter.yearFrom === filter.yearTo ? filter.yearFrom : filter.yearFrom + '–' + filter.yearTo) : 'Год', action: selectYearRange, clear: clearYear, clearLabel: 'год' },
+                        { key: 'country', filter: true, active: !!filter.country, title: filter.country && countryName ? countryName.title : 'Страна', action: function () { selectOptions('Страна', filterCountries, filter.country, function (v) { applyFilter('country', v); }); }, clear: function () { applyFilter('country', ''); }, clearLabel: 'страну' },
+                        { key: 'genre', filter: true, active: !!filter.genre, title: filter.genre || 'Жанр', action: function () { selectOptions('Жанр', genreChoices, filter.genre, function (v) { applyFilter('genre', v); }); }, clear: function () { applyFilter('genre', ''); }, clearLabel: 'жанр' },
+                        { key: 'rating', filter: true, active: !!filter.rating, title: filter.rating ? filter.rating + '+' : 'Рейтинг', action: function () { selectOptions('Рейтинг TMDB', [{ title: 'Любой рейтинг', value: '' }, { title: 'От 6', value: '6' }, { title: 'От 7', value: '7' }, { title: 'От 8', value: '8' }, { title: 'От 8.5', value: '8.5' }], filter.rating, function (v) { applyFilter('rating', v); }); }, clear: function () { applyFilter('rating', ''); }, clearLabel: 'рейтинг' },
+                        { key: 'sort', filter: true, active: !!filter.sort, title: filter.sort && sortName ? sortName.title : 'Сортировка', action: function () { selectOptions('Сортировка', sortChoices, filter.sort, function (v) { applyFilter('sort', v); }); }, clear: function () { applyFilter('sort', ''); }, clearLabel: 'сортировку' }
+                    ];
+                    if (filtersActive()) definitions.push({ key: 'reset', filter: true, title: 'Сбросить', action: function () { filter = { yearFrom: '', yearTo: '', country: '', genre: '', rating: '', sort: '' }; filterFocus = 'year'; showBrowse(true); } });
+                    addControls(definitions);
                 }
             }
             if (object.cinema_theme && !keywordIds) {
@@ -941,25 +999,24 @@
             var path = page === 'search' ? 'search/multi' : object.cinema_path || 'discover/' + browseType;
             var params = { page: browsePage };
             if (page === 'search') params.query = encodeURIComponent(query);
-            if (object.cinema_genre) params.genres = String(object.cinema_genre);
+            var selectedGenre = filterGenre(browseType), baseGenre = object.cinema_genre ? String(object.cinema_genre) : '';
+            if (baseGenre || selectedGenre) params.genres = [baseGenre, selectedGenre].filter(function (value, index, list) { return value && list.indexOf(value) === index; }).join(',');
             if (keywordIds) params.keywords = keywordIds;
             params.filter = {};
-            if (filter.year) params.filter[browseType === 'tv' ? 'first_air_date_year' : 'primary_release_year'] = filter.year;
-            if (filter.country) params.filter.with_origin_country = filter.country;
-            if (filter.rating) { params.filter['vote_average.gte'] = filter.rating; params.filter['vote_count.gte'] = '50'; }
+            filterParams(params, browseType);
             if (object.cinema_mixed) { loadMixed(); return; }
             Lampa.Api.sources.tmdb.get(path, params, function (data) { renderBrowse(data, ''); }, function () { loading = false; if (!destroyed) showBrowseError('Не удалось загрузить каталог. Проверьте соединение и настройки TMDB.'); });
         }
         function loadMixed() {
-            var types = ['movie', 'tv'].filter(function (type) { return browsePage <= mixedTotals[type] && (object.cinema_theme || object['cinema_genre_' + type]); });
+            var types = ['movie', 'tv'].filter(function (type) { return browsePage <= mixedTotals[type] && (object.cinema_theme || object['cinema_genre_' + type]) && (!filter.genre || filterGenre(type)); });
             var pending = types.length, found = {}, failures = [];
             if (!pending) { renderBrowse({ results: [], total_pages: browsePage }, ''); return; }
             types.forEach(function (type) {
                 var params = { page: browsePage, filter: {} };
-                if (keywordIds) params.keywords = keywordIds; else params.genres = String(object['cinema_genre_' + type]);
-                if (filter.year) params.filter[type === 'tv' ? 'first_air_date_year' : 'primary_release_year'] = filter.year;
-                if (filter.country) params.filter.with_origin_country = filter.country;
-                if (filter.rating) { params.filter['vote_average.gte'] = filter.rating; params.filter['vote_count.gte'] = '50'; }
+                if (keywordIds) params.keywords = keywordIds;
+                var existingGenre = keywordIds ? '' : String(object['cinema_genre_' + type] || ''), additionalGenre = filterGenre(type);
+                if (existingGenre || additionalGenre) params.genres = [existingGenre, additionalGenre].filter(function (value, index, list) { return value && list.indexOf(value) === index; }).join(',');
+                filterParams(params, type);
                 var done = false;
                 var timer = setTimeout(function () { complete(null); }, 12000);
                 function complete(data) {
@@ -974,6 +1031,8 @@
                         if (failures.length === types.length) { loading = false; showBrowseError('Не удалось загрузить фильмы и сериалы. Проверьте соединение.'); return; }
                         var a = found.movie || [], b = found.tv || [], combined = [], i;
                         for (i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) combined.push(a[i]); if (b[i]) combined.push(b[i]); }
+                        if (filter.sort === 'date') combined.sort(function (x, y) { return String(y.release_date || y.first_air_date || '').localeCompare(String(x.release_date || x.first_air_date || '')); });
+                        else if (filter.sort === 'vote_average.desc') combined.sort(function (x, y) { return (Number(y.vote_average) || 0) - (Number(x.vote_average) || 0); });
                         var total = Math.max(object.cinema_theme || object.cinema_genre_movie ? mixedTotals.movie : 0, object.cinema_theme || object.cinema_genre_tv ? mixedTotals.tv : 0);
                         renderBrowse({ results: combined, total_pages: total }, failures.length ? 'Часть подборки не загрузилась. Попробуйте обновить страницу.' : '');
                     }
@@ -1189,7 +1248,7 @@
         this.pause = function () { paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
-        this.destroy = function () { destroyed = true; runId++; searchRun++; recommendRun++; clearTimeout(searchTimer); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
+        this.destroy = function () { destroyed = true; runId++; searchRun++; recommendRun++; clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
     }
 
     function addMenu() {
