@@ -125,7 +125,7 @@ assert.equal(ratingBadge({ vote_average: 8.4, vote_count: 1 }).indexOf('lc-ratin
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.14.1');
+assert.equal(Lampa.Manifest.plugins.version, '4.14.2');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -584,6 +584,7 @@ context.document.createDocumentFragment = function () { return {}; };
 listeners.full({ type: 'complite', object: { cinema_origin: true, source: 'tmdb', method: 'movie' }, body: detailsBody, link: detailLink, data: { movie: { id: 53, title: 'Film', vote_average: 8.7, vote_count: 100 }, persons: { cast: cast }, videos: { results: [{ key: 'example' }] } } });
 var detailNav = detailsBody.find('.full-start-new').children[0];
 assert.ok(detailNav && detailNav.children.some(function (tab) { return tab.markup.indexOf('Описание') >= 0; }), 'detail navigation includes available description');
+assert.ok(detailNav.children[0].markup.indexOf('is-current') >= 0, 'description is the initially active detail section');
 var castTab = detailNav.children.filter(function (tab) { return tab.markup.indexOf('Актёры') >= 0; })[0];
 assert.ok(castTab && !detailNav.children.some(function (tab) { return tab.markup.indexOf('Сезоны') >= 0; }), 'detail navigation hides unavailable sections');
 detailsBody.find('.full-start-new__buttons .button--play').afterItem.trigger('hover:enter');
@@ -599,6 +600,9 @@ listeners.full({ type: 'build', name: 'cards', object: { cinema_origin: true }, 
 assert.ok(nativeCardRoot.find('.card__view').children[0].indexOf('lc-rating--good') >= 0, 'native similar cards gain Cinema rating and labels');
 cardHooks.onPush({ data: { id: 65, name: 'Similar series', vote_average: 8.6, vote_count: 40 }, render: function () { return futureCardRoot; } });
 assert.ok(futureCardRoot.find('.card__view').children[0].indexOf('Сериал') >= 0, 'lazily created native cards receive the same decoration');
+var descriptionRoot = new Fake();
+listeners.full({ type: 'build', name: 'description', object: { cinema_origin: true }, item: { render: function () { return descriptionRoot; } }, data: { movie: { name: 'Series', first_air_date: '2024-01-01' } } });
+assert.equal(descriptionRoot.find('.items-line__title').value, 'О сериале', 'series description has the correct heading');
 delete context.document.createDocumentFragment;
 listeners.full({ type: 'complite', object: { cinema_origin: true, source: 'tmdb', method: 'movie' }, body: fullBody, link: { items: [fullStart] }, data: { movie: { id: 51, title: 'Популярный фильм', poster_path: '/51.jpg' } } });
 var tasteButton = fullButtons.find('.button--play').afterItem;
