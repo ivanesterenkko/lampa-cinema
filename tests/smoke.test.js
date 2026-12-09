@@ -125,7 +125,7 @@ assert.equal(ratingBadge({ vote_average: 8.4, vote_count: 1 }).indexOf('lc-ratin
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.14.2');
+assert.equal(Lampa.Manifest.plugins.version, '4.14.3');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -603,6 +603,12 @@ assert.ok(futureCardRoot.find('.card__view').children[0].indexOf('Сериал')
 var descriptionRoot = new Fake();
 listeners.full({ type: 'build', name: 'description', object: { cinema_origin: true }, item: { render: function () { return descriptionRoot; } }, data: { movie: { name: 'Series', first_air_date: '2024-01-01' } } });
 assert.equal(descriptionRoot.find('.items-line__title').value, 'О сериале', 'series description has the correct heading');
+var previewRoot = new Fake(), previewCast = [{ name: 'Actor', profile_path: '/actor.jpg', character: 'Role' }];
+listeners.full({ type: 'build', name: 'description', object: { cinema_origin: true }, link: { rows: [['persons', { results: previewCast }]] }, item: { render: function () { return previewRoot; } }, data: { movie: { title: 'Movie', runtime: 125, genres: [{ name: 'Драма' }] }, persons: { cast: previewCast } } });
+assert.equal(previewRoot.find('.items-line__title').value, 'О фильме');
+assert.ok(previewRoot.find('.full-descr__details').children[0].indexOf('2 ч 5 мин') >= 0, 'description shows available runtime');
+var preview = previewRoot.find('.full-descr').children[0];
+assert.ok(preview.find('.lc-detail-cast__list').children[0].indexOf('Actor') >= 0, 'description shows cast from the native row');
 delete context.document.createDocumentFragment;
 listeners.full({ type: 'complite', object: { cinema_origin: true, source: 'tmdb', method: 'movie' }, body: fullBody, link: { items: [fullStart] }, data: { movie: { id: 51, title: 'Популярный фильм', poster_path: '/51.jpg' } } });
 var tasteButton = fullButtons.find('.button--play').afterItem;
