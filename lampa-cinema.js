@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.11.8';
+    var VERSION = '4.11.9';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -95,7 +95,7 @@
     function tasteBadge(card) {
         var marked = tasteMarked(card), source = card.source || 'tmdb';
         if ((source !== 'tmdb' && source !== 'cub') || !/^\d+$/.test(String(card.id || ''))) return '';
-        return '<span class="lc-taste-badge' + (marked ? ' is-selected' : '') + '" role="button" data-taste-key="' + safe(recommendationKey(card)) + '" aria-pressed="' + (marked ? 'true' : 'false') + '" aria-label="' + (marked ? 'Убрать из понравившегося' : 'Добавить в понравившееся') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2 4.4 13C.3 9.1 2.8 3.8 7.1 3.8c2.1 0 3.7 1.1 4.9 2.7 1.2-1.6 2.8-2.7 4.9-2.7 4.3 0 6.8 5.3 2.7 9.2Z"/></svg></span>';
+        return '<span class="lc-taste-badge' + (marked ? ' is-selected' : '') + '" data-taste-key="' + safe(recommendationKey(card)) + '" aria-label="' + (marked ? 'Нравится' : 'Не отмечено как понравившееся') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2 4.4 13C.3 9.1 2.8 3.8 7.1 3.8c2.1 0 3.7 1.1 4.9 2.7 1.2-1.6 2.8-2.7 4.9-2.7 4.3 0 6.8 5.3 2.7 9.2Z"/></svg></span>';
     }
     function kindBadge(card, type) {
         var tv = kind(card, type) === 'tv';
@@ -272,6 +272,7 @@
             '.lc-rating{border-radius:999px;border:1px solid rgba(255,255,255,.28);color:#fff;font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.2);text-shadow:0 1px 2px rgba(0,0,0,.7);transition:box-shadow .2s ease,border-color .2s ease}.lc-rating--low{background:rgba(248,113,113,.3);border-color:rgba(248,113,113,.52)}.lc-rating--neutral{background:rgba(95,105,119,.44);border-color:rgba(201,210,220,.35)}.lc-rating--good{background:rgba(74,222,128,.25);border-color:rgba(74,222,128,.48)}.lc-rating--gold{background:rgba(245,208,120,.27);border-color:rgba(245,208,120,.6)}@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.lc-rating{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}.lc-grid .lc-card,.lc-strip .lc-card{transition:transform .2s ease-out}.lc-grid .lc-card.focus,.lc-strip .lc-card.focus{transform:scale(1.05);transition:transform .2s ease-out}.lc-card.focus .lc-rating{box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}body.lc-reduce-blur .lc-rating{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}body.lc-reduce-blur .lc-rating--low{background:rgba(128,49,53,.94);border-color:rgba(248,113,113,.55)}body.lc-reduce-blur .lc-rating--neutral{background:rgba(59,67,78,.95)}body.lc-reduce-blur .lc-rating--good{background:rgba(28,92,55,.95)}body.lc-reduce-blur .lc-rating--gold{background:rgba(104,79,31,.95)}body.lc-motion-off .lc-card.focus .lc-rating{transition:none}' +
             '.lc-rating__star{display:inline-block;margin-right:.22em;color:#f5d078;text-shadow:none}.lc-rating--low,.lc-card.focus .lc-rating--low{border-color:rgba(248,113,113,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 0 .55em rgba(248,113,113,.55)}.lc-rating--neutral,.lc-card.focus .lc-rating--neutral{border-color:rgba(218,227,237,.72);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .5em rgba(200,215,230,.3)}.lc-rating--good,.lc-card.focus .lc-rating--good{border-color:rgba(74,222,128,.88);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .55em rgba(74,222,128,.5)}.lc-rating--gold,.lc-card.focus .lc-rating--gold{border-color:rgba(245,208,120,.95);box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 0 .65em rgba(245,208,120,.62)}' +
             '.lc-kind{display:inline-flex;align-items:center;gap:.3em;border-radius:999px;background:rgba(20,23,30,.76);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1px rgba(255,255,255,.18);color:#fff}.lc-kind svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.lc-rating--low,.lc-card.focus .lc-rating--low{background:linear-gradient(145deg,rgba(248,113,113,.42),rgba(22,20,26,.76));border-color:rgba(248,113,113,.85)}.lc-rating--neutral,.lc-card.focus .lc-rating--neutral{background:linear-gradient(145deg,rgba(155,164,177,.4),rgba(22,25,32,.78));border-color:rgba(220,227,235,.68)}.lc-rating--good,.lc-card.focus .lc-rating--good{background:linear-gradient(145deg,rgba(74,222,128,.4),rgba(18,30,25,.78));border-color:rgba(74,222,128,.85)}.lc-rating--gold,.lc-card.focus .lc-rating--gold{background:linear-gradient(145deg,rgba(245,208,120,.44),rgba(32,27,17,.8));border-color:rgba(245,208,120,.9)}.lc-taste-badge,.lc-taste-badge.is-selected{cursor:pointer;background:rgba(20,23,30,.76);border:1px solid rgba(255,255,255,.36);box-shadow:inset 0 1px rgba(255,255,255,.2),0 .2em .7em rgba(0,0,0,.3);transition:transform .18s ease,background .18s ease}.lc-taste-badge svg{fill:none;stroke:#fff;stroke-width:1.8}.lc-taste-badge.is-selected svg{fill:#fa79a3;stroke:#fa79a3}.lc-taste-badge.is-pressed{transform:scale(.85)}@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.lc-kind,.lc-taste-badge{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}body.lc-reduce-blur .lc-kind,body.lc-reduce-blur .lc-taste-badge,body.lc-reduce-blur .lc-taste-badge.is-selected{background:rgba(20,23,30,.96);-webkit-backdrop-filter:none!important;backdrop-filter:none!important}body.lc-reduce-blur .lc-rating--low{background:rgba(128,49,53,.94)}body.lc-reduce-blur .lc-rating--neutral{background:rgba(59,67,78,.95)}body.lc-reduce-blur .lc-rating--good{background:rgba(28,92,55,.95)}body.lc-reduce-blur .lc-rating--gold{background:rgba(104,79,31,.95)}body.lc-motion-off .lc-taste-badge{transition:none!important}' +
+            '.lc-taste-badge{pointer-events:none;cursor:default}' +
             '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-taste-badge,.lc-rating{transition:none!important}.lc-search-glow{display:none!important}.lc-nav__indicator{transition:none!important}.lc-nav__indicator.is-moving:before,.lc-nav__indicator.is-moving:after,.lc-search-key.focus:after{animation:none!important;opacity:0}.lc-nav,.lc-nav__item,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}.lc-nav__item.focus,.lc-page-next .lc-content,.lc-page-next .lc-hero,.lc-page-prev .lc-content,.lc-page-prev .lc-hero,body.lc-theme-active .selectbox__content,body.lc-theme-active .settings__content,body.lc-theme-active .modal__content,body.lc-theme-active .settings-input__content,.lc-editor-panel{animation:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
@@ -382,22 +383,6 @@
             else scroll.update(element, true);
         }
 
-        function bindTasteBadge(card, item) {
-            var badge = item.find('.lc-taste-badge'), marked = tasteMarked(card);
-            if (!badge.length) return null;
-            function toggle(event) {
-                if (event && event.preventDefault) event.preventDefault();
-                if (event && event.stopPropagation) event.stopPropagation();
-                var rendered = badge.attr('aria-pressed');
-                if (rendered === 'true' || rendered === 'false') marked = rendered === 'true';
-                marked = updateTaste(card, marked);
-                badge.toggleClass('is-selected', marked).attr('aria-pressed', marked ? 'true' : 'false').attr('aria-label', marked ? 'Убрать из понравившегося' : 'Добавить в понравившееся');
-                badge.addClass('is-pressed'); setTimeout(function () { badge.removeClass('is-pressed'); }, 180);
-            }
-            badge.on('click', toggle);
-            return toggle;
-        }
-
         function addRow(title, cards, type, options) {
             options = options || {};
             var valid = [];
@@ -420,9 +405,8 @@
                 var watch = options.continue ? continueDetails(card) : null;
                 var progress = watch ? watch.progress : 0;
                 var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '');
-                var markup = '<div class="lc-card selector' + className + '"><div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '' : kindBadge(card, type) + ratingBadge(card)) + tasteBadge(card) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
+                var markup = '<div class="lc-card selector' + className + '"><div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
                 var item = $(markup);
-                var toggleBadge = bindTasteBadge(card, item);
                 if (watch && watch.season != null && watch.episode != null && /^\d+$/.test(String(card.id)) && (!card.source || card.source === 'tmdb' || card.source === 'cub')) {
                     (function (target, season, episode, requestRun) {
                         try { Lampa.Api.sources.tmdb.get('tv/' + card.id + '/season/' + season + '/episode/' + episode, {}, function (data) {
@@ -433,7 +417,6 @@
                 navigationRow.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item, card, type, strip); });
                 item.on('hover:enter', function () { openCard(card, type); });
-                if (toggleBadge) item.on('hover:long', toggleBadge);
                 strip.append(item);
             });
             if (options.row || options.personal) {
@@ -630,14 +613,13 @@
                 var titleText = card.title || card.name;
                 var date = card.release_date || card.first_air_date || '';
                 var item = $('<div class="lc-card selector"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + kindBadge(card, type) + ratingBadge(card) + tasteBadge(card) + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(String(date).slice(0, 4)) + '</div>' + (card._lc_reason ? '<div class="lc-rec-reason">' + safe(card._lc_reason) + '</div>' : '') + '</div>');
-                var toggleBadge = bindTasteBadge(card, item);
                 row.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item); });
                 item.on('hover:enter', function () { if (onOpen) onOpen(); if (onPick) onPick(card, item); else openCard(card, type); });
                 if (onLong) {
                     item.on('hover:long', function () { onLong(card); });
                     item.on('contextmenu', function (event) { event.preventDefault(); onLong(card); });
-                } else if (!onPick && toggleBadge) item.on('hover:long', toggleBadge);
+                }
                 grid.append(item);
             });
             (target || content).append(grid);
@@ -672,7 +654,7 @@
             var liked = updateTaste(card);
             card._lc_reason = liked ? '✓ Нравится' : 'Нажмите OK, если нравится';
             if (item) item.find('.lc-rec-reason').text(card._lc_reason);
-            if (item) item.find('.lc-taste-badge').toggleClass('is-selected', liked).attr('aria-pressed', liked ? 'true' : 'false').attr('aria-label', liked ? 'Убрать из понравившегося' : 'Добавить в понравившееся');
+            if (item) item.find('.lc-taste-badge').toggleClass('is-selected', liked).attr('aria-label', liked ? 'Нравится' : 'Не отмечено как понравившееся');
             if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(liked ? 'Добавлено в интересы' : 'Убрано из интересов');
         }
         function recommendationSettings() {
@@ -1185,7 +1167,7 @@
                 else {
                     var markedKeys = {};
                     likedCards().forEach(function (card) { if (card && card.id) markedKeys[recommendationKey(card)] = true; });
-                    html.find('.lc-taste-badge').each(function () { var badge = $(this), marked = !!markedKeys[badge.attr('data-taste-key')]; badge.toggleClass('is-selected', marked).attr('aria-pressed', marked ? 'true' : 'false').attr('aria-label', marked ? 'Убрать из понравившегося' : 'Добавить в понравившееся'); });
+                    html.find('.lc-taste-badge').each(function () { var badge = $(this), marked = !!markedKeys[badge.attr('data-taste-key')]; badge.toggleClass('is-selected', marked).attr('aria-label', marked ? 'Нравится' : 'Не отмечено как понравившееся'); });
                 }
             } else if (started && wasPaused && page === 'home') { personalizedFeatured = false; load(); loadRecommendations(); }
             else if (started && wasPaused && page === 'favorite') showPersonal();

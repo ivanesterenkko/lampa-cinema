@@ -122,7 +122,7 @@ assert.equal(ratingBadge({ vote_average: 8.4, vote_count: 1 }).indexOf('lc-ratin
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.11.8');
+assert.equal(Lampa.Manifest.plugins.version, '4.11.9');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -220,7 +220,7 @@ assert.ok(historyCards[0].markup.indexOf('Сезон 3 · Серия 4') >= 0, '
 assert.ok(historyCards[0].markup.indexOf('Осталось 40 мин') >= 0, 'remaining time uses saved duration and position');
 assert.ok(historyCards[0].markup.indexOf('width:50%') >= 0, 'series progress is displayed');
 assert.equal(historyCards[0].find('.lc-continue-art').attr('src'), 'https://images.example//episode.jpg', 'episode artwork is used when available');
-assert.ok(historyCards[0].markup.indexOf('lc-taste-badge') >= 0 && historyCards[0].markup.indexOf('lc-kind') < 0 && historyCards[0].markup.indexOf('lc-rating') < 0, 'continue cards show only the requested heart');
+assert.ok(historyCards[0].markup.indexOf('lc-taste-badge') < 0 && historyCards[0].markup.indexOf('lc-kind') < 0 && historyCards[0].markup.indexOf('lc-rating') < 0, 'continue cards have no decorative badges');
 personal.destroy();
 Lampa.Api.sources.tmdb.get = originalGet;
 delete Lampa.Favorite;
@@ -518,13 +518,9 @@ var likesRow = combinedRows.filter(function (row) { return row.markup && row.mar
 assert.equal(likesRow.find('.lc-strip').children.length, 3, 'both likes appear in the shared list');
 var likedPoster = likesRow.find('.lc-strip').children[0];
 assert.ok(likedPoster.markup.indexOf('<span class="lc-kind"><svg') >= 0, 'content type badge has an icon');
-assert.ok(likedPoster.markup.indexOf('aria-pressed="true"') >= 0, 'liked poster exposes its current state');
-likedPoster.find('.lc-taste-badge').trigger('click');
-assert.equal(nativeLiked.length, 1, 'clicking a poster heart removes the shared like');
-assert.equal(likedPoster.find('.lc-taste-badge').attr('aria-pressed'), 'false', 'poster heart updates immediately');
-likedPoster.trigger('hover:long');
-assert.equal(nativeLiked.length, 2, 'holding the focused poster toggles the shared like');
-assert.equal(likedPoster.find('.lc-taste-badge').attr('aria-pressed'), 'true');
+assert.ok(likedPoster.markup.indexOf('is-selected') >= 0, 'liked poster displays its state');
+assert.equal(likedPoster.markup.indexOf('role="button"'), -1, 'poster heart is an indicator, not a button');
+assert.equal(likedPoster.events['hover:long'], undefined, 'long press does not toggle the poster heart');
 var markedBody = new Fake();
 markedBody.find('.full-start-new__buttons').find('.lc-taste-button').length = 0;
 stack = [{ component: 'lampa_cinema_home' }];
