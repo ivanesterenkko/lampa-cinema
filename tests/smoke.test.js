@@ -125,7 +125,7 @@ assert.equal(ratingBadge({ vote_average: 8.4, vote_count: 1 }).indexOf('lc-ratin
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.14.10');
+assert.equal(Lampa.Manifest.plugins.version, '4.14.11');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -598,6 +598,7 @@ listeners.full({ type: 'complite', object: { cinema_origin: true, source: 'tmdb'
 var detailElements = detailsBody.find('.full-start-new').children;
 var detailNav = detailElements.filter(function (element) { return element.markup.indexOf('class="lc-detail-nav"') >= 0; })[0];
 var detailBack = detailElements.filter(function (element) { return element.markup.indexOf('class="lc-detail-back"') >= 0; })[0];
+assert.equal(detailElements[0], detailBack, 'detail back button precedes the poster');
 var backwards = 0, oldBackward = Lampa.Activity.backward;
 Lampa.Activity.backward = function () { backwards++; };
 detailBack.trigger('click');
