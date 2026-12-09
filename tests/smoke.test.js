@@ -125,7 +125,7 @@ assert.equal(ratingBadge({ vote_average: 8.4, vote_count: 1 }).indexOf('lc-ratin
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.14.7');
+assert.equal(Lampa.Manifest.plugins.version, '4.14.8');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -134,6 +134,7 @@ assert.strictEqual(context.window.lampa_settings.dcma, restrictions, 'the origin
 assert.equal(Lampa.Api.full({ id: 123, method: 'tv' }), true, 'ordinary Lampa lookups are unaffected');
 assert.ok(head.children[0].indexOf('Cinema Inter') >= 0, 'Cinema defines its font family');
 assert.ok(head.children[0].indexOf('body.lc-theme-active,.lc,.lc-editor-layer') >= 0, 'font styling is scoped to Cinema');
+assert.ok(head.children[0].indexOf('body.lc-detail-active:before{content:') >= 0, 'detail background has its own layer independent of native body styles');
 assert.ok(head.children[0].indexOf('.lc-nav__indicator{transition:transform .28s ease-out,opacity .15s ease}') >= 0, 'navigation moves without animating its width');
 assert.ok(head.children[0].indexOf('.lc-nav__indicator:before{display:none!important}.lc-nav__indicator:after{animation:none!important}') >= 0, 'navigation has no stretching effect');
 assert.ok(head.children[0].indexOf('.lc-card .lc-poster:before,.lc-card .lc-poster:after{display:none!important}') >= 0, 'poster glare is disabled');
