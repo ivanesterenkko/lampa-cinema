@@ -61,7 +61,7 @@
             var revision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
             if (revision !== tasteRevision || (started && wasPaused && page !== 'home' && page !== 'favorite' && page !== 'personal_list')) {
                 tasteRevision = revision;
-                if (page === 'home') { personalizedFeatured = false; load(); }
+                if (page === 'home') { personalizedFeatured = false; loading = false; load(); }
                 else if (page === 'recommendations') showTaste();
                 else if (page === 'favorite') showPersonal();
                 else if (page === 'personal_list') showPersonalList();
@@ -70,7 +70,13 @@
                     likedCards().forEach(function (card) { if (card && card.id) markedKeys[recommendationKey(card)] = true; });
                     html.find('.lc-taste-badge').each(function () { var badge = $(this), marked = !!markedKeys[badge.attr('data-taste-key')]; badge.toggleClass('is-selected', marked).attr('aria-label', marked ? 'Нравится' : 'Не отмечено как понравившееся'); });
                 }
-            } else if (started && wasPaused && page === 'home') { personalizedFeatured = false; load(); }
+            } else if (started && wasPaused && page === 'home') {
+                var currentSnapshot = homeSnapshot();
+                if (!homePauseSnapshot || !currentSnapshot || homePauseSnapshot !== currentSnapshot || failedRows || (!loading && (!homeLoadedAt || Date.now() - homeLoadedAt > 300000))) {
+                    personalizedFeatured = false; loading = false; load();
+                }
+                homePauseSnapshot = null;
+            }
             else if (started && wasPaused && page === 'favorite') showPersonal();
             else if (started && wasPaused && page === 'personal_list') showPersonalList();
             started = true;
@@ -86,7 +92,7 @@
             Lampa.Controller.toggle('content');
         };
         this.back = function () { Lampa.Activity.backward(); };
-        this.pause = function () { paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
+        this.pause = function () { if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
         this.destroy = function () { destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };

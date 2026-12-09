@@ -102,7 +102,7 @@
             var strip = section.find('.lc-strip');
             var rowNumber = navigationRows.length;
             var navigationRow = [];
-            var tastes;
+            var tastes, timelineIndex = options.continue ? continueTimelineIndex() : null;
             navigationRows.push(navigationRow);
             valid.forEach(function (card, column) {
                 if (!options.continue && !tastes) tastes = tasteIndex();
@@ -110,7 +110,7 @@
                 var date = card.release_date || card.first_air_date || '';
                 var art = options.wide && card.backdrop_path ? card.backdrop_path : (card.poster_path || card.poster || card.img);
                 var poster = image(art, options.wide ? 'w500' : 'w342');
-                var watch = options.continue ? continueDetails(card) : null;
+                var watch = options.continue ? continueDetails(card, timelineIndex) : null;
                 var progress = watch ? watch.progress : 0;
                 var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '') + (options.ranked ? ' lc-card--ranked' : '');
                 var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';

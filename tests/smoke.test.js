@@ -140,6 +140,11 @@ assert.ok(head.children[0].indexOf('.lc-nav__indicator:before{display:none!impor
 assert.ok(head.children[0].indexOf('.lc-card .lc-poster:before,.lc-card .lc-poster:after{display:none!important}') >= 0, 'poster glare is disabled');
 assert.ok(head.children[0].indexOf('lc-filter-close .2s') >= 0, 'filter panel has a 200ms closing transition');
 assert.ok(head.children[0].indexOf('body.lc-reduce-blur .lc-filter-tools .lc-filter') >= 0, 'filters have a no-blur fallback');
+var focusStyleStart = head.children[0].lastIndexOf('.lc-card.focus .lc-poster,.lc-card.focus .lc-more{');
+var focusStyle = head.children[0].slice(focusStyleStart, head.children[0].indexOf('}', focusStyleStart));
+assert.ok(focusStyleStart >= 0 && focusStyle.indexOf('0 0 .85em rgba(160,207,255,.72)') >= 0, 'focused posters use a glow');
+assert.equal(focusStyle.indexOf('0 0 0 '), -1, 'focused posters have no solid outline');
+assert.ok(head.children[0].indexOf('body.lc-reduce-blur .lc *') >= 0, 'low-power mode consistently disables blur on Cinema elements');
 menu.children[0].trigger('hover:enter');
 assert.equal(pushed[0].component, 'lampa_cinema_home');
 var screen = new components.lampa_cinema_home();
@@ -163,7 +168,7 @@ assert.equal(requests.length, 6, 'reactivating the current screen does not resta
 assert.equal(content.children.length, 7, 'reactivation keeps the rendered rows');
 screen.pause();
 screen.start();
-assert.equal(requests.length, 12, 'returning after a pause refreshes the home screen');
+assert.equal(requests.length, 6, 'returning to unchanged home reuses the loaded rows');
 var popularRow = content.children.filter(function (row) { return row.markup && row.markup.indexOf('Популярные фильмы') >= 0; })[0];
 var firstCard = popularRow.find('.lc-strip').children[0];
 firstCard.trigger('hover:focus');
@@ -205,6 +210,29 @@ assert.equal(html.find('.lc-title').value, 'Test film', 'left returns to the pre
 assert.equal(typeof controls.down, 'function');
 assert.equal(typeof controls.back, 'function');
 screen.destroy();
+var snapshotHistory = [];
+var snapshotClock = 1000000;
+context.Date = { now: function () { return snapshotClock; } };
+Lampa.Favorite = {
+    get: function (options) { return options.type === 'history' ? snapshotHistory.slice() : []; },
+    continues: function (type) { return type === 'movie' ? snapshotHistory.slice() : []; }
+};
+var snapshotHome = new components.lampa_cinema_home();
+active = snapshotHome.activity = { loader: function () {}, toggle: function () {} };
+snapshotHome.create(); snapshotHome.start(); snapshotHome.pause();
+var requestsBeforeHistoryChange = requests.length;
+snapshotHistory.push({ id: 912, title: 'Новый просмотр', source: 'tmdb' });
+snapshotHome.start();
+assert.ok(requests.length > requestsBeforeHistoryChange, 'changed history refreshes the home data');
+assert.ok(snapshotHome.render().children[0].find('.lc-content').children.some(function (row) { return row.markup && row.markup.indexOf('Продолжить просмотр') >= 0; }), 'new viewing history appears on return');
+snapshotHome.pause();
+var requestsBeforeExpiry = requests.length;
+snapshotClock += 300001;
+snapshotHome.start();
+assert.ok(requests.length > requestsBeforeExpiry, 'old home data refreshes after five minutes');
+snapshotHome.destroy();
+delete Lampa.Favorite;
+delete context.Date;
 var navFocusedPage = new components.lampa_cinema_home({ cinema_page: 'search', cinema_nav_focus: true, cinema_transition: 'next' });
 active = navFocusedPage.activity = { loader: function () {}, toggle: function () {} };
 navFocusedPage.create(); navFocusedPage.start(); controls.toggle();
@@ -217,13 +245,15 @@ Lampa.Favorite = {
     continues: function (type) { return type === 'movie' ? [movieHistory] : type === 'tv' ? [seriesHistory] : []; },
     get: function () { return [seriesHistory, movieHistory]; }
 };
-Lampa.Storage = { get: function (name, fallback) { return name === 'test_timeline' ? { a: { card: 'tv_22', season: 2, episode: 3, percent: 40, time: 600, duration: 3600, updated: 10 }, b: { card: 'tv_22', season: 3, episode: 4, percent: 50, time: 1200, duration: 3600, updated: 20 } } : fallback; } };
+var timelineReads = 0;
+Lampa.Storage = { get: function (name, fallback) { if (name === 'test_timeline') { timelineReads++; return { a: { card: 'tv_22', season: 2, episode: 3, percent: 40, time: 600, duration: 3600, updated: 10 }, b: { card: 'tv_22', season: 3, episode: 4, percent: 50, time: 1200, duration: 3600, updated: 20 } }; } return fallback; } };
 Lampa.Timeline = { watched: function () { return 42; }, filename: function () { return 'test_timeline'; }, link: function (card) { return { card: (card.original_name ? 'tv_' : 'movie_') + card.id }; } };
 var originalGet = Lampa.Api.sources.tmdb.get;
 Lampa.Api.sources.tmdb.get = function (url, params, success) { if (url === 'tv/22/season/3/episode/4') success({ still_path: '/episode.jpg' }); else originalGet(url, params, success); };
 var personal = new components.lampa_cinema_home();
 active = personal.activity = { loader: function () {}, toggle: function () {} };
 personal.create();
+assert.equal(timelineReads, 1, 'viewing progress is read once for the whole continue row');
 var historyRow = personal.render().children[0].find('.lc-content').children[0];
 var historyCards = historyRow.find('.lc-strip').children;
 assert.ok(historyRow.markup.indexOf('Продолжить просмотр') >= 0);
@@ -241,7 +271,7 @@ delete Lampa.Timeline;
 delete Lampa.Storage;
 
 var callbacks = [];
-Lampa.Api.sources.tmdb.get = function (url, params, success, failure) { callbacks.push({ success: success, failure: failure }); };
+Lampa.Api.sources.tmdb.get = function (url, params, success, failure) { callbacks.push({ url: url, success: success, failure: failure }); };
 var offline = new components.lampa_cinema_home();
 active = offline.activity = { loader: function () {}, toggle: function () {} };
 offline.create();
@@ -250,6 +280,35 @@ callbacks.forEach(function (request) { request.failure(); });
 var offlineContent = offline.render().children[0].find('.lc-content');
 assert.ok(offlineContent.children.some(function (child) { return typeof child === 'string' && child.indexOf('Некоторые подборки') >= 0; }), 'network errors produce a visible retry state');
 offline.destroy();
+
+callbacks = [];
+var progressiveToggles = 0, progressiveLoaders = [];
+var progressive = new components.lampa_cinema_home();
+active = progressive.activity = { loader: function (value) { progressiveLoaders.push(value); }, toggle: function () { progressiveToggles++; } };
+progressive.create();
+var progressiveContent = progressive.render().children[0].find('.lc-content');
+callbacks[1].success({ results: [{ id: 1002, title: 'Вторая подборка' }] });
+assert.equal(progressiveContent.children.length, 0, 'later rows wait for earlier rows to preserve order');
+callbacks[0].success({ results: [{ id: 1001, title: 'Первая подборка' }] });
+assert.ok(progressiveContent.children[0].markup.indexOf('Топ-10 сегодня') >= 0, 'first ready rows render before all requests complete');
+assert.ok(progressiveContent.children[1].markup.indexOf('Новинки кино') >= 0, 'ready rows keep their configured order');
+assert.ok(progressiveLoaders.indexOf(false) >= 0, 'loading overlay is removed as soon as content is ready');
+var togglesAfterFirstRows = progressiveToggles;
+callbacks.slice(2).forEach(function (request, index) { request.success({ results: [{ id: 1100 + index, title: 'Поздняя подборка' }] }); });
+assert.equal(progressiveToggles, togglesAfterFirstRows, 'late rows do not reset user focus');
+progressive.destroy();
+
+callbacks = [];
+Lampa.Favorite = {
+    continues: function (type) { return type === 'movie' ? [{ id: 1234, title: 'Ранний просмотр' }] : []; },
+    get: function (options) { return options.type === 'history' ? [{ id: 1234, title: 'Ранний просмотр' }] : []; }
+};
+var earlyHistory = new components.lampa_cinema_home();
+active = earlyHistory.activity = { loader: function () {}, toggle: function () {} };
+earlyHistory.create();
+assert.ok(earlyHistory.render().children[0].find('.lc-content').children[0].markup.indexOf('Продолжить просмотр') >= 0, 'viewing history is rendered before network requests finish');
+earlyHistory.destroy();
+delete Lampa.Favorite;
 
 callbacks = [];
 var closed = new components.lampa_cinema_home();

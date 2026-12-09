@@ -1,11 +1,30 @@
-    function continueDetails(card) {
+    function continueTimelineIndex() {
+        var timeline = Lampa.Timeline;
+        if (!timeline || !timeline.filename || !timeline.link || !Lampa.Storage || !Lampa.Storage.get) return null;
+        try {
+            var entries = Lampa.Storage.get(timeline.filename(), {}), index = {};
+            if (!entries || typeof entries !== 'object') return index;
+            Object.keys(entries).forEach(function (key) {
+                var entry = entries[key];
+                if (!entry || typeof entry !== 'object') return;
+                var id = typeof entry.card + ':' + String(entry.card), group = index[id] || (index[id] = {});
+                if (!group.any || (Number(entry.updated) || 0) > (Number(group.any.updated) || 0)) group.any = entry;
+                if (entry.season != null && entry.episode != null && /^\d+$/.test(String(entry.season)) && /^\d+$/.test(String(entry.episode)) && (!group.series || (Number(entry.updated) || 0) > (Number(group.series.updated) || 0))) group.series = entry;
+            });
+            return index;
+        } catch (ignore) { return null; }
+    }
+    function continueDetails(card, timelineIndex) {
         var result = { progress: 0, season: null, episode: null, time: 0, duration: 0 }, timeline = Lampa.Timeline;
         if (!timeline) return result;
         var series = kind(card, 'movie') === 'tv', latest = null;
         try {
             if (timeline.filename && timeline.link && Lampa.Storage && Lampa.Storage.get) {
-                var link = timeline.link(card, 0, 0), entries = Lampa.Storage.get(timeline.filename(), {});
-                if (link && link.card && entries && typeof entries === 'object') Object.keys(entries).forEach(function (key) {
+                var link = timeline.link(card, 0, 0), entries = timelineIndex ? null : Lampa.Storage.get(timeline.filename(), {});
+                if (link && link.card && timelineIndex) {
+                    var group = timelineIndex[typeof link.card + ':' + String(link.card)];
+                    latest = group && (series ? group.series : group.any) || null;
+                } else if (link && link.card && entries && typeof entries === 'object') Object.keys(entries).forEach(function (key) {
                     var entry = entries[key];
                     if (!entry || typeof entry !== 'object' || entry.card !== link.card) return;
                     if (series && (entry.season == null || entry.episode == null || !/^\d+$/.test(String(entry.season)) || !/^\d+$/.test(String(entry.episode)))) return;

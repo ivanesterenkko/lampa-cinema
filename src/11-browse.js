@@ -145,8 +145,9 @@
             if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();
         }
 
-        function finish() {
+        function finish(alreadyReleased) {
             loading = false;
+            homeLoadedAt = Date.now();
             if (!rowCount && !failedRows) {
                 content.append('<div class="lc-message">Нет включённых подборок. Их можно добавить в меню ☰ → Настроить Cinema → Главная.</div>');
                 html.find('.lc-description').text('Выберите подборки в настройках Cinema.');
@@ -158,8 +159,8 @@
                 content.append('<div class="lc-message">Некоторые подборки пока недоступны. <span class="lc-retry selector">Обновить</span></div>');
                 html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; last = $(this); scroll.update(last, false); }).on('hover:enter', load);
             }
-            if (self.activity && self.activity.loader) self.activity.loader(false);
-            if (self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
+            if (!alreadyReleased && self.activity && self.activity.loader) self.activity.loader(false);
+            if (!alreadyReleased && self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
         }
 
         function load() {
@@ -170,7 +171,7 @@
             var homeItems = ordered([{ title: 'Продолжить просмотр', path: '__continue' }].concat(ROWS), 'rows', rowId).filter(function (row) { return visibleIn('rows', rowId(row)); });
             var homeRows = homeItems.filter(function (row) { return row.path !== '__continue' && row.path !== '__mood'; });
             var pending = homeRows.length;
-            var results = [];
+            var results = [], ready = [], nextHomeItem = 0, released = false;
             rowCount = 0;
             failedRows = 0;
             current = null;
@@ -182,7 +183,32 @@
             rowIndex = -1;
             columnIndex = 0;
             content.empty();
-            if (!pending) { homeItems.forEach(function (item) { if (item.path === '__continue') addContinue(); else if (item.path === '__mood') addMood(); }); finish(); return; }
+            function flushReady() {
+                while (nextHomeItem < homeItems.length) {
+                    var item = homeItems[nextHomeItem], index = homeRows.indexOf(item);
+                    if (index >= 0 && !ready[index]) break;
+                    nextHomeItem++;
+                    if (item.path === '__continue') { addContinue(); continue; }
+                    if (item.path === '__mood') { addMood(); continue; }
+                    var result = results[index];
+                    if ((!result || !result.results) && item.path !== '__recommend') failedRows++;
+                    if (!personalizedFeatured && item.path === 'movie/popular' && result && result.results) {
+                        featured = result.results.filter(function (card) { return card && card.id && card.backdrop_path; }).slice(0, 5);
+                        if (featured.length) showFeatured(0);
+                    }
+                    var entries = result && result.results ? result.results : [];
+                    if (item.ranked) entries = entries.slice(0, 10);
+                    if (item.masterpieces) entries = entries.filter(function (card) { return Number(card.vote_average) >= 8.5 && Number(card.vote_count) >= 200; });
+                    addRow(item.title, entries, item.type, { wide: item.wide, ranked: item.ranked, row: item.path === '__recommend' ? null : item });
+                }
+                if (!released && rowCount) {
+                    released = true;
+                    if (self.activity && self.activity.loader) self.activity.loader(false);
+                    if (self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
+                }
+            }
+            flushReady();
+            if (!pending) { finish(released); return; }
 
             function loadRow(row, index) {
                 var settled = false;
@@ -191,23 +217,10 @@
                     settled = true;
                     clearTimeout(timer);
                     results[index] = data;
+                    ready[index] = true;
                     pending--;
-                    if (pending) return;
-                    homeItems.forEach(function (item) {
-                        if (item.path === '__continue') { addContinue(); return; }
-                        if (item.path === '__mood') { addMood(); return; }
-                        var result = results[homeRows.indexOf(item)];
-                        if ((!result || !result.results) && item.path !== '__recommend') failedRows++;
-                        if (!personalizedFeatured && item.path === 'movie/popular' && result && result.results) {
-                            featured = result.results.filter(function (card) { return card && card.id && card.backdrop_path; }).slice(0, 5);
-                            if (featured.length) showFeatured(0);
-                        }
-                        var entries = result && result.results ? result.results : [];
-                        if (item.ranked) entries = entries.slice(0, 10);
-                        if (item.masterpieces) entries = entries.filter(function (card) { return Number(card.vote_average) >= 8.5 && Number(card.vote_count) >= 200; });
-                        addRow(item.title, entries, item.type, { wide: item.wide, ranked: item.ranked, row: item.path === '__recommend' ? null : item });
-                    });
-                    finish();
+                    flushReady();
+                    if (!pending) finish(released);
                 }
                 var timer = setTimeout(function () { complete(null); }, 12000);
                 try {

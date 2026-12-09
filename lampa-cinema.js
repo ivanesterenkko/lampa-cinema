@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.14.14';
+    var VERSION = '4.14.15';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -357,14 +357,33 @@
         if (startBlock.length) { startBlock.append(nav); startBlock.append(trailerPanel); } else { right.append(nav); right.append(trailerPanel); }
     }
 
-    function continueDetails(card) {
+    function continueTimelineIndex() {
+        var timeline = Lampa.Timeline;
+        if (!timeline || !timeline.filename || !timeline.link || !Lampa.Storage || !Lampa.Storage.get) return null;
+        try {
+            var entries = Lampa.Storage.get(timeline.filename(), {}), index = {};
+            if (!entries || typeof entries !== 'object') return index;
+            Object.keys(entries).forEach(function (key) {
+                var entry = entries[key];
+                if (!entry || typeof entry !== 'object') return;
+                var id = typeof entry.card + ':' + String(entry.card), group = index[id] || (index[id] = {});
+                if (!group.any || (Number(entry.updated) || 0) > (Number(group.any.updated) || 0)) group.any = entry;
+                if (entry.season != null && entry.episode != null && /^\d+$/.test(String(entry.season)) && /^\d+$/.test(String(entry.episode)) && (!group.series || (Number(entry.updated) || 0) > (Number(group.series.updated) || 0))) group.series = entry;
+            });
+            return index;
+        } catch (ignore) { return null; }
+    }
+    function continueDetails(card, timelineIndex) {
         var result = { progress: 0, season: null, episode: null, time: 0, duration: 0 }, timeline = Lampa.Timeline;
         if (!timeline) return result;
         var series = kind(card, 'movie') === 'tv', latest = null;
         try {
             if (timeline.filename && timeline.link && Lampa.Storage && Lampa.Storage.get) {
-                var link = timeline.link(card, 0, 0), entries = Lampa.Storage.get(timeline.filename(), {});
-                if (link && link.card && entries && typeof entries === 'object') Object.keys(entries).forEach(function (key) {
+                var link = timeline.link(card, 0, 0), entries = timelineIndex ? null : Lampa.Storage.get(timeline.filename(), {});
+                if (link && link.card && timelineIndex) {
+                    var group = timelineIndex[typeof link.card + ':' + String(link.card)];
+                    latest = group && (series ? group.series : group.any) || null;
+                } else if (link && link.card && entries && typeof entries === 'object') Object.keys(entries).forEach(function (key) {
                     var entry = entries[key];
                     if (!entry || typeof entry !== 'object' || entry.card !== link.card) return;
                     if (series && (entry.season == null || entry.episode == null || !/^\d+$/.test(String(entry.season)) || !/^\d+$/.test(String(entry.episode)))) return;
@@ -1191,7 +1210,15 @@
             ".lc-nav__indicator.is-moving:before,.lc-nav__indicator.is-moving:after,.lc-search-key.focus:after{animation:none!important;opacity:0}" +
             ".lc-nav,.lc-nav__item,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}" +
             ".lc-nav__item.focus,.lc-page-next .lc-content,.lc-page-next .lc-hero,.lc-page-prev .lc-content,.lc-page-prev .lc-hero,body.lc-theme-active .selectbox__content,body.lc-theme-active .settings__content,body.lc-theme-active .modal__content,body.lc-theme-active .settings-input__content,.lc-editor-panel{animation:none!important}" +
-            "}";
+            "}" +
+            "/* Focus is indicated by glass and glow, rather than a solid white ring. */" +
+            ".lc-card.focus .lc-poster,.lc-card.focus .lc-more{outline:none;border-color:rgba(195,220,255,.62);box-shadow:inset 0 1px rgba(235,245,255,.38),0 0 .85em rgba(160,207,255,.72),0 0 1.65em rgba(108,158,240,.3),0 .7em 1.5em rgba(0,0,0,.4)}" +
+            ".lc-category-grid .lc-choice.focus:nth-child(n){outline:none;border-color:rgba(215,232,255,.6);box-shadow:inset 0 1px rgba(255,255,255,.42),0 0 1.1em rgba(var(--lc-category-color),.75),0 0 1.8em rgba(var(--lc-category-color),.3)}" +
+            ".lc-mood-card.focus{outline:none;border-color:rgba(215,232,255,.6);box-shadow:inset 0 1px rgba(255,255,255,.42),0 0 1.1em rgba(var(--lc-mood-color),.75),0 0 1.8em rgba(var(--lc-mood-color),.3)}" +
+            ".lc-button.focus,.lc-button:hover,.lc-tool.focus,.lc-retry.focus,.lc-history-item.focus,.lc-editor-control.focus,.lc-editor-control:hover,.lc-filter-tools .lc-filter:not(.lc-filter-reset).focus,body.lc-theme-active .selectbox-item.focus,body.lc-theme-active .selectbox__text.selector.focus,body.lc-theme-active .settings-folder.focus,body.lc-theme-active .settings-param.focus,body.lc-theme-active .modal__button.focus,body.lc-torrent-active .explorer__files .torrent-filter .simple-button.focus{border-color:rgba(215,232,255,.6);box-shadow:inset 0 1px rgba(255,255,255,.48),0 0 .9em rgba(160,207,255,.62),0 0 1.6em rgba(108,158,240,.25)}" +
+            "body.lc-detail-active .full-start-new__buttons .full-start__button.focus,body.lc-detail-active .full-start-new__buttons .lc-taste-button.is-selected.focus,body.lc-detail-active .full-start-new__reactions .reaction.focus,body.lc-detail-active .full-start-new__reactions .lc-detail-reaction.reaction--voted.focus,body.lc-detail-active .tag-count.focus,body.lc-detail-active .full-person.focus .full-person__photo,body.lc-detail-active .lc-detail-card.focus .card__view,body.lc-detail-active .lc-detail-trailers__open.focus,body.lc-detail-active .lc-detail-back:hover,body.lc-detail-active .lc-detail-back:focus-visible{border-color:rgba(215,232,255,.6);box-shadow:inset 0 1px rgba(255,255,255,.48),0 0 .9em rgba(160,207,255,.68),0 0 1.6em rgba(108,158,240,.25)}" +
+            "/* The existing low-power setting consistently disables expensive blur. */" +
+            "body.lc-reduce-blur .lc,body.lc-reduce-blur .lc *,body.lc-detail-active.lc-reduce-blur .full-start-new,body.lc-detail-active.lc-reduce-blur .full-start-new *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}";
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -1223,6 +1250,7 @@
         var navItems = [];
         var featured = [];
         var homeSeen = {};
+        var homeLoadedAt = 0, homePauseSnapshot = null;
         var featuredIndex = 0, personalizedFeatured = false, started = false, paused = false, tasteRevision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
         var browseType = object.cinema_type || (page === 'tv' ? 'tv' : 'movie');
         var browsePage = 1;
@@ -1237,6 +1265,22 @@
         var searchRun = 0, searchTimer = null, recognition = null, recommendRun = 0;
         var searchResultsStart = 0, editorClose = null, featuredTimer = null, keyboardHandler = null;
         function ownsActive() { var active = Lampa.Activity.active && Lampa.Activity.active(); return !!active && active.activity === self.activity; }
+        function homeSnapshot() {
+            try {
+                var favorite = Lampa.Favorite, storage = Lampa.Storage, timeline = Lampa.Timeline;
+                function saved(key, fallback) { return storage && storage.get ? storage.get(key, fallback) : fallback; }
+                function list(type) { return favorite && favorite.get ? favorite.get({ type: type }) : []; }
+                function continues(type) { return favorite && favorite.continues ? favorite.continues(type) : []; }
+                return JSON.stringify({
+                    layout: saved('lc_layout', {}), feedback: saved('lc_recommend_feedback', {}),
+                    personalized: saved('lc_recommend_personal', true), history: list('history'),
+                    likes: list('like'), bookmarks: list('book'),
+                    movie: continues('movie'), tv: continues('tv'), anime: continues('anime'),
+                    timeline: timeline && timeline.filename ? saved(timeline.filename(), {}) : {},
+                    online: saved('online_watched_last', {})
+                });
+            } catch (ignore) { return null; }
+        }
         html.find('.lc-hero__logo').on('error', function () { html.find('.lc-hero__logo').addClass('lc-hidden'); html.find('.lc-title').removeClass('lc-hidden'); });
 
         html.find('.lc-nav__item').each(function (index) {
@@ -1350,7 +1394,7 @@
             var strip = section.find('.lc-strip');
             var rowNumber = navigationRows.length;
             var navigationRow = [];
-            var tastes;
+            var tastes, timelineIndex = options.continue ? continueTimelineIndex() : null;
             navigationRows.push(navigationRow);
             valid.forEach(function (card, column) {
                 if (!options.continue && !tastes) tastes = tasteIndex();
@@ -1358,7 +1402,7 @@
                 var date = card.release_date || card.first_air_date || '';
                 var art = options.wide && card.backdrop_path ? card.backdrop_path : (card.poster_path || card.poster || card.img);
                 var poster = image(art, options.wide ? 'w500' : 'w342');
-                var watch = options.continue ? continueDetails(card) : null;
+                var watch = options.continue ? continueDetails(card, timelineIndex) : null;
                 var progress = watch ? watch.progress : 0;
                 var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '') + (options.ranked ? ' lc-card--ranked' : '');
                 var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
@@ -2060,8 +2104,9 @@
             if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();
         }
 
-        function finish() {
+        function finish(alreadyReleased) {
             loading = false;
+            homeLoadedAt = Date.now();
             if (!rowCount && !failedRows) {
                 content.append('<div class="lc-message">Нет включённых подборок. Их можно добавить в меню ☰ → Настроить Cinema → Главная.</div>');
                 html.find('.lc-description').text('Выберите подборки в настройках Cinema.');
@@ -2073,8 +2118,8 @@
                 content.append('<div class="lc-message">Некоторые подборки пока недоступны. <span class="lc-retry selector">Обновить</span></div>');
                 html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; last = $(this); scroll.update(last, false); }).on('hover:enter', load);
             }
-            if (self.activity && self.activity.loader) self.activity.loader(false);
-            if (self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
+            if (!alreadyReleased && self.activity && self.activity.loader) self.activity.loader(false);
+            if (!alreadyReleased && self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
         }
 
         function load() {
@@ -2085,7 +2130,7 @@
             var homeItems = ordered([{ title: 'Продолжить просмотр', path: '__continue' }].concat(ROWS), 'rows', rowId).filter(function (row) { return visibleIn('rows', rowId(row)); });
             var homeRows = homeItems.filter(function (row) { return row.path !== '__continue' && row.path !== '__mood'; });
             var pending = homeRows.length;
-            var results = [];
+            var results = [], ready = [], nextHomeItem = 0, released = false;
             rowCount = 0;
             failedRows = 0;
             current = null;
@@ -2097,7 +2142,32 @@
             rowIndex = -1;
             columnIndex = 0;
             content.empty();
-            if (!pending) { homeItems.forEach(function (item) { if (item.path === '__continue') addContinue(); else if (item.path === '__mood') addMood(); }); finish(); return; }
+            function flushReady() {
+                while (nextHomeItem < homeItems.length) {
+                    var item = homeItems[nextHomeItem], index = homeRows.indexOf(item);
+                    if (index >= 0 && !ready[index]) break;
+                    nextHomeItem++;
+                    if (item.path === '__continue') { addContinue(); continue; }
+                    if (item.path === '__mood') { addMood(); continue; }
+                    var result = results[index];
+                    if ((!result || !result.results) && item.path !== '__recommend') failedRows++;
+                    if (!personalizedFeatured && item.path === 'movie/popular' && result && result.results) {
+                        featured = result.results.filter(function (card) { return card && card.id && card.backdrop_path; }).slice(0, 5);
+                        if (featured.length) showFeatured(0);
+                    }
+                    var entries = result && result.results ? result.results : [];
+                    if (item.ranked) entries = entries.slice(0, 10);
+                    if (item.masterpieces) entries = entries.filter(function (card) { return Number(card.vote_average) >= 8.5 && Number(card.vote_count) >= 200; });
+                    addRow(item.title, entries, item.type, { wide: item.wide, ranked: item.ranked, row: item.path === '__recommend' ? null : item });
+                }
+                if (!released && rowCount) {
+                    released = true;
+                    if (self.activity && self.activity.loader) self.activity.loader(false);
+                    if (self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
+                }
+            }
+            flushReady();
+            if (!pending) { finish(released); return; }
 
             function loadRow(row, index) {
                 var settled = false;
@@ -2106,23 +2176,10 @@
                     settled = true;
                     clearTimeout(timer);
                     results[index] = data;
+                    ready[index] = true;
                     pending--;
-                    if (pending) return;
-                    homeItems.forEach(function (item) {
-                        if (item.path === '__continue') { addContinue(); return; }
-                        if (item.path === '__mood') { addMood(); return; }
-                        var result = results[homeRows.indexOf(item)];
-                        if ((!result || !result.results) && item.path !== '__recommend') failedRows++;
-                        if (!personalizedFeatured && item.path === 'movie/popular' && result && result.results) {
-                            featured = result.results.filter(function (card) { return card && card.id && card.backdrop_path; }).slice(0, 5);
-                            if (featured.length) showFeatured(0);
-                        }
-                        var entries = result && result.results ? result.results : [];
-                        if (item.ranked) entries = entries.slice(0, 10);
-                        if (item.masterpieces) entries = entries.filter(function (card) { return Number(card.vote_average) >= 8.5 && Number(card.vote_count) >= 200; });
-                        addRow(item.title, entries, item.type, { wide: item.wide, ranked: item.ranked, row: item.path === '__recommend' ? null : item });
-                    });
-                    finish();
+                    flushReady();
+                    if (!pending) finish(released);
                 }
                 var timer = setTimeout(function () { complete(null); }, 12000);
                 try {
@@ -2207,7 +2264,7 @@
             var revision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
             if (revision !== tasteRevision || (started && wasPaused && page !== 'home' && page !== 'favorite' && page !== 'personal_list')) {
                 tasteRevision = revision;
-                if (page === 'home') { personalizedFeatured = false; load(); }
+                if (page === 'home') { personalizedFeatured = false; loading = false; load(); }
                 else if (page === 'recommendations') showTaste();
                 else if (page === 'favorite') showPersonal();
                 else if (page === 'personal_list') showPersonalList();
@@ -2216,7 +2273,13 @@
                     likedCards().forEach(function (card) { if (card && card.id) markedKeys[recommendationKey(card)] = true; });
                     html.find('.lc-taste-badge').each(function () { var badge = $(this), marked = !!markedKeys[badge.attr('data-taste-key')]; badge.toggleClass('is-selected', marked).attr('aria-label', marked ? 'Нравится' : 'Не отмечено как понравившееся'); });
                 }
-            } else if (started && wasPaused && page === 'home') { personalizedFeatured = false; load(); }
+            } else if (started && wasPaused && page === 'home') {
+                var currentSnapshot = homeSnapshot();
+                if (!homePauseSnapshot || !currentSnapshot || homePauseSnapshot !== currentSnapshot || failedRows || (!loading && (!homeLoadedAt || Date.now() - homeLoadedAt > 300000))) {
+                    personalizedFeatured = false; loading = false; load();
+                }
+                homePauseSnapshot = null;
+            }
             else if (started && wasPaused && page === 'favorite') showPersonal();
             else if (started && wasPaused && page === 'personal_list') showPersonalList();
             started = true;
@@ -2232,7 +2295,7 @@
             Lampa.Controller.toggle('content');
         };
         this.back = function () { Lampa.Activity.backward(); };
-        this.pause = function () { paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
+        this.pause = function () { if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
         this.destroy = function () { destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };

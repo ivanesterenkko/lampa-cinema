@@ -26,6 +26,7 @@
         var navItems = [];
         var featured = [];
         var homeSeen = {};
+        var homeLoadedAt = 0, homePauseSnapshot = null;
         var featuredIndex = 0, personalizedFeatured = false, started = false, paused = false, tasteRevision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
         var browseType = object.cinema_type || (page === 'tv' ? 'tv' : 'movie');
         var browsePage = 1;
@@ -40,6 +41,22 @@
         var searchRun = 0, searchTimer = null, recognition = null, recommendRun = 0;
         var searchResultsStart = 0, editorClose = null, featuredTimer = null, keyboardHandler = null;
         function ownsActive() { var active = Lampa.Activity.active && Lampa.Activity.active(); return !!active && active.activity === self.activity; }
+        function homeSnapshot() {
+            try {
+                var favorite = Lampa.Favorite, storage = Lampa.Storage, timeline = Lampa.Timeline;
+                function saved(key, fallback) { return storage && storage.get ? storage.get(key, fallback) : fallback; }
+                function list(type) { return favorite && favorite.get ? favorite.get({ type: type }) : []; }
+                function continues(type) { return favorite && favorite.continues ? favorite.continues(type) : []; }
+                return JSON.stringify({
+                    layout: saved('lc_layout', {}), feedback: saved('lc_recommend_feedback', {}),
+                    personalized: saved('lc_recommend_personal', true), history: list('history'),
+                    likes: list('like'), bookmarks: list('book'),
+                    movie: continues('movie'), tv: continues('tv'), anime: continues('anime'),
+                    timeline: timeline && timeline.filename ? saved(timeline.filename(), {}) : {},
+                    online: saved('online_watched_last', {})
+                });
+            } catch (ignore) { return null; }
+        }
         html.find('.lc-hero__logo').on('error', function () { html.find('.lc-hero__logo').addClass('lc-hidden'); html.find('.lc-title').removeClass('lc-hidden'); });
 
         html.find('.lc-nav__item').each(function (index) {
