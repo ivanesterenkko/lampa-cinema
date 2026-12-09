@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.13.0';
+    var VERSION = '4.13.1';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -188,9 +188,9 @@
         return parts.join('  ·  ');
     }
 
-    function openCard(card, type, play) {
+    function openCard(card, type) {
         if (!card || !card.id) return;
-        Lampa.Activity.push({ component: 'full', id: card.id, method: kind(card, type), source: card.source || 'tmdb', card: card, cinema_origin: true, cinema_play: !!play });
+        Lampa.Activity.push({ component: 'full', id: card.id, method: kind(card, type), source: card.source || 'tmdb', card: card, cinema_origin: true });
     }
 
     function openCollection(row) {
@@ -315,12 +315,12 @@
         var tabsMarkup = '';
         ordered(TABS, 'tabs', tabId).forEach(function (tab) { if (visibleIn('tabs', tab.id)) tabsMarkup += '<div class="lc-nav__item selector" data-page="' + tab.id + '">' + safe(tab.title) + '</div>'; });
         tabsMarkup += '<div class="lc-nav__item selector" data-page="settings" aria-label="Настройки">☰</div>';
-        var html = $('<div class="lc"><div class="lc-nav"><span class="lc-nav__indicator" aria-hidden="true"></span>' + tabsMarkup + '</div><div class="lc-hero"><div class="lc-hero__image"></div><div class="lc-hero__next"></div><div class="lc-hero__shade"></div><div class="lc-hero__content"><div class="lc-eyebrow">РЕКОМЕНДУЕМ</div><img class="lc-hero__logo lc-hidden" alt=""><div class="lc-title">Кино начинается здесь</div><div class="lc-hero__metadata"><div class="lc-meta"></div><div class="lc-hero__rating"></div></div><div class="lc-description">Загружаем фильмы и сериалы</div><div class="lc-hero__actions"><div class="lc-button lc-hero-play selector">Смотреть</div><div class="lc-button lc-hero-details selector">Подробнее</div></div></div><div class="lc-hero__pagination"></div></div><div class="lc-content"></div></div>');
+        var html = $('<div class="lc"><div class="lc-nav"><span class="lc-nav__indicator" aria-hidden="true"></span>' + tabsMarkup + '</div><div class="lc-hero"><div class="lc-hero__image"></div><div class="lc-hero__next"></div><div class="lc-hero__shade"></div><div class="lc-hero__content"><div class="lc-eyebrow">РЕКОМЕНДУЕМ</div><img class="lc-hero__logo lc-hidden" alt=""><div class="lc-title">Кино начинается здесь</div><div class="lc-hero__metadata"><div class="lc-meta"></div><div class="lc-hero__rating"></div></div><div class="lc-description">Загружаем фильмы и сериалы</div><div class="lc-hero__actions"><div class="lc-button lc-hero-details selector">Подробнее</div></div></div><div class="lc-hero__pagination"></div></div><div class="lc-content"></div></div>');
         var page = object.cinema_page || 'home';
         if (object.cinema_transition === 'next') html.addClass('lc-page-next');
         else if (object.cinema_transition === 'prev') html.addClass('lc-page-prev');
         var content = html.find('.lc-content');
-        var button = html.find('.lc-hero-play'), detailsButton = html.find('.lc-hero-details'), heroAction = 0, logoCache = {}, backdropRun = 0, backdropTimer = null, currentBackdrop = '';
+        var button = html.find('.lc-hero-details'), logoCache = {}, backdropRun = 0, backdropTimer = null, currentBackdrop = '';
         var current = null;
         var currentType = 'movie';
         var last = false;
@@ -1250,11 +1250,8 @@
             homeRows.forEach(loadRow);
         }
 
-        function focusHero(item, index) { rowIndex = -1; heroAction = index; last = item; html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0); showFeatured(featuredIndex); scroll.update(html, false); }
-        button.on('hover:focus', function () { focusHero(button, 0); });
-        detailsButton.on('hover:focus', function () { focusHero(detailsButton, 1); });
-        button.on('hover:enter', function () { openCard(current, currentType, true); });
-        detailsButton.on('hover:enter', function () { openCard(current, currentType); });
+        button.on('hover:focus', function () { rowIndex = -1; last = button; html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0); showFeatured(featuredIndex); scroll.update(html, false); });
+        button.on('hover:enter', function () { openCard(current, currentType); });
 
         function moveRow(direction) {
             if (rowIndex === -2) {
@@ -1288,9 +1285,7 @@
                 return;
             }
             if (rowIndex === -1) {
-                if (direction > 0 && heroAction === 0) Navigator.focus(detailsButton[0]);
-                else if (direction < 0 && heroAction === 1) Navigator.focus(button[0]);
-                else if (featured.length > 1) showFeatured(featuredIndex + direction);
+                if (featured.length > 1) showFeatured(featuredIndex + direction);
                 return;
             }
             if (!navigationRows[rowIndex]) {
@@ -1448,7 +1443,6 @@
         Lampa.Listener.follow('full', function (event) {
             if (!event || event.type !== 'complite' || !inCinemaContext(event) || !event.body || !event.data || !event.data.movie) return;
             var movie = event.data.movie, object = event.object || {}, source = object.source || movie.source || 'tmdb';
-            if (object.cinema_play) { object.cinema_play = false; var playAction = event.body.find('.full-start-new__buttons .button--play'); if (playAction.length) playAction.trigger('hover:enter'); }
             if (!/^\d+$/.test(String(movie.id || '')) || (source !== 'tmdb' && source !== 'cub') || !(movie.title || movie.name)) return;
             var buttons = event.body.find('.full-start-new__buttons');
             if (!buttons.length || buttons.find('.lc-taste-button').length) return;
