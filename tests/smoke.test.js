@@ -125,7 +125,7 @@ assert.equal(ratingBadge({ vote_average: 8.4, vote_count: 1 }).indexOf('lc-ratin
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.14.0');
+assert.equal(Lampa.Manifest.plugins.version, '4.14.1');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -578,12 +578,16 @@ var cast = [{ id: 8, name: 'Actor' }], detailsBody = new Fake(), detailRight = d
 detailRight.find('.lc-detail-kind').length = 0;
 var detailRows = ['start', 'description', ['persons', { results: cast }]], targetToggles = 0;
 var detailLink = { rows: detailRows, items: [{}, {}], scroll: { append: function () {} }, emit: function () { this.items.push({ toggle: function () { targetToggles++; } }); } };
+var trailerOpened = 0;
+detailsBody.find('.view--trailer').on('hover:enter', function () { trailerOpened++; });
 context.document.createDocumentFragment = function () { return {}; };
-listeners.full({ type: 'complite', object: { cinema_origin: true, source: 'tmdb', method: 'movie' }, body: detailsBody, link: detailLink, data: { movie: { id: 53, title: 'Film', vote_average: 8.7, vote_count: 100 }, persons: { cast: cast } } });
-var detailNav = detailRight.children[0];
+listeners.full({ type: 'complite', object: { cinema_origin: true, source: 'tmdb', method: 'movie' }, body: detailsBody, link: detailLink, data: { movie: { id: 53, title: 'Film', vote_average: 8.7, vote_count: 100 }, persons: { cast: cast }, videos: { results: [{ key: 'example' }] } } });
+var detailNav = detailsBody.find('.full-start-new').children[0];
 assert.ok(detailNav && detailNav.children.some(function (tab) { return tab.markup.indexOf('Описание') >= 0; }), 'detail navigation includes available description');
 var castTab = detailNav.children.filter(function (tab) { return tab.markup.indexOf('Актёры') >= 0; })[0];
 assert.ok(castTab && !detailNav.children.some(function (tab) { return tab.markup.indexOf('Сезоны') >= 0; }), 'detail navigation hides unavailable sections');
+detailsBody.find('.full-start-new__buttons .button--play').afterItem.trigger('hover:enter');
+assert.equal(trailerOpened, 1, 'trailer shortcut invokes the native trailer action');
 castTab.trigger('hover:focus'); castTab.trigger('hover:enter');
 assert.equal(targetToggles, 1, 'detail navigation builds and opens lazy native rows');
 assert.equal(detailLink.active, 2, 'detail navigation selects the correct native row');
