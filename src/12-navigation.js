@@ -44,7 +44,9 @@
                 return;
             }
             var nextColumn = columnIndex + direction;
-            if (page === 'search' && direction > 0 && rowIndex < searchResultsStart && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchResultsStart] && navigationRows[searchResultsStart].length) focusNavigation(navigationRows[searchResultsStart][0][0]);
+            if (page === 'search' && direction > 0 && rowIndex === searchHistoryRow && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchHistoryClearRow]) focusNavigation(navigationRows[searchHistoryClearRow][0][0]);
+            else if (page === 'search' && direction < 0 && rowIndex === searchHistoryClearRow && navigationRows[searchHistoryRow] && navigationRows[searchHistoryRow].length) focusNavigation(navigationRows[searchHistoryRow][navigationRows[searchHistoryRow].length - 1][0]);
+            else if (page === 'search' && direction > 0 && rowIndex < searchResultsStart && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchResultsStart] && navigationRows[searchResultsStart].length) focusNavigation(navigationRows[searchResultsStart][0][0]);
             else if (page === 'search' && direction < 0 && rowIndex >= searchResultsStart && nextColumn < 0 && navigationRows[0] && navigationRows[0].length) focusNavigation(navigationRows[0][0][0]);
             else if (nextColumn >= 0 && nextColumn < navigationRows[rowIndex].length) focusNavigation(navigationRows[rowIndex][nextColumn][0]);
         }
@@ -63,6 +65,7 @@
         };
         this.start = function () {
             if (Lampa.Activity.active && !ownsActive()) return;
+            visibleFocusPending = true;
             var wasPaused = paused;
             paused = false;
             var revision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
@@ -97,6 +100,15 @@
                 back: function () { Lampa.Activity.backward(); }
             });
             Lampa.Controller.toggle('content');
+        };
+        this.onVisible = function () {
+            if (!visibleFocusPending || destroyed || paused || !ownsActive()) return;
+            var activeController = Lampa.Controller.enabled && Lampa.Controller.enabled();
+            if (activeController && activeController.name !== 'content') return;
+            visibleFocusPending = false;
+            Lampa.Controller.collectionSet(scroll.render());
+            homeNavigationDirty = false;
+            Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render());
         };
         this.back = function () { Lampa.Activity.backward(); };
         this.pause = function () { if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };

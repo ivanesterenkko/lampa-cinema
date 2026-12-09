@@ -82,7 +82,7 @@
                 if (left < box.scrollLeft + 20) box.scrollLeft = Math.max(0, left - 20);
                 else if (left + target.offsetWidth > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = left + target.offsetWidth - box.clientWidth + 35;
             }
-            if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && window.innerWidth > 600) scroll.update(html, false);
+            if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && rowIndex !== searchHistoryRow && rowIndex !== searchHistoryClearRow && window.innerWidth > 600) scroll.update(html, false);
             else scroll.update(element, true);
         }
 

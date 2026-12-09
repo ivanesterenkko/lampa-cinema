@@ -1,5 +1,6 @@
         function showSearch() {
             content.empty(); navigationRows = []; last = false;
+            searchHistoryRow = -1; searchHistoryClearRow = -1;
             content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-column"><div class="lc-search-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"></circle><path d="m16 16 5 5"></path></svg><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-panel"><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
             var input = content.find('.lc-search-input'), keyboard = content.find('.lc-search-keyboard');
             var historyBlock = content.find('.lc-search-history'), status = content.find('.lc-search-status'), results = content.find('.lc-search-results');
@@ -26,9 +27,11 @@
                 navigationRows.push(row);
                 var element = $('<div class="' + className + '"></div>');
                 definitions.forEach(function (definition, index) {
+                    if (definition.newRow) { row = []; rowNumber = navigationRows.length; navigationRows.push(row); searchHistoryClearRow = rowNumber; }
+                    var itemRow = rowNumber, itemColumn = row.length;
                     var item = $('<div class="' + definition.className + ' selector"' + (definition.label ? ' aria-label="' + safe(definition.label) + '"' : '') + '>' + (definition.icon || safe(definition.title)) + '</div>');
                     row.push(item);
-                    item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = index; focus(item); });
+                    item.on('hover:focus', function () { rowIndex = itemRow; columnIndex = itemColumn; focus(item); });
                     item.on('hover:enter', function () { if (definition.className.indexOf('lc-search-key') >= 0) { item.addClass('lc-key-pressed'); setTimeout(function () { item.removeClass('lc-key-pressed'); }, 180); } definition.action(); });
                     if (definition.init) definition.init(item);
                     element.append(item);
@@ -130,7 +133,8 @@
             if (history.length) {
                 historyBlock.append('<div class="lc-search-history__title">Недавние запросы</div>');
                 var historyDefs = history.map(function (entry) { return { title: entry, className: 'lc-history-item', action: function () { setQuery(entry); } }; });
-                historyDefs.push({ title: 'Очистить историю', className: 'lc-history-item', action: function () { Lampa.Select.show({ title: 'Очистить историю поиска?', items: [{ title: 'Очистить', value: true }, { title: 'Отмена', value: false }], onSelect: function (choice) { Lampa.Controller.toggle('content'); if (choice.value) { history = []; if (Lampa.Storage) Lampa.Storage.set('lc_search_history', []); showSearch(); if (ownsActive() && self.activity && self.activity.toggle) self.activity.toggle(); } }, onBack: function () { Lampa.Controller.toggle('content'); } }); } });
+                historyDefs.push({ title: 'Очистить историю', className: 'lc-history-item', newRow: true, action: function () { Lampa.Select.show({ title: 'Очистить историю поиска?', items: [{ title: 'Очистить', value: true }, { title: 'Отмена', value: false }], onSelect: function (choice) { Lampa.Controller.toggle('content'); if (choice.value) { history = []; if (Lampa.Storage) Lampa.Storage.set('lc_search_history', []); showSearch(); if (ownsActive() && self.activity && self.activity.toggle) self.activity.toggle(); } }, onBack: function () { Lampa.Controller.toggle('content'); } }); } });
+                searchHistoryRow = navigationRows.length;
                 addSearchRow(historyBlock, historyDefs, 'lc-search-history__row');
             }
             resultStart = navigationRows.length; searchResultsStart = resultStart;

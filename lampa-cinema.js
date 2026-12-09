@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.14.17';
+    var VERSION = '4.14.18';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -172,6 +172,7 @@
     function decorateDetailDescription(event) {
         if (!event.item || !event.item.render || !event.data || !event.data.movie) return;
         var movie = event.data.movie, root = $(event.item.render(true));
+        root.addClass('lc-detail-description');
         root.find('.items-line__title').text(movie.first_air_date || movie.name ? 'О сериале' : 'О фильме');
         var details = root.find('.full-descr__details');
         var duration = Number(movie.runtime || (Array.isArray(movie.episode_run_time) && movie.episode_run_time[0])) || 0;
@@ -269,8 +270,9 @@
         }
         var startBlock = body.find('.full-start-new');
         if (startBlock.length) {
-            var backButton = $('<button type="button" class="lc-detail-back" aria-label="Назад" title="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7M8 12h12"/></svg></button>');
-            backButton.on('click', function () { Lampa.Activity.backward(); });
+            var backButton = $('<button type="button" class="lc-detail-back selector" aria-label="Назад" title="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7M8 12h12"/></svg></button>');
+            backButton.on('hover:focus', function () { if (link && link.items && link.items[0]) link.items[0].last = backButton[0]; });
+            backButton.on('hover:enter', function () { Lampa.Activity.backward(); });
             startBlock.find('.full-start-new__left').prepend(backButton);
         }
         if (!link || !Array.isArray(link.rows) || !link.items || !link.emit || !link.scroll) return;
@@ -321,6 +323,7 @@
         }
         if (link.use) link.use({
             onlyDown: function () {
+                if (link._lcDetailTrailer && link.active === 0) { Navigator.focus(trailerOpen[0]); return; }
                 var target = link._lcDetailRows.filter(function (index) { return index > link.active && link.items[index]; })[0];
                 if (target != null && link.items[target].toggle) { var fromHero = link.active === 0; link.active = target; toggleDetailItem(target, fromHero); }
             },
@@ -343,6 +346,7 @@
             tab.on('hover:enter', function () {
                 nav.find('.lc-detail-nav__item').removeClass('is-current'); tab.addClass('is-current');
                 if (link.destroyed) return;
+                link._lcDetailTrailer = !!entry.trailer;
                 link._lcDetailRows = entry.trailer ? [] : visibleRows(entry.index);
                 trailerPanel.toggleClass('lc-detail-tab-hidden', !entry.trailer);
                 if (!entry.trailer && link.items.length <= entry.index && document.createDocumentFragment) {
@@ -351,6 +355,12 @@
                     link.scroll.append(link.fragment);
                 }
                 refreshRows();
+                if (entry.trailer && link.items[0] && link.items[0].render && Lampa.Controller.collectionSet && Lampa.Controller.collectionFocus) {
+                    var start = link.items[0].render(true);
+                    link.items[0].last = tab[0];
+                    Lampa.Controller.collectionSet(start);
+                    Lampa.Controller.collectionFocus(tab[0], start);
+                }
             });
             nav.append(tab);
         });
@@ -1233,7 +1243,10 @@
             "body.lc-detail-active.lc-detail-tv .lc-detail-cast__list{display:flex;gap:0;margin:0 -.3em}" +
             "body.lc-detail-active.lc-detail-tv .lc-detail-cast__person{box-sizing:border-box;flex:1 1 0%;min-width:0;padding:0 .3em}" +
             "body.lc-detail-active.lc-detail-tv .lc-detail-cast__person img{height:5.5vw;object-fit:cover}" +
-            "@supports (aspect-ratio:1/1){body.lc-detail-active.lc-detail-tv .lc-detail-cast__person img{height:auto;aspect-ratio:1/1}}";
+            "@supports (aspect-ratio:1/1){body.lc-detail-active.lc-detail-tv .lc-detail-cast__person img{height:auto;aspect-ratio:1/1}}" +
+            "/* Align the description heading with the poster and description text. */" +
+            "body.lc-detail-active .lc-detail-description>.items-line__head{padding-left:3.5vw;padding-right:3.5vw}" +
+            "body.lc-detail-active .lc-detail-back.focus{outline:none;background:rgba(111,134,168,.72);border-color:rgba(215,232,255,.6);box-shadow:inset 0 1px rgba(255,255,255,.48),0 0 .9em rgba(160,207,255,.68),0 0 1.6em rgba(108,158,240,.25)}";
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -1279,7 +1292,8 @@
         var layoutDirty = false;
         var mixedTotals = { movie: 500, tv: 500 };
         var searchRun = 0, searchTimer = null, recognition = null, recommendRun = 0;
-        var searchResultsStart = 0, editorClose = null, featuredTimer = null, keyboardHandler = null;
+        var searchResultsStart = 0, searchHistoryRow = -1, searchHistoryClearRow = -1, editorClose = null, featuredTimer = null, keyboardHandler = null;
+        var visibleFocusPending = false;
         function ownsActive() { var active = Lampa.Activity.active && Lampa.Activity.active(); return !!active && active.activity === self.activity; }
         function homeSnapshot() {
             try {
@@ -1390,7 +1404,7 @@
                 if (left < box.scrollLeft + 20) box.scrollLeft = Math.max(0, left - 20);
                 else if (left + target.offsetWidth > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = left + target.offsetWidth - box.clientWidth + 35;
             }
-            if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && window.innerWidth > 600) scroll.update(html, false);
+            if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && rowIndex !== searchHistoryRow && rowIndex !== searchHistoryClearRow && window.innerWidth > 600) scroll.update(html, false);
             else scroll.update(element, true);
         }
 
@@ -1816,6 +1830,7 @@
         }
         function showSearch() {
             content.empty(); navigationRows = []; last = false;
+            searchHistoryRow = -1; searchHistoryClearRow = -1;
             content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-column"><div class="lc-search-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"></circle><path d="m16 16 5 5"></path></svg><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-panel"><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
             var input = content.find('.lc-search-input'), keyboard = content.find('.lc-search-keyboard');
             var historyBlock = content.find('.lc-search-history'), status = content.find('.lc-search-status'), results = content.find('.lc-search-results');
@@ -1842,9 +1857,11 @@
                 navigationRows.push(row);
                 var element = $('<div class="' + className + '"></div>');
                 definitions.forEach(function (definition, index) {
+                    if (definition.newRow) { row = []; rowNumber = navigationRows.length; navigationRows.push(row); searchHistoryClearRow = rowNumber; }
+                    var itemRow = rowNumber, itemColumn = row.length;
                     var item = $('<div class="' + definition.className + ' selector"' + (definition.label ? ' aria-label="' + safe(definition.label) + '"' : '') + '>' + (definition.icon || safe(definition.title)) + '</div>');
                     row.push(item);
-                    item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = index; focus(item); });
+                    item.on('hover:focus', function () { rowIndex = itemRow; columnIndex = itemColumn; focus(item); });
                     item.on('hover:enter', function () { if (definition.className.indexOf('lc-search-key') >= 0) { item.addClass('lc-key-pressed'); setTimeout(function () { item.removeClass('lc-key-pressed'); }, 180); } definition.action(); });
                     if (definition.init) definition.init(item);
                     element.append(item);
@@ -1946,7 +1963,8 @@
             if (history.length) {
                 historyBlock.append('<div class="lc-search-history__title">Недавние запросы</div>');
                 var historyDefs = history.map(function (entry) { return { title: entry, className: 'lc-history-item', action: function () { setQuery(entry); } }; });
-                historyDefs.push({ title: 'Очистить историю', className: 'lc-history-item', action: function () { Lampa.Select.show({ title: 'Очистить историю поиска?', items: [{ title: 'Очистить', value: true }, { title: 'Отмена', value: false }], onSelect: function (choice) { Lampa.Controller.toggle('content'); if (choice.value) { history = []; if (Lampa.Storage) Lampa.Storage.set('lc_search_history', []); showSearch(); if (ownsActive() && self.activity && self.activity.toggle) self.activity.toggle(); } }, onBack: function () { Lampa.Controller.toggle('content'); } }); } });
+                historyDefs.push({ title: 'Очистить историю', className: 'lc-history-item', newRow: true, action: function () { Lampa.Select.show({ title: 'Очистить историю поиска?', items: [{ title: 'Очистить', value: true }, { title: 'Отмена', value: false }], onSelect: function (choice) { Lampa.Controller.toggle('content'); if (choice.value) { history = []; if (Lampa.Storage) Lampa.Storage.set('lc_search_history', []); showSearch(); if (ownsActive() && self.activity && self.activity.toggle) self.activity.toggle(); } }, onBack: function () { Lampa.Controller.toggle('content'); } }); } });
+                searchHistoryRow = navigationRows.length;
                 addSearchRow(historyBlock, historyDefs, 'lc-search-history__row');
             }
             resultStart = navigationRows.length; searchResultsStart = resultStart;
@@ -2275,7 +2293,9 @@
                 return;
             }
             var nextColumn = columnIndex + direction;
-            if (page === 'search' && direction > 0 && rowIndex < searchResultsStart && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchResultsStart] && navigationRows[searchResultsStart].length) focusNavigation(navigationRows[searchResultsStart][0][0]);
+            if (page === 'search' && direction > 0 && rowIndex === searchHistoryRow && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchHistoryClearRow]) focusNavigation(navigationRows[searchHistoryClearRow][0][0]);
+            else if (page === 'search' && direction < 0 && rowIndex === searchHistoryClearRow && navigationRows[searchHistoryRow] && navigationRows[searchHistoryRow].length) focusNavigation(navigationRows[searchHistoryRow][navigationRows[searchHistoryRow].length - 1][0]);
+            else if (page === 'search' && direction > 0 && rowIndex < searchResultsStart && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchResultsStart] && navigationRows[searchResultsStart].length) focusNavigation(navigationRows[searchResultsStart][0][0]);
             else if (page === 'search' && direction < 0 && rowIndex >= searchResultsStart && nextColumn < 0 && navigationRows[0] && navigationRows[0].length) focusNavigation(navigationRows[0][0][0]);
             else if (nextColumn >= 0 && nextColumn < navigationRows[rowIndex].length) focusNavigation(navigationRows[rowIndex][nextColumn][0]);
         }
@@ -2294,6 +2314,7 @@
         };
         this.start = function () {
             if (Lampa.Activity.active && !ownsActive()) return;
+            visibleFocusPending = true;
             var wasPaused = paused;
             paused = false;
             var revision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
@@ -2328,6 +2349,15 @@
                 back: function () { Lampa.Activity.backward(); }
             });
             Lampa.Controller.toggle('content');
+        };
+        this.onVisible = function () {
+            if (!visibleFocusPending || destroyed || paused || !ownsActive()) return;
+            var activeController = Lampa.Controller.enabled && Lampa.Controller.enabled();
+            if (activeController && activeController.name !== 'content') return;
+            visibleFocusPending = false;
+            Lampa.Controller.collectionSet(scroll.render());
+            homeNavigationDirty = false;
+            Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render());
         };
         this.back = function () { Lampa.Activity.backward(); };
         this.pause = function () { if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
@@ -2470,6 +2500,8 @@
             var opacity = Lampa.Storage.get('lc_glass_opacity', 'medium');
             $('body').toggleClass('lc-shell-active', cinema && hidden).toggleClass('lc-headless', themed && hidden).toggleClass('lc-detail-active', !!detail).toggleClass('lc-detail-tv', !!detail && tvDetailLayout()).toggleClass('lc-detail-headless', !!detail && hidden).toggleClass('lc-torrent-active', !!torrent).toggleClass('lc-theme-active', themed).toggleClass('lc-reduce-blur', themed && Lampa.Storage.get('lc_glass_blur', true) === false).toggleClass('lc-motion-off', themed && Lampa.Storage.get('lc_glass_motion', true) === false).toggleClass('lc-glass-low', themed && opacity === 'low').toggleClass('lc-glass-high', themed && opacity === 'high');
             if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update();
+            var component = cinema && event.object && event.object.activity && event.object.activity.component;
+            if (component && component.onVisible) component.onVisible();
             launchCinema();
         });
         addMenu();

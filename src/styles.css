@@ -803,3 +803,6 @@ body.lc-detail-active.lc-detail-tv .lc-detail-cast__list{display:flex;gap:0;marg
 body.lc-detail-active.lc-detail-tv .lc-detail-cast__person{box-sizing:border-box;flex:1 1 0%;min-width:0;padding:0 .3em}
 body.lc-detail-active.lc-detail-tv .lc-detail-cast__person img{height:5.5vw;object-fit:cover}
 @supports (aspect-ratio:1/1){body.lc-detail-active.lc-detail-tv .lc-detail-cast__person img{height:auto;aspect-ratio:1/1}}
+/* Align the description heading with the poster and description text. */
+body.lc-detail-active .lc-detail-description>.items-line__head{padding-left:3.5vw;padding-right:3.5vw}
+body.lc-detail-active .lc-detail-back.focus{outline:none;background:rgba(111,134,168,.72);border-color:rgba(215,232,255,.6);box-shadow:inset 0 1px rgba(255,255,255,.48),0 0 .9em rgba(160,207,255,.68),0 0 1.6em rgba(108,158,240,.25)}

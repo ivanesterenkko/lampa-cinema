@@ -16,6 +16,7 @@
     function decorateDetailDescription(event) {
         if (!event.item || !event.item.render || !event.data || !event.data.movie) return;
         var movie = event.data.movie, root = $(event.item.render(true));
+        root.addClass('lc-detail-description');
         root.find('.items-line__title').text(movie.first_air_date || movie.name ? 'О сериале' : 'О фильме');
         var details = root.find('.full-descr__details');
         var duration = Number(movie.runtime || (Array.isArray(movie.episode_run_time) && movie.episode_run_time[0])) || 0;
@@ -113,8 +114,9 @@
         }
         var startBlock = body.find('.full-start-new');
         if (startBlock.length) {
-            var backButton = $('<button type="button" class="lc-detail-back" aria-label="Назад" title="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7M8 12h12"/></svg></button>');
-            backButton.on('click', function () { Lampa.Activity.backward(); });
+            var backButton = $('<button type="button" class="lc-detail-back selector" aria-label="Назад" title="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7M8 12h12"/></svg></button>');
+            backButton.on('hover:focus', function () { if (link && link.items && link.items[0]) link.items[0].last = backButton[0]; });
+            backButton.on('hover:enter', function () { Lampa.Activity.backward(); });
             startBlock.find('.full-start-new__left').prepend(backButton);
         }
         if (!link || !Array.isArray(link.rows) || !link.items || !link.emit || !link.scroll) return;
@@ -165,6 +167,7 @@
         }
         if (link.use) link.use({
             onlyDown: function () {
+                if (link._lcDetailTrailer && link.active === 0) { Navigator.focus(trailerOpen[0]); return; }
                 var target = link._lcDetailRows.filter(function (index) { return index > link.active && link.items[index]; })[0];
                 if (target != null && link.items[target].toggle) { var fromHero = link.active === 0; link.active = target; toggleDetailItem(target, fromHero); }
             },
@@ -187,6 +190,7 @@
             tab.on('hover:enter', function () {
                 nav.find('.lc-detail-nav__item').removeClass('is-current'); tab.addClass('is-current');
                 if (link.destroyed) return;
+                link._lcDetailTrailer = !!entry.trailer;
                 link._lcDetailRows = entry.trailer ? [] : visibleRows(entry.index);
                 trailerPanel.toggleClass('lc-detail-tab-hidden', !entry.trailer);
                 if (!entry.trailer && link.items.length <= entry.index && document.createDocumentFragment) {
@@ -195,6 +199,12 @@
                     link.scroll.append(link.fragment);
                 }
                 refreshRows();
+                if (entry.trailer && link.items[0] && link.items[0].render && Lampa.Controller.collectionSet && Lampa.Controller.collectionFocus) {
+                    var start = link.items[0].render(true);
+                    link.items[0].last = tab[0];
+                    Lampa.Controller.collectionSet(start);
+                    Lampa.Controller.collectionFocus(tab[0], start);
+                }
             });
             nav.append(tab);
         });
