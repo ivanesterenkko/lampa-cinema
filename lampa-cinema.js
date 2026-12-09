@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.12.3';
+    var VERSION = '4.12.4';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -311,6 +311,7 @@
         var featuredIndex = 0, personalizedFeatured = false, started = false, paused = false, tasteRevision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
         var browseType = object.cinema_type || (page === 'tv' ? 'tv' : 'movie');
         var browsePage = 1;
+        var browseMoreFocus = null;
         var browseTotal = 1;
         var query = object.cinema_query || '';
         var filter = { year: '', country: '', genre: [], rating: '', sort: '' };
@@ -827,7 +828,7 @@
                 if (!query.trim()) { status.text('Введите название фильма или сериала.'); refreshFocus(); return; }
                 status.text('Ищем…');
                 var token = searchRun, requested = query.trim();
-                function requestPage(number) {
+                function requestPage(number, previousFocus) {
                     if (destroyed || token !== searchRun) return;
                     try {
                         Lampa.Api.sources.tmdb.get('search/multi', { page: number, query: encodeURIComponent(requested) }, function (data) {
@@ -835,13 +836,15 @@
                             var cards = (data && data.results || []).filter(function (card) { return card && card.id && (card.media_type === 'movie' || card.media_type === 'tv'); });
                             status.text(cards.length || number > 1 ? 'Результаты поиска' : 'Ничего не найдено. Попробуйте другое название.');
                             if (object.cinema_taste) cards.forEach(function (card) { card._lc_reason = tasteMarked(card) ? '✓ Нравится' : 'Нажмите OK, если нравится'; });
+                            var firstNewRow = navigationRows.length;
                             if (cards.length) addGrid(cards, 'movie', results, function () { saveHistory(requested); }, 3, null, object.cinema_taste ? toggleTaste : null);
+                            if (previousFocus && last === previousFocus && navigationRows[firstNewRow] && navigationRows[firstNewRow][0]) last = navigationRows[firstNewRow][0];
                             if (number < Math.min(Number(data && data.total_pages) || 1, 500)) {
                                 var more = $('<div class="lc-grid-more"><span class="lc-retry selector">Показать ещё</span></div>');
                                 var next = more.find('.lc-retry'), rowNumber = navigationRows.length;
                                 navigationRows.push([next]);
                                 next.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = 0; focus(next); });
-                                next.on('hover:enter', function () { more.remove(); navigationRows.pop(); last = navigationRows[0][0]; status.text('Загружаем…'); requestPage(number + 1); });
+                                next.on('hover:enter', function () { more.remove(); navigationRows.pop(); var previous = navigationRows[navigationRows.length - 1]; last = previous && previous[previous.length - 1]; status.text('Загружаем…'); requestPage(number + 1, last); });
                                 results.append(more);
                             }
                             refreshFocus();
@@ -1037,10 +1040,12 @@
                 loading = false;
                 if (destroyed) return;
                 content.find('.lc-grid-more').remove();
-                if (browsePage > 1) last = false;
                 var cards = (data.results || []).filter(function (card) { return card && card.id && (card.title || card.name) && card.media_type !== 'person'; });
                 if (!cards.length && browsePage === 1) content.append('<div class="lc-message">Ничего не найдено. Попробуйте изменить фильтры.</div>');
+                var previousFocus = browseMoreFocus, firstNewRow = navigationRows.length;
                 addGrid(cards, browseType);
+                if (browsePage > 1 && previousFocus && last === previousFocus && navigationRows[firstNewRow] && navigationRows[firstNewRow][0]) last = navigationRows[firstNewRow][0];
+                browseMoreFocus = null;
                 if (warning) {
                     var retry = $('<div class="lc-message">' + safe(warning) + '<br><span class="lc-retry selector">Обновить подборку</span></div>');
                     var retryItem = retry.find('.lc-retry'), retryRow = navigationRows.length;
@@ -1056,7 +1061,7 @@
                     var rowNumber = navigationRows.length;
                     navigationRows.push([item]);
                     item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = 0; focus(item); });
-                    item.on('hover:enter', function () { navigationRows.pop(); browsePage++; showBrowse(false); });
+                    item.on('hover:enter', function () { if (loading) return; navigationRows.pop(); var previous = navigationRows[navigationRows.length - 1]; last = previous && previous[previous.length - 1]; browseMoreFocus = last; browsePage++; showBrowse(false); });
                     content.append(more);
                 }
                 if (self.activity && self.activity.loader) self.activity.loader(false);

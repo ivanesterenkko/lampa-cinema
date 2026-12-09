@@ -122,7 +122,7 @@ assert.equal(ratingBadge({ vote_average: 8.4, vote_count: 1 }).indexOf('lc-ratin
 vm.runInNewContext(source, context);
 vm.runInNewContext(source, context);
 assert.equal(menu.children.length, 1, 'repeated loading does not duplicate the menu');
-assert.equal(Lampa.Manifest.plugins.version, '4.12.3');
+assert.equal(Lampa.Manifest.plugins.version, '4.12.4');
 context.window.lampa_settings.lgbt = { '123_tv': true };
 assert.equal(context.window.lampa_settings.lgbt, undefined, 'LGBT list cannot re-enable the Lampa card filter');
 var restrictions = context.window.lampa_settings.dcma;
@@ -275,6 +275,13 @@ assert.equal(browseRequests[1].params.keywords, '501|502', 'thematic search uses
 var browseContent = browse.render().children[0].find('.lc-content');
 var grid = browseContent.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-grid') >= 0 && child.markup.indexOf('lc-grid-more') < 0; })[0];
 assert.ok(grid.children[0].markup.indexOf('Found film') >= 0, 'catalogue renders returned items');
+browse.start();
+var moreBrowse = browseContent.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-grid-more') >= 0; })[0];
+moreBrowse.find('.lc-retry').trigger('hover:focus');
+moreBrowse.find('.lc-retry').trigger('hover:enter');
+controls.toggle();
+var browseGrids = browseContent.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-grid') >= 0 && child.markup.indexOf('lc-grid-more') < 0; });
+assert.strictEqual(lastCollectionFocus, browseGrids[1].children[0], 'loading more retains focus at newly loaded results');
 grid.children[0].trigger('hover:enter');
 assert.equal(pushed[pushed.length - 1].component, 'full');
 browse.destroy();
