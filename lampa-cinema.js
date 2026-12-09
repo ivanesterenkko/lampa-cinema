@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.12.2';
+    var VERSION = '4.12.3';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -966,7 +966,7 @@
                     var definitions = [
                         { key: 'year', filter: true, active: !!filter.year, title: filter.year || 'Год', action: function () { selectOptions('Год', [{ title: 'Любой год', value: '' }].concat(yearOptions()), filter.year, function (value) { applyFilter('year', value); }); }, clear: clearYear, clearLabel: 'год' },
                         { key: 'country', filter: true, active: !!filter.country, title: filter.country && countryName ? countryName.title : 'Страна', action: function () { selectOptions('Страна', filterCountries, filter.country, function (v) { applyFilter('country', v); }); }, clear: function () { applyFilter('country', ''); }, clearLabel: 'страну' },
-                        { key: 'genre', filter: true, active: !!filter.genre.length, title: filter.genre.length === 1 ? filter.genre[0] : filter.genre.length ? 'Жанр · ' + filter.genre.length : 'Жанр', action: function () { selectOptions('Жанр · можно выбрать несколько', genreChoices, filter.genre, function (v) { applyFilter('genre', v); }, null, true); }, clear: function () { applyFilter('genre', []); }, clearLabel: 'жанр' },
+                        { key: 'genre', filter: true, active: !!filter.genre.length, title: filter.genre[0] || 'Жанр', action: function () { selectOptions('Жанр', [{ title: 'Любой жанр', value: '' }].concat(genreChoices), filter.genre[0] || '', function (v) { applyFilter('genre', v ? [v] : []); }); }, clear: function () { applyFilter('genre', []); }, clearLabel: 'жанр' },
                         { key: 'rating', filter: true, active: !!filter.rating, title: filter.rating ? Number(filter.rating).toFixed(1) + '+' : 'Рейтинг', action: function () { selectOptions('Рейтинг TMDB', [{ title: 'Любой рейтинг', value: '' }, { title: 'От 6', value: '6' }, { title: 'От 7', value: '7' }, { title: 'От 8', value: '8' }, { title: 'От 8.5', value: '8.5' }, { title: 'От 9', value: '9' }], filter.rating, function (v) { applyFilter('rating', v); }); }, clear: function () { applyFilter('rating', ''); }, clearLabel: 'рейтинг' },
                         { key: 'sort', filter: true, icon: 'sort', active: !!filter.sort, title: filter.sort && sortName ? sortName.title : 'Сортировка', action: function () { selectOptions('Сортировка', sortChoices, filter.sort, function (v) { applyFilter('sort', v); }); }, clear: function () { applyFilter('sort', ''); }, clearLabel: 'сортировку' }
                     ];
