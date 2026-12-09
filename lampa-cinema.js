@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.12.1';
+    var VERSION = '4.12.2';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -276,7 +276,7 @@
             '.lc-kind,.lc-taste-badge{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .7em rgba(200,215,230,.6)}.lc-taste-badge.is-selected{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .75em rgba(250,121,163,.9)}.lc-rating--low,.lc-card.focus .lc-rating--low{box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 0 .75em rgba(248,113,113,.9)}.lc-rating--neutral,.lc-card.focus .lc-rating--neutral{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .7em rgba(200,215,230,.6)}.lc-rating--good,.lc-card.focus .lc-rating--good{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 .75em rgba(74,222,128,.9)}.lc-rating--gold,.lc-card.focus .lc-rating--gold{box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 0 .85em rgba(245,208,120,.95)}' +
             '.lc-filter-tools{gap:.65em;align-items:center}.lc-filter-tools .lc-filter,.lc-filter-clear{display:inline-flex;align-items:center;justify-content:center;min-height:2.4em;padding:.35em 1em;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(35,38,46,.84);color:#fff;font-weight:600;line-height:1.2;box-shadow:inset 0 1px rgba(255,255,255,.1);transition:background .2s ease,border-color .2s ease}.lc-filter__arrow{margin-left:.5em;opacity:.7}.lc-filter-tools .lc-filter.is-active{background:rgba(96,112,139,.68);border-color:rgba(189,209,238,.5)}.lc-filter-clear{min-width:2.4em;padding:.3em;margin-left:-.5em;font-size:1em}.lc-filter-tools .lc-filter.focus,.lc-filter-clear.focus{background:#f5f6fa;color:#13151a;border-color:#fff}.lc-filter-clear.focus{box-shadow:0 0 0 2px rgba(255,255,255,.5)}@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.lc-filter-tools .lc-filter,.lc-filter-clear{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);background-color:rgba(35,38,46,.65)}.lc-filter-tools .lc-filter.is-active{background-color:rgba(96,112,139,.6)}}body.lc-reduce-blur .lc-filter-tools .lc-filter,body.lc-reduce-blur .lc-filter-clear{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(35,38,46,.96)}body.lc-reduce-blur .lc-filter-tools .lc-filter.is-active{background:rgba(85,101,127,.96)}body.lc-reduce-blur .lc-filter-tools .lc-filter.focus,body.lc-reduce-blur .lc-filter-clear.focus{background:#f5f6fa;color:#13151a}body.lc-filter-select-open.selectbox--open .selectbox:not(.selectbox--fullsize) .selectbox__content{border-radius:16px}' +
             'body.lc-filter-closing .selectbox:not(.selectbox--fullsize) .selectbox__content{top:50%;left:50%;bottom:auto;width:35em;max-width:88vw;height:auto!important;max-height:82vh;border-radius:16px;overflow:hidden;transform:translate(-50%,-50%)!important;pointer-events:none;animation:lc-filter-close .2s ease-out both!important}body.lc-filter-closing .selectbox__layer{display:block;pointer-events:none;animation:lc-filter-close .2s ease-out both}@keyframes lc-filter-close{from{opacity:1}to{opacity:0}}' +
-            '.lc-filter__icon{display:block;width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.lc-filter__icon:not(:last-child){margin-right:.45em}body.lc-filter-anchored.selectbox--open .selectbox:not(.selectbox--fullsize) .selectbox__content,body.lc-filter-anchored.lc-filter-closing .selectbox:not(.selectbox--fullsize) .selectbox__content{top:var(--lc-filter-top);left:var(--lc-filter-left);bottom:auto;width:var(--lc-filter-width);max-width:calc(100vw - 24px);max-height:var(--lc-filter-height);transform:none!important}body.lc-filter-anchored .selectbox:not(.selectbox--fullsize) .selectbox__body,body.lc-filter-anchored .selectbox:not(.selectbox--fullsize) .scroll__content{max-height:calc(var(--lc-filter-height) - 5em)!important}' +
+            '.lc-filter__icon{display:block;width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.lc-filter__icon:not(:last-child){margin-right:.45em}.lc-filter-tools .lc-filter-reset{display:inline-flex;align-items:center;min-height:2.4em;padding:.35em .8em;border:1px solid transparent;border-radius:999px;background:none;color:rgba(255,255,255,.62);box-shadow:none;font-weight:600;transition:background .2s ease,color .2s ease}.lc-filter-tools .lc-filter-reset.focus,.lc-filter-tools .lc-filter-reset:hover{background:rgba(170,178,190,.25);color:#fff;border-color:transparent;box-shadow:none}' +
             '@media screen and (max-width:600px){.lc-search-layout{display:block;padding-right:1.5em}.lc-search-panel{margin-bottom:2em}.lc-search-results .lc-grid,.lc-recommendations .lc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lc-nav{overflow-x:auto;justify-content:flex-start}}@media (prefers-reduced-motion:reduce){.lc-filter-tools .lc-filter,.lc-filter-clear{transition:none!important}.lc-taste-badge,.lc-rating{transition:none!important}.lc-search-glow{display:none!important}.lc-nav__indicator{transition:none!important}.lc-nav__indicator.is-moving:before,.lc-nav__indicator.is-moving:after,.lc-search-key.focus:after{animation:none!important;opacity:0}.lc-nav,.lc-nav__item,.lc-tool,.lc-button,.lc-choice,.lc-retry,.lc-search-key,.lc-history-item,.lc-grid .lc-card,.lc-strip .lc-card{transition:none!important}.lc-nav__item.focus,.lc-page-next .lc-content,.lc-page-next .lc-hero,.lc-page-prev .lc-content,.lc-page-prev .lc-hero,body.lc-theme-active .selectbox__content,body.lc-theme-active .settings__content,body.lc-theme-active .modal__content,body.lc-theme-active .settings-input__content,.lc-editor-panel{animation:none!important}}';
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
@@ -592,20 +592,12 @@
             var pending = multiple ? selected.slice() : null;
             var choices = items.map(function (item) { var checked = multiple ? pending.indexOf(item.value) >= 0 : String(item.value) === String(selected); return multiple ? { title: item.title, value: item.value, checkbox: true, checked: checked } : { title: item.title, value: item.value, selected: checked }; });
             if (multiple) choices.push({ title: 'Готово', value: '__done' });
-            var anchor = last && last[0], body = document.body;
-            if (anchor && anchor.getBoundingClientRect && body && body.style && window.innerWidth && window.innerHeight && window.CSS && window.CSS.supports && window.CSS.supports('--lc-filter-left', '0px')) {
-                var rect = anchor.getBoundingClientRect(), width = Math.min(Math.max(rect.height * 6.5, 248), 420, window.innerWidth - 24), height = Math.min(window.innerHeight * .65, Math.max(rect.height * 9, 250));
-                var left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
-                var top = rect.bottom + height + 10 <= window.innerHeight - 12 ? rect.bottom + 10 : Math.max(12, rect.top - height - 10);
-                body.style.setProperty('--lc-filter-left', left + 'px'); body.style.setProperty('--lc-filter-top', top + 'px'); body.style.setProperty('--lc-filter-width', width + 'px'); body.style.setProperty('--lc-filter-height', height + 'px');
-                $('body').addClass('lc-filter-anchored');
-            } else $('body').removeClass('lc-filter-anchored');
             $('body').addClass('lc-filter-select-open');
             function closeFilter(next) {
                 $('body').removeClass('lc-filter-select-open');
                 var reduced = !setting('lc_glass_motion') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
                 if (!reduced) $('body').addClass('lc-filter-closing');
-                filterCloseTimer = setTimeout(function () { $('body').removeClass('lc-filter-closing lc-filter-anchored'); filterCloseTimer = null; if (!destroyed) { Lampa.Controller.toggle('content'); next(); } }, reduced ? 0 : 200);
+                filterCloseTimer = setTimeout(function () { $('body').removeClass('lc-filter-closing'); filterCloseTimer = null; if (!destroyed) { Lampa.Controller.toggle('content'); next(); } }, reduced ? 0 : 200);
             }
             Lampa.Select.show({ title: title, items: choices, onCheck: function (item) { if (!multiple) return; var i = pending.indexOf(item.value); if (item.checked && i < 0) pending.push(item.value); else if (!item.checked && i >= 0) pending.splice(i, 1); }, onSelect: function (item) { if (multiple && item.value !== '__done') return; closeFilter(function () { callback(multiple ? pending.slice() : item.value); }); }, onBack: function () { closeFilter(function () { if (onBack) onBack(); else if (last && last[0]) Navigator.focus(last[0]); }); } });
         }
@@ -616,21 +608,14 @@
             navigationRows.push(row);
             definitions.forEach(function (definition, index) {
                 var sortIcon = definition.icon === 'sort' ? '<svg class="lc-filter__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h13M4 11h10M4 16h6M19 11v9m-3-3 3 3 3-3"/></svg>' : '';
-                var item = $('<div class="lc-tool selector' + (definition.filter ? ' lc-filter' : '') + (definition.active ? ' is-active' : '') + '"' + (definition.filter ? ' role="button" aria-haspopup="dialog" aria-label="' + safe(definition.icon === 'sort' ? 'Сортировка' : definition.title) + '"' : '') + '>' + sortIcon + (definition.icon === 'sort' && !definition.active ? '' : safe(definition.title)) + (definition.filter && !definition.icon ? '<span class="lc-filter__arrow" aria-hidden="true">⌄</span>' : '') + '</div>');
+                var resetIcon = definition.key === 'reset' ? '<svg class="lc-filter__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 0 3-6M4 3v5h5"/></svg>' : '';
+                var item = $('<div class="lc-tool selector' + (definition.filter ? ' lc-filter' : '') + (definition.key === 'reset' ? ' lc-filter-reset' : '') + (definition.active ? ' is-active' : '') + '"' + (definition.filter ? ' role="button" aria-haspopup="dialog" aria-label="' + safe(definition.icon === 'sort' ? 'Сортировка' : definition.title) + '"' : definition.key === 'reset' ? ' role="button"' : '') + '>' + sortIcon + resetIcon + (definition.icon === 'sort' && !definition.active ? '' : safe(definition.title)) + (definition.filter && !definition.icon ? '<span class="lc-filter__arrow" aria-hidden="true">⌄</span>' : '') + '</div>');
                 var controlIndex = row.length;
                 row.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = controlIndex; focus(item); });
                 item.on('hover:enter', definition.action);
                 tools.append(item);
                 if (definition.key && definition.key === filterFocus) { last = item; rowIndex = rowNumber; columnIndex = controlIndex; }
-                if (definition.active && definition.clear) {
-                    var clear = $('<div class="lc-filter-clear selector" role="button" aria-label="Сбросить ' + safe(definition.clearLabel || definition.title) + '">×</div>');
-                    row.push(clear);
-                    var clearIndex = row.length - 1;
-                    clear.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = clearIndex; focus(clear); });
-                    clear.on('hover:enter', definition.clear);
-                    tools.append(clear);
-                }
             });
             content.append(tools);
         }
@@ -986,7 +971,7 @@
                         { key: 'sort', filter: true, icon: 'sort', active: !!filter.sort, title: filter.sort && sortName ? sortName.title : 'Сортировка', action: function () { selectOptions('Сортировка', sortChoices, filter.sort, function (v) { applyFilter('sort', v); }); }, clear: function () { applyFilter('sort', ''); }, clearLabel: 'сортировку' }
                     ];
                     if (page === 'browse' && (object.cinema_genre || object.cinema_genre_movie || object.cinema_genre_tv || object.cinema_theme)) definitions = definitions.filter(function (definition) { return definition.key !== 'genre'; });
-                    if (filtersActive()) definitions.push({ key: 'reset', filter: true, title: 'Сбросить', action: function () { filter = { year: '', country: '', genre: [], rating: '', sort: '' }; filterFocus = 'year'; showBrowse(true); } });
+                    if (filtersActive()) definitions.push({ key: 'reset', title: 'Сбросить', action: function () { filter = { year: '', country: '', genre: [], rating: '', sort: '' }; filterFocus = 'year'; showBrowse(true); } });
                     addControls(definitions);
                 }
             }
@@ -1255,7 +1240,7 @@
         this.pause = function () { paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
-        this.destroy = function () { destroyed = true; runId++; searchRun++; recommendRun++; clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing lc-filter-anchored'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
+        this.destroy = function () { destroyed = true; runId++; searchRun++; recommendRun++; clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
     }
 
     function addMenu() {
