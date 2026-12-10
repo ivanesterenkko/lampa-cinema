@@ -118,6 +118,32 @@
             backButton.on('hover:focus', function () { if (link && link.items && link.items[0]) link.items[0].last = backButton[0]; });
             backButton.on('hover:enter', function () { Lampa.Activity.backward(); });
             startBlock.find('.full-start-new__left').prepend(backButton);
+            var startItem = link && link.items && link.items[0];
+            var playButton = body.find('.full-start-new__buttons .button--play');
+            if (startItem && playButton.length) startItem.last = playButton[0];
+            if (startItem && startItem.use) {
+                var beforeBack = null;
+                startItem.use({ onController: function (controller) {
+                    var originalUp = controller.up, originalDown = controller.down;
+                    controller.up = function () {
+                        var current = startItem.last;
+                        var isReaction = current && $(current).hasClass('lc-detail-reaction');
+                        if (current !== backButton[0] && (isReaction || (Navigator.canmove && !Navigator.canmove('up')))) {
+                            beforeBack = current;
+                            Navigator.focus(backButton[0]);
+                            return;
+                        }
+                        if (originalUp) return originalUp.apply(this, arguments);
+                    };
+                    controller.down = function () {
+                        if (startItem.last === backButton[0]) {
+                            var target = beforeBack && beforeBack.offsetParent !== null ? beforeBack : playButton[0];
+                            if (target && target.offsetParent !== null) { Navigator.focus(target); return; }
+                        }
+                        if (originalDown) return originalDown.apply(this, arguments);
+                    };
+                } });
+            }
         }
         if (!link || !Array.isArray(link.rows) || !link.items || !link.emit || !link.scroll) return;
         var tabs = [], rows = link.rows, data = event.data;
