@@ -40,7 +40,7 @@
         var keywordIds = '';
         var layoutDirty = false;
         var mixedTotals = { movie: 500, tv: 500 };
-        var searchRun = 0, searchTimer = null, recognition = null, recommendRun = 0;
+        var searchRun = 0, searchTimer = null, recognition = null, cancelVoice = null, recommendRun = 0;
         var searchResultsStart = 0, searchHistoryRow = -1, searchHistoryClearRow = -1, editorClose = null, featuredTimer = null, keyboardHandler = null;
         var visibleFocusPending = false;
         function ownsActive() { var active = Lampa.Activity.active && Lampa.Activity.active(); return !!active && active.activity === self.activity; }

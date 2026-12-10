@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.14.22';
+    var VERSION = '4.14.23';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -1378,7 +1378,17 @@
             "body.lc-motion-off .lc-hero__content{-webkit-animation:none!important;animation:none!important}" +
             "@media (prefers-reduced-motion:reduce){.lc-hero__image,.lc-hero__next{-webkit-transition:none!important;transition:none!important}.lc-hero__content{-webkit-animation:none!important;animation:none!important}}" +
             "/* Keep the selected navigation item visible even if the sliding indicator is unsupported. */" +
-            ".lc-nav.has-indicator .lc-nav__item.focus{background:rgba(180,204,238,.18);box-shadow:inset 0 1px rgba(235,245,255,.35),0 0 .65em rgba(160,207,255,.35)}";
+            ".lc-nav.has-indicator .lc-nav__item.focus{background:rgba(180,204,238,.18);box-shadow:inset 0 1px rgba(235,245,255,.35),0 0 .65em rgba(160,207,255,.35)}" +
+            ".lc-voice{position:fixed;z-index:1000;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;padding:2em;background:rgba(4,8,18,.84)}" +
+            ".lc-voice__card{width:26em;max-width:100%;padding:2.5em;text-align:center;border:1px solid rgba(220,233,255,.26);border-radius:1.6em;background:linear-gradient(145deg,rgba(49,62,86,.97),rgba(17,21,32,.98));box-shadow:inset 0 1px rgba(255,255,255,.22),0 1em 4em rgba(0,0,0,.5),0 0 2em rgba(108,158,240,.2)}" +
+            ".lc-voice__icon{display:flex;align-items:center;justify-content:center;width:5em;height:5em;margin:0 auto 1.5em;border-radius:50%;background:rgba(140,184,239,.25);box-shadow:0 0 2em rgba(130,190,255,.45);animation:lc-voice-pulse 1.5s ease-in-out infinite}" +
+            ".lc-voice__icon svg{width:2.5em;height:2.5em;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round}" +
+            ".lc-voice__title{font-size:1.7em;font-weight:600;overflow-wrap:anywhere}.lc-voice__hint{margin:.65em 0 1.8em;color:rgba(255,255,255,.7)}" +
+            ".lc-voice__actions{display:flex;justify-content:center;gap:.7em;flex-wrap:wrap}.lc-voice__actions .selector{padding:.7em 1.25em;border-radius:999px;border:1px solid rgba(220,233,255,.35);background:rgba(75,88,111,.45);cursor:pointer}" +
+            ".lc-voice__actions .selector.focus,.lc-voice__actions .selector:hover{background:rgba(145,177,220,.45);border-color:rgba(230,242,255,.8);box-shadow:0 0 1em rgba(160,207,255,.65)}" +
+            ".lc-voice--error .lc-voice__icon{animation:none;box-shadow:0 0 1em rgba(130,190,255,.25)}" +
+            "@keyframes lc-voice-pulse{0%,100%{box-shadow:0 0 1em rgba(130,190,255,.28)}50%{box-shadow:0 0 2.4em rgba(130,190,255,.65)}}" +
+            "body.lc-motion-off .lc-voice__icon{animation:none}@media (prefers-reduced-motion:reduce){.lc-voice__icon{animation:none}}";
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -1424,7 +1434,7 @@
         var keywordIds = '';
         var layoutDirty = false;
         var mixedTotals = { movie: 500, tv: 500 };
-        var searchRun = 0, searchTimer = null, recognition = null, recommendRun = 0;
+        var searchRun = 0, searchTimer = null, recognition = null, cancelVoice = null, recommendRun = 0;
         var searchResultsStart = 0, searchHistoryRow = -1, searchHistoryClearRow = -1, editorClose = null, featuredTimer = null, keyboardHandler = null;
         var visibleFocusPending = false;
         function ownsActive() { var active = Lampa.Activity.active && Lampa.Activity.active(); return !!active && active.activity === self.activity; }
@@ -1982,6 +1992,7 @@
             else if (callback) callback([]);
         }
         function showSearch() {
+            if (cancelVoice) cancelVoice(true);
             content.empty(); navigationRows = []; last = false;
             searchHistoryRow = -1; searchHistoryClearRow = -1;
             content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-column"><div class="lc-search-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"></circle><path d="m16 16 5 5"></path></svg><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-panel"><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
@@ -2067,15 +2078,80 @@
             input.on('blur', function () { input.attr('readonly', 'readonly'); });
             function voice() {
                 var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-                if (!Speech) { systemVoiceInput(); return; }
-                if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; return; }
+                var android = false;
                 try {
-                    recognition = new Speech(); var session = recognition; session.lang = 'ru-RU'; session.interimResults = false; session.maxAlternatives = 1;
-                    session.onresult = function (event) { if (!destroyed && recognition === session && event.results && event.results[0] && event.results[0][0]) setQuery(event.results[0][0].transcript); };
-                    session.onerror = function (event) { if (!destroyed && recognition === session) status.text(event && (event.error === 'not-allowed' || event.error === 'service-not-allowed') ? 'Разрешите доступ к микрофону в настройках устройства.' : 'Голосовой ввод не сработал. Проверьте микрофон или попробуйте ещё раз.'); };
-                    session.onend = function () { if (recognition === session) recognition = null; };
-                    session.start(); status.text('Слушаем…');
-                } catch (ignore) { recognition = null; systemVoiceInput(); }
+                    var bridge = window.AndroidJS, version = bridge && bridge.appVersion && String(bridge.appVersion()).split('-').pop();
+                    android = !!(Lampa.Platform && Lampa.Platform.is && Lampa.Platform.is('android') && Lampa.Android && Lampa.Android.voiceStart && bridge && bridge.voiceStart && parseInt(version, 10) >= 25);
+                } catch (ignore) {}
+                if (!android && !Speech) { systemVoiceInput(); return; }
+                if (cancelVoice) { cancelVoice(); return; }
+                var panel = $('<div class="lc-voice" role="dialog" aria-label="Голосовой поиск"><div class="lc-voice__card"><div class="lc-voice__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"></path></svg></div><div class="lc-voice__title">Слушаю…</div><div class="lc-voice__hint">Назовите фильм или сериал</div><div class="lc-voice__actions"><div class="lc-voice__retry selector lc-hidden">Попробовать ещё раз</div><div class="lc-voice__cancel selector">Отмена</div></div></div></div>');
+                var title = panel.find('.lc-voice__title'), hint = panel.find('.lc-voice__hint');
+                var retry = panel.find('.lc-voice__retry'), cancel = panel.find('.lc-voice__cancel');
+                var previousCallback, callback, timeout, session, closed = false, failed = false;
+                function clearSession() {
+                    clearTimeout(timeout);
+                    if (callback && window.voiceResult === callback) window.voiceResult = previousCallback;
+                    callback = null;
+                    if (session) { var old = session; session = null; if (recognition === old) recognition = null; try { old.abort(); } catch (ignore) {} }
+                }
+                function close(silent) {
+                    if (closed) return;
+                    closed = true; clearSession(); panel.remove();
+                    if (cancelVoice === close) cancelVoice = null;
+                    if (!silent && !destroyed && !paused && ownsActive() && (!Lampa.Controller.enabled || Lampa.Controller.enabled().name === 'lc_voice')) Lampa.Controller.toggle('content');
+                }
+                function error(message) {
+                    if (closed || destroyed) return;
+                    failed = true; clearSession();
+                    panel.addClass('lc-voice--error'); title.text('Не удалось распознать речь'); hint.text(message);
+                    retry.removeClass('lc-hidden');
+                    if (Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'lc_voice') { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(retry, panel, true); }
+                }
+                function complete(value) {
+                    value = String(value || '').trim();
+                    if (closed || destroyed || paused || !ownsActive()) return;
+                    if (!value) { error('Попробуйте ещё раз и произнесите название отчётливо.'); return; }
+                    close(false); setQuery(value);
+                }
+                function listen() {
+                    if (closed) return;
+                    failed = false; clearSession(); panel.removeClass('lc-voice--error'); retry.addClass('lc-hidden');
+                    title.text('Слушаю…'); hint.text('Назовите фильм или сериал');
+                    if (Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'lc_voice') { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(cancel, panel, true); }
+                    timeout = setTimeout(function () { error('Не удалось получить ответ от микрофона. Попробуйте ещё раз.'); }, 30000);
+                    if (android) {
+                        previousCallback = window.voiceResult;
+                        var nativeCallback = function (value) { if (window.voiceResult === nativeCallback) complete(value); };
+                        callback = nativeCallback;
+                        window.voiceResult = callback;
+                        try { Lampa.Android.voiceStart(); } catch (ignore) { error('Проверьте доступ к микрофону и попробуйте ещё раз.'); }
+                        return;
+                    }
+                    try {
+                        session = new Speech(); recognition = session;
+                        var currentSession = session;
+                        session.lang = 'ru-RU'; session.interimResults = true; session.maxAlternatives = 1;
+                        session.onresult = function (event) {
+                            if (closed || session !== currentSession || !event.results) return;
+                            var text = '', isFinal = true;
+                            for (var i = 0; i < event.results.length; i++) { var result = event.results[i]; if (result && result[0]) { text += (text ? ' ' : '') + result[0].transcript; if (result.isFinal === false) isFinal = false; } }
+                            if (text) { title.text(text); if (isFinal) complete(text); }
+                        };
+                        session.onerror = function (event) { if (session === currentSession) error(event && (event.error === 'not-allowed' || event.error === 'service-not-allowed') ? 'Разрешите доступ к микрофону в настройках устройства.' : 'Проверьте микрофон и попробуйте ещё раз.'); };
+                        session.onend = function () { if (session === currentSession && !failed) error('Не расслышал название. Попробуйте ещё раз.'); };
+                        session.start();
+                    } catch (ignore) { error('Не удалось запустить микрофон. Попробуйте ещё раз.'); }
+                }
+                retry.on('hover:enter', listen); cancel.on('hover:enter', function () { close(false); });
+                content.append(panel); cancelVoice = close;
+                Lampa.Controller.add('lc_voice', {
+                    toggle: function () { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(failed ? retry : cancel, panel, true); },
+                    left: function () { if (failed) Navigator.focus(retry[0]); },
+                    right: function () { Navigator.focus(cancel[0]); },
+                    back: function () { close(false); }
+                });
+                Lampa.Controller.toggle('lc_voice'); listen();
             }
             input.val(query);
             if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler);
@@ -2513,10 +2589,10 @@
             Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render());
         };
         this.back = function () { Lampa.Activity.backward(); };
-        this.pause = function () { if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
+        this.pause = function () { if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
-        this.destroy = function () { destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
+        this.destroy = function () { destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
     }
 
     function addMenu() {

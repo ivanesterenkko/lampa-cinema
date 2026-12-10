@@ -1,4 +1,5 @@
         function showSearch() {
+            if (cancelVoice) cancelVoice(true);
             content.empty(); navigationRows = []; last = false;
             searchHistoryRow = -1; searchHistoryClearRow = -1;
             content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-column"><div class="lc-search-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"></circle><path d="m16 16 5 5"></path></svg><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-panel"><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
@@ -84,15 +85,80 @@
             input.on('blur', function () { input.attr('readonly', 'readonly'); });
             function voice() {
                 var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-                if (!Speech) { systemVoiceInput(); return; }
-                if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; return; }
+                var android = false;
                 try {
-                    recognition = new Speech(); var session = recognition; session.lang = 'ru-RU'; session.interimResults = false; session.maxAlternatives = 1;
-                    session.onresult = function (event) { if (!destroyed && recognition === session && event.results && event.results[0] && event.results[0][0]) setQuery(event.results[0][0].transcript); };
-                    session.onerror = function (event) { if (!destroyed && recognition === session) status.text(event && (event.error === 'not-allowed' || event.error === 'service-not-allowed') ? 'Разрешите доступ к микрофону в настройках устройства.' : 'Голосовой ввод не сработал. Проверьте микрофон или попробуйте ещё раз.'); };
-                    session.onend = function () { if (recognition === session) recognition = null; };
-                    session.start(); status.text('Слушаем…');
-                } catch (ignore) { recognition = null; systemVoiceInput(); }
+                    var bridge = window.AndroidJS, version = bridge && bridge.appVersion && String(bridge.appVersion()).split('-').pop();
+                    android = !!(Lampa.Platform && Lampa.Platform.is && Lampa.Platform.is('android') && Lampa.Android && Lampa.Android.voiceStart && bridge && bridge.voiceStart && parseInt(version, 10) >= 25);
+                } catch (ignore) {}
+                if (!android && !Speech) { systemVoiceInput(); return; }
+                if (cancelVoice) { cancelVoice(); return; }
+                var panel = $('<div class="lc-voice" role="dialog" aria-label="Голосовой поиск"><div class="lc-voice__card"><div class="lc-voice__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"></path></svg></div><div class="lc-voice__title">Слушаю…</div><div class="lc-voice__hint">Назовите фильм или сериал</div><div class="lc-voice__actions"><div class="lc-voice__retry selector lc-hidden">Попробовать ещё раз</div><div class="lc-voice__cancel selector">Отмена</div></div></div></div>');
+                var title = panel.find('.lc-voice__title'), hint = panel.find('.lc-voice__hint');
+                var retry = panel.find('.lc-voice__retry'), cancel = panel.find('.lc-voice__cancel');
+                var previousCallback, callback, timeout, session, closed = false, failed = false;
+                function clearSession() {
+                    clearTimeout(timeout);
+                    if (callback && window.voiceResult === callback) window.voiceResult = previousCallback;
+                    callback = null;
+                    if (session) { var old = session; session = null; if (recognition === old) recognition = null; try { old.abort(); } catch (ignore) {} }
+                }
+                function close(silent) {
+                    if (closed) return;
+                    closed = true; clearSession(); panel.remove();
+                    if (cancelVoice === close) cancelVoice = null;
+                    if (!silent && !destroyed && !paused && ownsActive() && (!Lampa.Controller.enabled || Lampa.Controller.enabled().name === 'lc_voice')) Lampa.Controller.toggle('content');
+                }
+                function error(message) {
+                    if (closed || destroyed) return;
+                    failed = true; clearSession();
+                    panel.addClass('lc-voice--error'); title.text('Не удалось распознать речь'); hint.text(message);
+                    retry.removeClass('lc-hidden');
+                    if (Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'lc_voice') { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(retry, panel, true); }
+                }
+                function complete(value) {
+                    value = String(value || '').trim();
+                    if (closed || destroyed || paused || !ownsActive()) return;
+                    if (!value) { error('Попробуйте ещё раз и произнесите название отчётливо.'); return; }
+                    close(false); setQuery(value);
+                }
+                function listen() {
+                    if (closed) return;
+                    failed = false; clearSession(); panel.removeClass('lc-voice--error'); retry.addClass('lc-hidden');
+                    title.text('Слушаю…'); hint.text('Назовите фильм или сериал');
+                    if (Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'lc_voice') { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(cancel, panel, true); }
+                    timeout = setTimeout(function () { error('Не удалось получить ответ от микрофона. Попробуйте ещё раз.'); }, 30000);
+                    if (android) {
+                        previousCallback = window.voiceResult;
+                        var nativeCallback = function (value) { if (window.voiceResult === nativeCallback) complete(value); };
+                        callback = nativeCallback;
+                        window.voiceResult = callback;
+                        try { Lampa.Android.voiceStart(); } catch (ignore) { error('Проверьте доступ к микрофону и попробуйте ещё раз.'); }
+                        return;
+                    }
+                    try {
+                        session = new Speech(); recognition = session;
+                        var currentSession = session;
+                        session.lang = 'ru-RU'; session.interimResults = true; session.maxAlternatives = 1;
+                        session.onresult = function (event) {
+                            if (closed || session !== currentSession || !event.results) return;
+                            var text = '', isFinal = true;
+                            for (var i = 0; i < event.results.length; i++) { var result = event.results[i]; if (result && result[0]) { text += (text ? ' ' : '') + result[0].transcript; if (result.isFinal === false) isFinal = false; } }
+                            if (text) { title.text(text); if (isFinal) complete(text); }
+                        };
+                        session.onerror = function (event) { if (session === currentSession) error(event && (event.error === 'not-allowed' || event.error === 'service-not-allowed') ? 'Разрешите доступ к микрофону в настройках устройства.' : 'Проверьте микрофон и попробуйте ещё раз.'); };
+                        session.onend = function () { if (session === currentSession && !failed) error('Не расслышал название. Попробуйте ещё раз.'); };
+                        session.start();
+                    } catch (ignore) { error('Не удалось запустить микрофон. Попробуйте ещё раз.'); }
+                }
+                retry.on('hover:enter', listen); cancel.on('hover:enter', function () { close(false); });
+                content.append(panel); cancelVoice = close;
+                Lampa.Controller.add('lc_voice', {
+                    toggle: function () { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(failed ? retry : cancel, panel, true); },
+                    left: function () { if (failed) Navigator.focus(retry[0]); },
+                    right: function () { Navigator.focus(cancel[0]); },
+                    back: function () { close(false); }
+                });
+                Lampa.Controller.toggle('lc_voice'); listen();
             }
             input.val(query);
             if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler);
