@@ -91,8 +91,16 @@
             } else if (event.name !== 'head') previousController = event.name;
         });
         var launchPending = !window.start_deep_link && !(window.lampa_settings && window.lampa_settings.iptv) && Lampa.Storage && Lampa.Storage.get('lc_auto_start', true) !== false;
+        var directStart = null;
+        // Activity.init() schedules its initial page after app readiness. If we
+        // are ready first, let Lampa start Cinema directly using its startup route.
+        if (launchPending && Lampa.Activity.active && !Lampa.Activity.active()) {
+            directStart = { component: ID, title: 'Lampa Cinema', page: 1 };
+            window.start_deep_link = directStart;
+        }
         function launchCinema() {
             if (!launchPending || !Lampa.Activity.active || !Lampa.Activity.active()) return;
+            if (window.start_deep_link && window.start_deep_link !== directStart) { launchPending = false; return; }
             launchPending = false;
             var initial = Lampa.Activity.active();
             if (initial.component === ID) return;
@@ -129,6 +137,10 @@
         });
         Lampa.Listener.follow('activity', function (event) {
             if (event.type !== 'start') return;
+            if (directStart && event.object === directStart && window.start_deep_link === directStart) {
+                window.start_deep_link = null;
+                directStart = null;
+            }
             var cinema = event.component === ID;
             var themed = inCinemaContext(event);
             var detail = event.component === 'full' && themed;

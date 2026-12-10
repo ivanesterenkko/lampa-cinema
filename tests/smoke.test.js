@@ -1041,4 +1041,70 @@ delete Lampa.Favorite;
     assert.ok(opened[0] && opened[0].component === 'full' && opened[0].id === 100, 'OK opens the visible Cinema card, not a hidden film');
     cinema.destroy();
 })();
+
+(function () {
+    function startup(options) {
+        options = options || {};
+        var localListeners = {}, localComponents = {}, pending = [], activePage, opened = [], registered = {}, selected, screen;
+        var controller = {
+            listener: { follow: function () {} },
+            add: function (name, value) { registered[name] = value; },
+            toggle: function (name) { selected = registered[name]; if (selected && selected.toggle) selected.toggle(); },
+            enabled: function () { return { name: 'content', controller: selected }; },
+            collectionSet: function () {}, collectionFocus: function () {}
+        };
+        var lampa = Object.assign({}, Lampa, {
+            Listener: { follow: function (name, fn) { localListeners[name] = fn; } },
+            Component: { add: function (name, ctor) { localComponents[name] = ctor; } },
+            Controller: controller, Manifest: {},
+            Api: { img: Lampa.Api.img, sources: { tmdb: { get: originalGet } } },
+            Storage: { get: function (key, fallback) { return key === 'lc_auto_start' && options.disabled ? false : fallback; }, set: function () {} },
+            Activity: {
+                active: function () { return activePage; }, all: function () { return activePage ? [activePage] : []; },
+                replace: function () { opened.push('replace'); },
+                push: function (page) {
+                    opened.push(page.component);
+                    if (page.component === 'lampa_cinema_home') {
+                        screen = new localComponents[page.component](page);
+                        page.activity = { component: screen, loader: function () {}, toggle: function () {} };
+                        screen.activity = page.activity;
+                        screen.create();
+                        activePage = page;
+                        screen.start();
+                    } else activePage = page;
+                    localListeners.activity({ type: 'start', component: page.component, object: page });
+                }
+            }
+        });
+        var localWindow = { appready: true, Lampa: lampa, console: console, lampa_settings: { iptv: !!options.iptv }, start_deep_link: options.link, addEventListener: function () {}, removeEventListener: function () {} };
+        var localContext = Object.assign({}, context, {
+            Lampa: lampa, window: localWindow, Navigator: { focus: function () {} },
+            setTimeout: function (fn, delay) { if (delay === 0) pending.push(fn); return 1; },
+            setInterval: function () { return 1; }
+        });
+        vm.runInNewContext(source, localContext);
+        return { window: localWindow, lampa: lampa, opened: opened, pending: pending, control: function () { return selected; }, destroy: function () { if (screen) screen.destroy(); } };
+    }
+    var direct = startup();
+    assert.equal(direct.window.start_deep_link.component, 'lampa_cinema_home', 'Cinema supplies the initial page before Lampa loads its home');
+    direct.lampa.Activity.push(direct.window.start_deep_link);
+    assert.deepEqual(direct.opened, ['lampa_cinema_home'], 'Lampa opens Cinema without creating its native home');
+    assert.equal(direct.window.start_deep_link, null, 'the temporary startup route is cleared');
+    assert.equal(typeof direct.control().down, 'function', 'remote navigation works on the direct startup screen');
+    assert.equal(direct.pending.length, 0, 'direct startup does not schedule a page replacement');
+    direct.destroy();
+
+    var disabled = startup({ disabled: true });
+    assert.equal(disabled.window.start_deep_link, undefined, 'disabled auto-start leaves the Lampa startup page untouched');
+    var iptv = startup({ iptv: true });
+    assert.equal(iptv.window.start_deep_link, undefined, 'IPTV startup is not redirected');
+    var link = { component: 'full', id: 123 };
+    var deep = startup({ link: link });
+    assert.strictEqual(deep.window.start_deep_link, link, 'an existing deep link is preserved');
+    var late = startup();
+    late.window.start_deep_link = link;
+    late.lampa.Activity.push(link);
+    assert.strictEqual(late.window.start_deep_link, link, 'a deep link arriving during startup is preserved');
+    assert.equal(late.pending.length, 0, 'a late deep link is not replaced by Cinema');
+})();
 console.log('Smoke test passed: featured carousel, catalogue, native cards, LGBT categories, search parameters, failures and lifecycle.');
