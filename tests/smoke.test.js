@@ -971,4 +971,74 @@ waiting.pause(); waiting.start(); waiting.pause(); waiting.start();
 assert.equal(preferences.lc_likes_migrated, true, 'migration completes after the cloud confirms the like');
 waiting.destroy();
 delete Lampa.Favorite;
+
+// Reproduce Lampa's cold-start replacement: destroy() leaves is_started set,
+// and a response from the former page may call its slide's toggle() later.
+(function () {
+    var pending = [], coldListeners = {}, coldComponents = {}, registry = {}, enabled, visibleFocus, opened = [];
+    var oldPage = { component: 'main' };
+    var oldSlide = oldPage.activity = {
+        is_started: true,
+        pause: function () { this.is_started = false; },
+        toggle: function () {
+            if (!this.is_started) return;
+            coldController.add('content', { down: function () {}, enter: function () { opened.push('hidden film'); } });
+            coldController.toggle('content');
+        }
+    };
+    var coldActive = oldPage, cinema;
+    var coldController = {
+        listener: { follow: function () {} },
+        add: function (name, value) { registry[name] = value; },
+        toggle: function (name) { enabled = registry[name]; if (enabled && enabled.toggle) enabled.toggle(); },
+        enabled: function () { return { name: 'content', controller: enabled }; },
+        collectionSet: function () {},
+        collectionFocus: function (item) { visibleFocus = item && (item[0] || item); }
+    };
+    var coldLampa = Object.assign({}, Lampa, {
+        Listener: { follow: function (name, fn) { coldListeners[name] = fn; } },
+        Component: { add: function (name, ctor) { coldComponents[name] = ctor; } },
+        Controller: coldController,
+        Manifest: {},
+        Api: { img: Lampa.Api.img, sources: { tmdb: { get: originalGet } } },
+        Storage: { get: function (key, fallback) { return fallback; }, set: function () {} },
+        Activity: {
+            active: function () { return coldActive; },
+            all: function () { return [coldActive]; },
+            push: function (item) { opened.push(item); },
+            replace: function (item) {
+                cinema = new coldComponents[item.component](item);
+                var slide = { component: cinema, loader: function () {}, toggle: function () {} };
+                cinema.activity = slide;
+                cinema.create();
+                coldActive = { component: item.component, activity: slide };
+                cinema.start();
+                coldListeners.activity({ type: 'start', component: item.component, object: coldActive });
+            }
+        }
+    });
+    var coldContext = Object.assign({}, context, {
+        Lampa: coldLampa,
+        window: { appready: true, Lampa: coldLampa, console: console, lampa_settings: {}, addEventListener: function () {}, removeEventListener: function () {} },
+        Navigator: { focus: function (item) { visibleFocus = item; } },
+        setTimeout: function (fn, delay) { if (delay === 0) pending.push(fn); return 1; },
+        setInterval: function () { return 1; }
+    });
+    vm.runInNewContext(source, coldContext);
+    assert.equal(pending.length, 1, 'cold start schedules the Cinema replacement');
+    pending.shift()();
+    assert.equal(oldSlide.is_started, false, 'the old Lampa slide is stopped before replacement');
+    var cinemaController = enabled;
+    oldSlide.toggle();
+    assert.strictEqual(enabled, cinemaController, 'a late response from the replaced page cannot capture the remote');
+    var coldHtml = cinema.render().children[0];
+    var firstRow = coldHtml.find('.lc-content').children[0];
+    var firstVisibleCard = firstRow.find('.lc-strip').children[0];
+    enabled.down();
+    assert.strictEqual(visibleFocus, firstVisibleCard[0], 'down selects the visible Cinema card on cold start');
+    firstVisibleCard.trigger('hover:focus');
+    firstVisibleCard.trigger('hover:enter');
+    assert.ok(opened[0] && opened[0].component === 'full' && opened[0].id === 100, 'OK opens the visible Cinema card, not a hidden film');
+    cinema.destroy();
+})();
 console.log('Smoke test passed: featured carousel, catalogue, native cards, LGBT categories, search parameters, failures and lifecycle.');

@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.14.19';
+    var VERSION = '4.14.20';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -2592,7 +2592,11 @@
             var initial = Lampa.Activity.active();
             if (initial.component === ID) return;
             setTimeout(function () {
-                if (Lampa.Activity.active() === initial) Lampa.Activity.replace({ component: ID, title: 'Lampa Cinema', page: 1 }, true);
+                if (Lampa.Activity.active() !== initial) return;
+                // Lampa's replace destroys the old slide without stopping it. A late
+                // response can otherwise call its toggle() and take over the remote.
+                if (initial.activity && initial.activity.pause) initial.activity.pause();
+                Lampa.Activity.replace({ component: ID, title: 'Lampa Cinema', page: 1 }, true);
             }, 0);
         }
         Lampa.Listener.follow('full', function (event) {
