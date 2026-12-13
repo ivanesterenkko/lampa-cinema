@@ -2,7 +2,7 @@
             if (cancelVoice) cancelVoice(true);
             content.empty(); navigationRows = []; last = false;
             searchHistoryRow = -1; searchHistoryClearRow = -1;
-            content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-column"><div class="lc-search-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"></circle><path d="m16 16 5 5"></path></svg><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div><div class="lc-search-panel"><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
+            content.append('<div class="lc-page-title">Поиск</div><div class="lc-search-layout"><div class="lc-search-column"><div class="lc-search-head"><div class="lc-search-mic selector" role="button" aria-label="Голосовой ввод"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3" fill="currentColor" stroke="none"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v4"></path></svg></div><div class="lc-search-bar"><input class="lc-search-input" type="text" readonly tabindex="-1" autocomplete="off" placeholder="Фильм или сериал" aria-label="Поисковый запрос"></div></div><div class="lc-search-panel"><div class="lc-search-keyboard"></div><div class="lc-search-history"></div></div></div><div class="lc-search-main"><div class="lc-search-status"></div><div class="lc-search-results"></div></div></div>');
             var input = content.find('.lc-search-input'), keyboard = content.find('.lc-search-keyboard');
             var historyBlock = content.find('.lc-search-history'), status = content.find('.lc-search-status'), results = content.find('.lc-search-results');
             var layouts = [ ['абвгдеё', 'жзийклм', 'нопрсту', 'фхцчшщъ', 'ыьэюя.,'], ['abcdefg', 'hijklmn', 'opqrstu', "vwxyz-'", '.,!?&+#'], ['1234567', '890-/:;', '()&@".,', "?!'+=_%", '*#<>[]/'] ];
@@ -43,7 +43,7 @@
                 query = String(value || '').slice(0, 100);
                 if (input.val() !== query) input.val(query);
                 searchRun++; clearTimeout(searchTimer);
-                if (rowIndex >= resultStart && navigationRows[0] && navigationRows[0][0]) { last = navigationRows[0][0]; rowIndex = 0; columnIndex = 0; }
+                if (rowIndex >= resultStart && navigationRows[1] && navigationRows[1][0]) { last = navigationRows[1][0]; rowIndex = 1; columnIndex = 0; }
                 navigationRows.splice(resultStart); results.empty();
                 if (!query.trim()) { status.text('Введите название фильма или сериала.'); refreshFocus(); return; }
                 status.text('Ищем…');
@@ -77,7 +77,7 @@
             }
             function systemVoiceInput() {
                 if (!input[0] || !input[0].focus) { status.text('Голосовой ввод недоступен на этом устройстве.'); return; }
-                status.text('Выберите микрофон на системной клавиатуре.');
+                status.text('Включите диктовку на устройстве или выберите микрофон на системной клавиатуре.');
                 input.removeAttr('readonly');
                 input[0].focus();
             }
@@ -85,16 +85,24 @@
             input.on('blur', function () { input.attr('readonly', 'readonly'); });
             function voice() {
                 var Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-                var android = false;
+                if (cancelVoice) return;
+                var bridge = window.AndroidJS, nativeVoice = null, version;
                 try {
-                    var bridge = window.AndroidJS, version = bridge && bridge.appVersion && String(bridge.appVersion()).split('-').pop();
-                    android = !!(Lampa.Platform && Lampa.Platform.is && Lampa.Platform.is('android') && Lampa.Android && Lampa.Android.voiceStart && bridge && bridge.voiceStart && parseInt(version, 10) >= 25);
+                    if (bridge && bridge.appVersion) version = parseInt(String(bridge.appVersion()).split('-').pop(), 10);
                 } catch (ignore) {}
-                if (!android && !Speech) { systemVoiceInput(); return; }
-                if (cancelVoice) { cancelVoice(); return; }
-                var panel = $('<div class="lc-voice" role="dialog" aria-label="Голосовой поиск"><div class="lc-voice__card"><div class="lc-voice__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"></path></svg></div><div class="lc-voice__title">Слушаю…</div><div class="lc-voice__hint">Назовите фильм или сериал</div><div class="lc-voice__actions"><div class="lc-voice__retry selector lc-hidden">Попробовать ещё раз</div><div class="lc-voice__cancel selector">Отмена</div></div></div></div>');
+                if (isNaN(version) || version >= 25) {
+                    if (bridge && typeof bridge.voiceStart === 'function') nativeVoice = bridge;
+                    if (Lampa.Android && typeof Lampa.Android.voiceStart === 'function' && version >= 25) nativeVoice = Lampa.Android;
+                }
+                if (!nativeVoice && !Speech) { systemVoiceInput(); return; }
+                var panel = $('<div class="lc-voice" role="dialog" aria-label="Голосовой поиск"><div class="lc-voice__card"><div class="lc-voice__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"></path></svg></div><div class="lc-voice__title">Слушаю…</div><div class="lc-voice__hint">Назовите фильм или сериал</div><div class="lc-voice__actions"><div class="lc-voice__retry selector lc-hidden">Попробовать ещё раз</div><div class="lc-voice__system selector lc-hidden">Системный ввод</div><div class="lc-voice__cancel selector">Отмена</div></div></div></div>');
                 var title = panel.find('.lc-voice__title'), hint = panel.find('.lc-voice__hint');
                 var retry = panel.find('.lc-voice__retry'), cancel = panel.find('.lc-voice__cancel');
+                var system = panel.find('.lc-voice__system'), actionIndex = 2;
+                function focusAction(index) {
+                    actionIndex = failed ? Math.min(2, Math.max(0, index)) : 2;
+                    Navigator.focus([retry, system, cancel][actionIndex][0]);
+                }
                 var previousCallback, callback, timeout, session, closed = false, failed = false;
                 function clearSession() {
                     clearTimeout(timeout);
@@ -112,7 +120,7 @@
                     if (closed || destroyed) return;
                     failed = true; clearSession();
                     panel.addClass('lc-voice--error'); title.text('Не удалось распознать речь'); hint.text(message);
-                    retry.removeClass('lc-hidden');
+                    retry.removeClass('lc-hidden'); system.removeClass('lc-hidden'); actionIndex = 0;
                     if (Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'lc_voice') { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(retry, panel, true); }
                 }
                 function complete(value) {
@@ -123,17 +131,22 @@
                 }
                 function listen() {
                     if (closed) return;
-                    failed = false; clearSession(); panel.removeClass('lc-voice--error'); retry.addClass('lc-hidden');
+                    failed = false; clearSession(); panel.removeClass('lc-voice--error'); retry.addClass('lc-hidden'); system.addClass('lc-hidden'); actionIndex = 2;
                     title.text('Слушаю…'); hint.text('Назовите фильм или сериал');
                     if (Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'lc_voice') { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(cancel, panel, true); }
                     timeout = setTimeout(function () { error('Не удалось получить ответ от микрофона. Попробуйте ещё раз.'); }, 30000);
-                    if (android) {
+                    if (nativeVoice) {
                         previousCallback = window.voiceResult;
                         var nativeCallback = function (value) { if (window.voiceResult === nativeCallback) complete(value); };
                         callback = nativeCallback;
                         window.voiceResult = callback;
-                        try { Lampa.Android.voiceStart(); } catch (ignore) { error('Проверьте доступ к микрофону и попробуйте ещё раз.'); }
-                        return;
+                        try {
+                            if (nativeVoice.voiceStart() !== false) return;
+                        } catch (ignore) {}
+                        if (closed) return;
+                        if (window.voiceResult === callback) window.voiceResult = previousCallback;
+                        callback = null;
+                        if (!Speech) { error('Проверьте разрешение на микрофон для Lampa или выберите системный ввод.'); return; }
                     }
                     try {
                         session = new Speech(); recognition = session;
@@ -145,17 +158,26 @@
                             for (var i = 0; i < event.results.length; i++) { var result = event.results[i]; if (result && result[0]) { text += (text ? ' ' : '') + result[0].transcript; if (result.isFinal === false) isFinal = false; } }
                             if (text) { title.text(text); if (isFinal) complete(text); }
                         };
-                        session.onerror = function (event) { if (session === currentSession) error(event && (event.error === 'not-allowed' || event.error === 'service-not-allowed') ? 'Разрешите доступ к микрофону в настройках устройства.' : 'Проверьте микрофон и попробуйте ещё раз.'); };
+                        session.onerror = function (event) {
+                            if (session !== currentSession) return;
+                            var reason = event && event.error;
+                            if (reason === 'not-allowed' || reason === 'service-not-allowed') {
+                                error(window.isSecureContext === false ? 'Откройте Lampa по HTTPS или выберите системный ввод.' : 'Разрешите доступ к микрофону в браузере и настройках устройства.');
+                            } else if (reason === 'network') error('Сервис распознавания недоступен. Проверьте сеть или выберите системный ввод.');
+                            else if (reason === 'audio-capture') error('Микрофон недоступен. Проверьте выбранное устройство ввода.');
+                            else error('Не удалось распознать речь. Попробуйте ещё раз.');
+                        };
                         session.onend = function () { if (session === currentSession && !failed) error('Не расслышал название. Попробуйте ещё раз.'); };
                         session.start();
                     } catch (ignore) { error('Не удалось запустить микрофон. Попробуйте ещё раз.'); }
                 }
+                system.on('hover:enter', function () { close(false); systemVoiceInput(); });
                 retry.on('hover:enter', listen); cancel.on('hover:enter', function () { close(false); });
                 content.append(panel); cancelVoice = close;
                 Lampa.Controller.add('lc_voice', {
                     toggle: function () { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(failed ? retry : cancel, panel, true); },
-                    left: function () { if (failed) Navigator.focus(retry[0]); },
-                    right: function () { Navigator.focus(cancel[0]); },
+                    left: function () { if (failed) focusAction(actionIndex - 1); },
+                    right: function () { if (failed) focusAction(actionIndex + 1); },
                     back: function () { close(false); }
                 });
                 Lampa.Controller.toggle('lc_voice'); listen();
@@ -177,11 +199,15 @@
                 letterKeys.forEach(function (key) { key.item.text(layouts[language][key.row].charAt(key.column).toUpperCase()); });
                 if (languageKey) languageKey.text(lastLanguage === 0 ? 'АБВ' : 'ABC');
             }
+            var mic = content.find('.lc-search-mic');
+            navigationRows.push([mic]);
+            mic.on('hover:focus', function () { rowIndex = 0; columnIndex = 0; focus(mic); });
+            mic.on('hover:enter', voice);
+            mic.on('click', voice);
             var sideKeys = [
                 { title: '⌫', label: 'Стереть символ', className: 'lc-search-key lc-search-key--side', action: function () { setQuery(query.slice(0, -1)); } },
                 { title: '&123', label: 'Цифры и символы', className: 'lc-search-key lc-search-key--side', action: function () { updateLanguage(language === 2 ? lastLanguage : 2); } },
-                { title: 'АБВ', label: 'Переключить язык', className: 'lc-search-key lc-search-key--side', init: function (item) { languageKey = item; }, action: function () { updateLanguage(lastLanguage === 0 ? 1 : 0); } },
-                { title: '', label: 'Голосовой ввод', icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"></path></svg>', className: 'lc-search-key lc-search-key--side', action: voice }
+                { title: 'АБВ', label: 'Переключить язык', className: 'lc-search-key lc-search-key--side', init: function (item) { languageKey = item; }, action: function () { updateLanguage(lastLanguage === 0 ? 1 : 0); } }
             ];
             for (var r = 0; r < 5; r++) {
                 var definitions = [];

@@ -1,7 +1,63 @@
         function setHero(card, type, direction) {
+            var backdrop = image(card.backdrop_path || card.background_image || card.poster_path || card.img, 'w1280');
+            var imageRun = ++backdropRun;
+            pendingSlide = null;
+            if (!direction) renderHero(card, type, direction);
+            function ready() {
+                if (destroyed || imageRun !== backdropRun) return;
+                // Finish the visible slide and keep only the latest requested destination.
+                if (direction && backdropTimer !== null) { pendingSlide = ready; return; }
+                if (direction && current !== card) renderHero(card, type, direction);
+                if (backdrop === currentBackdrop) return;
+                var base = html.find('.lc-hero__image'), next = html.find('.lc-hero__next');
+                var url = backdrop ? 'url("' + backdrop.replace(/["\\\n\r]/g, '') + '")' : 'none';
+                function settle() {
+                    base.addClass('lc-slide-reset').removeClass('lc-exit-left lc-exit-right').css('background-image', url);
+                    next.addClass('lc-slide-reset').removeClass('is-visible lc-from-right lc-from-left').css('background-image', 'none');
+                    if (base[0]) void base[0].offsetWidth;
+                    base.removeClass('lc-slide-reset');
+                    next.removeClass('lc-slide-reset');
+                }
+                var animate = currentBackdrop && setting('lc_glass_motion') &&
+                    !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+                currentBackdrop = backdrop;
+                if (finishSlide) {
+                    clearTimeout(backdropTimer);
+                    finishSlide();
+                }
+                if (!animate) { settle(); return; }
+                next.css('background-image', url);
+                if (direction) next.addClass(direction > 0 ? 'lc-from-right' : 'lc-from-left');
+                if (next[0]) void next[0].offsetWidth;
+                if (direction) base.addClass(direction > 0 ? 'lc-exit-left' : 'lc-exit-right');
+                next.addClass('is-visible');
+                finishSlide = function () {
+                    finishSlide = null;
+                    if (destroyed) return;
+                    settle();
+                    backdropTimer = null;
+                    var resume = pendingSlide;
+                    pendingSlide = null;
+                    if (resume) resume();
+                };
+                backdropTimer = setTimeout(finishSlide, 650);
+            }
+            if (backdrop && backdrop !== currentBackdrop && window.Image) {
+                var preload = new window.Image();
+                preload.onload = ready;
+                preload.onerror = function () {
+                    if (direction && !destroyed && imageRun === backdropRun) {
+                        backdrop = '';
+                        ready();
+                    }
+                };
+                preload.src = backdrop;
+            } else ready();
+        }
+
+        function renderHero(card, type, direction) {
             var title = card.title || card.name || card.original_title || card.original_name || 'Без названия';
             var date = card.release_date || card.first_air_date || '';
-            var backdrop = image(card.backdrop_path || card.background_image || card.poster_path || card.img, 'w1280');
             current = card;
             currentType = type;
             var logo = html.find('.lc-hero__logo'), titleNode = html.find('.lc-title'), logoKey = kind(card, type) + ':' + card.id;
@@ -16,30 +72,6 @@
                 heroContent.removeClass('lc-enter-right lc-enter-left');
                 if (heroContent[0]) void heroContent[0].offsetWidth;
                 heroContent.addClass(direction > 0 ? 'lc-enter-right' : 'lc-enter-left');
-            }
-            if (backdrop !== currentBackdrop) {
-                var imageRun = ++backdropRun, url = backdrop ? 'url("' + backdrop.replace(/["\\\n\r]/g, '') + '")' : 'none';
-                function swapBackdrop() {
-                    if (destroyed || imageRun !== backdropRun) return;
-                    var base = html.find('.lc-hero__image'), next = html.find('.lc-hero__next');
-                    clearTimeout(backdropTimer);
-                    base.addClass('lc-slide-reset').removeClass('lc-exit-left lc-exit-right');
-                    next.removeClass('is-visible lc-from-right lc-from-left');
-                    if (base[0]) void base[0].offsetWidth;
-                    base.removeClass('lc-slide-reset');
-                    if (!currentBackdrop || !setting('lc_glass_motion')) { base.css('background-image', url); }
-                    else {
-                        next.css('background-image', url);
-                        if (direction) next.addClass(direction > 0 ? 'lc-from-right' : 'lc-from-left');
-                        if (next[0]) void next[0].offsetWidth;
-                        if (direction) base.addClass(direction > 0 ? 'lc-exit-left' : 'lc-exit-right');
-                        next.addClass('is-visible');
-                        backdropTimer = setTimeout(function () { if (!destroyed && imageRun === backdropRun) { base.addClass('lc-slide-reset').removeClass('lc-exit-left lc-exit-right').css('background-image', url); next.removeClass('is-visible lc-from-right lc-from-left'); if (base[0]) void base[0].offsetWidth; base.removeClass('lc-slide-reset'); } }, 650);
-                    }
-                    currentBackdrop = backdrop;
-                }
-                if (backdrop && window.Image) { var preload = new window.Image(); preload.onload = swapBackdrop; preload.onerror = function () {}; preload.src = backdrop; }
-                else swapBackdrop();
             }
             function applyLogo(path) { if (!destroyed && current === card && path) { logo.attr('src', image(path, 'w500')).removeClass('lc-hidden'); titleNode.addClass('lc-hidden'); } }
             if (logoCache[logoKey] !== undefined) applyLogo(logoCache[logoKey]);

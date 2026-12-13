@@ -491,8 +491,12 @@ to{opacity:0}
 .lc-filter-tools .lc-filter-reset.focus,.lc-filter-tools .lc-filter-reset:hover{background:rgba(170,178,190,.25);color:#fff;border-color:transparent;box-shadow:none}
 .lc-search-layout{background:radial-gradient(ellipse at 18% 7%,rgba(35,91,157,.19),transparent 37%),radial-gradient(ellipse at 78% 12%,rgba(128,49,89,.13),transparent 35%),radial-gradient(ellipse at 35% 78%,rgba(74,49,119,.10),transparent 38%)}
 .lc-search-column{min-width:0}
-.lc-search-layout .lc-search-bar{display:flex;align-items:center;gap:.65em;margin:0 0 1.15em;padding:0 .9em;border-radius:999px;border:1px solid rgba(204,225,255,.55);background:linear-gradient(145deg,rgba(98,130,176,.38),rgba(22,28,40,.8));box-shadow:inset 0 1px rgba(255,255,255,.38),0 0 .85em rgba(130,190,255,.32),0 0 1.8em rgba(108,158,240,.12);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
-.lc-search-bar svg{width:1.25em;height:1.25em;flex:none;fill:none;stroke:#e5f1ff;stroke-width:1.8;stroke-linecap:round}
+.lc-search-head{display:flex;align-items:center;margin-bottom:1.15em}
+.lc-search-head .lc-search-bar,.lc-search-head .lc-search-mic{box-sizing:border-box;height:3.1em;background:linear-gradient(145deg,rgba(98,130,176,.38),rgba(22,28,40,.8));border:1px solid rgba(204,225,255,.55);box-shadow:inset 0 1px rgba(255,255,255,.38),0 0 .85em rgba(130,190,255,.32)}
+.lc-search-head .lc-search-bar{display:flex;align-items:center;border-radius:999px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);flex:1;min-width:0;margin:0;padding:0 1.15em}
+.lc-search-mic{flex:0 0 3.1em;display:flex;align-items:center;justify-content:center;margin-right:.65em;border-radius:50%;color:#eef5ff;cursor:pointer}
+.lc-search-mic svg{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;pointer-events:none}
+.lc-search-mic.focus,.lc-search-mic:hover{background:#edf5ff;color:#111927;border-color:#fff;box-shadow:0 0 1.3em rgba(160,207,255,.75)}
 .lc-search-layout .lc-search-input{background:transparent;border:0;box-shadow:none;padding:.75em 0;min-width:0;color:#fff}
 .lc-search-layout .lc-search-input:focus{box-shadow:none}
 .lc-search-keyboard .lc-search-key.focus,.lc-search-keyboard .lc-search-key:hover,.lc-search-keyboard .lc-search-key:not(.lc-search-key--action).focus,.lc-search-keyboard .lc-search-key:not(.lc-search-key--action):hover{color:#fff;border-radius:12px;border-color:rgba(207,227,255,.85);background:linear-gradient(145deg,rgba(165,195,235,.35),rgba(65,88,123,.25));box-shadow:inset 0 1px rgba(255,255,255,.55),0 0 .65em rgba(160,207,255,.55),0 0 1.25em rgba(108,168,250,.22);transform:none}
@@ -561,7 +565,7 @@ body.lc-theme-active,.lc,.lc-editor-layer{--lc-font-size-hero:3em;--lc-font-size
 .lc:not(.lc-inner) .lc-card{transition:transform .22s ease}
 .lc:not(.lc-inner) .lc-card.focus{transform:scale(1.04);animation:none}
 .lc:not(.lc-inner) .lc-hero__next{position:absolute;top:0;right:0;bottom:0;left:0;background-size:cover;background-position:center 25%;opacity:0;transition:opacity .65s ease;pointer-events:none}
-.lc:not(.lc-inner) .lc-hero__next.is-visible{opacity:.85}
+.lc:not(.lc-inner) .lc-hero__next.is-visible{opacity:1}
 body.lc-motion-off .lc-hero__next{transition:none!important}
 @media (prefers-reduced-motion:reduce){.lc-hero__next{transition:none!important}
 }
@@ -746,7 +750,7 @@ body.lc-detail-active .full-start-new__reactions .lc-detail-reaction.reaction--v
 body.lc-detail-active .full-start-new__reactions .lc-detail-reaction.reaction--voted.focus{background:linear-gradient(145deg,rgba(162,202,245,.78),rgba(67,94,132,.9));box-shadow:inset 0 1px rgba(255,255,255,.75),0 0 0 1px #fff,0 0 1.3em rgba(160,207,255,.95)}
 body.lc-detail-active{background-color:#090b12;background-image:radial-gradient(ellipse 42em 32em at 13% 7%,rgba(27,107,196,.48),transparent 72%),radial-gradient(ellipse 38em 30em at 80% 12%,rgba(170,51,91,.38),transparent 72%),radial-gradient(ellipse 39em 33em at 36% 58%,rgba(94,57,166,.31),transparent 72%),linear-gradient(145deg,#0b1020,#090a10 65%);background-repeat:no-repeat;background-size:100% 100%}
 .lc:not(.lc-inner) .lc-hero{background:transparent}
-.lc:not(.lc-inner) .lc-hero__image,.lc:not(.lc-inner) .lc-hero__next{-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 48%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0%,#000 48%,transparent 100%)}
+.lc:not(.lc-inner) .lc-hero__frames{position:absolute;top:0;right:0;bottom:0;left:0;opacity:.85;-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 48%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0%,#000 48%,transparent 100%)}
 .lc:not(.lc-inner) .lc-hero__shade{background:linear-gradient(90deg,rgba(8,9,13,.96),rgba(8,9,13,.72) 36%,rgba(8,9,13,.08) 80%),linear-gradient(180deg,rgba(7,8,12,.25),transparent 30%);-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 48%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0%,#000 48%,transparent 100%)}
 @supports not ((-webkit-mask-image:linear-gradient(#000,transparent)) or (mask-image:linear-gradient(#000,transparent))){.lc:not(.lc-inner) .lc-hero__shade{background:linear-gradient(90deg,rgba(8,9,13,.96),rgba(8,9,13,.72) 36%,transparent 80%),linear-gradient(to top,#0b1020,transparent 58%)}
 }
@@ -806,15 +810,15 @@ body.lc-detail-active.lc-detail-tv .lc-detail-cast__person img{height:5.5vw;obje
 /* Align the description heading with the poster and description text. */
 body.lc-detail-active .lc-detail-description>.items-line__head{padding-left:3.5vw;padding-right:3.5vw}
 body.lc-detail-active .lc-detail-back.focus{outline:none;background:rgba(111,134,168,.72);border-color:rgba(215,232,255,.6);box-shadow:inset 0 1px rgba(255,255,255,.48),0 0 .9em rgba(160,207,255,.68),0 0 1.6em rgba(108,158,240,.25)}
-/* Directional banner transition; the old image exits as the next one arrives. */
-.lc:not(.lc-inner) .lc-hero__image{-webkit-transition:-webkit-transform .65s ease;transition:transform .65s ease}
-.lc:not(.lc-inner) .lc-hero__image.lc-slide-reset{-webkit-transition:none;transition:none}
-.lc:not(.lc-inner) .lc-hero__image.lc-exit-left{-webkit-transform:translateX(-100%);transform:translateX(-100%)}
-.lc:not(.lc-inner) .lc-hero__image.lc-exit-right{-webkit-transform:translateX(100%);transform:translateX(100%)}
-.lc:not(.lc-inner) .lc-hero__next.lc-from-right,.lc:not(.lc-inner) .lc-hero__next.lc-from-left{opacity:.85;-webkit-transition:none;transition:none}
-.lc:not(.lc-inner) .lc-hero__next.lc-from-right{-webkit-transform:translateX(100%);transform:translateX(100%)}
-.lc:not(.lc-inner) .lc-hero__next.lc-from-left{-webkit-transform:translateX(-100%);transform:translateX(-100%)}
-.lc:not(.lc-inner) .lc-hero__next.is-visible.lc-from-right,.lc:not(.lc-inner) .lc-hero__next.is-visible.lc-from-left{-webkit-transform:translateX(0);transform:translateX(0);-webkit-transition:-webkit-transform .65s ease;transition:transform .65s ease}
+/* Fade over an opaque frame. Scale covers both edges during the lateral pan. */
+.lc:not(.lc-inner) .lc-hero__image{opacity:1;-webkit-transition:-webkit-transform .65s ease;transition:transform .65s ease}
+.lc:not(.lc-inner) .lc-hero__image.lc-exit-left{-webkit-transform:translateX(-6%) scale(1.12);transform:translateX(-6%) scale(1.12)}
+.lc:not(.lc-inner) .lc-hero__image.lc-exit-right{-webkit-transform:translateX(6%) scale(1.12);transform:translateX(6%) scale(1.12)}
+.lc:not(.lc-inner) .lc-hero__next.lc-from-right,.lc:not(.lc-inner) .lc-hero__next.lc-from-left{-webkit-transition:none;transition:none}
+.lc:not(.lc-inner) .lc-hero__next.lc-from-right{-webkit-transform:translateX(6%) scale(1.12);transform:translateX(6%) scale(1.12)}
+.lc:not(.lc-inner) .lc-hero__next.lc-from-left{-webkit-transform:translateX(-6%) scale(1.12);transform:translateX(-6%) scale(1.12)}
+.lc:not(.lc-inner) .lc-hero__next.is-visible.lc-from-right,.lc:not(.lc-inner) .lc-hero__next.is-visible.lc-from-left{-webkit-transform:translateX(0) scale(1);transform:translateX(0) scale(1);-webkit-transition:-webkit-transform .65s ease,opacity .65s ease;transition:transform .65s ease,opacity .65s ease}
+.lc:not(.lc-inner) .lc-hero__image.lc-slide-reset,.lc:not(.lc-inner) .lc-hero__next.lc-slide-reset{-webkit-transition:none!important;transition:none!important}
 @-webkit-keyframes lc-hero-enter-right{from{opacity:0;-webkit-transform:translateX(12%)}to{opacity:1;-webkit-transform:translateX(0)}}
 @keyframes lc-hero-enter-right{from{opacity:0;transform:translateX(12%)}to{opacity:1;transform:translateX(0)}}
 @-webkit-keyframes lc-hero-enter-left{from{opacity:0;-webkit-transform:translateX(-12%)}to{opacity:1;-webkit-transform:translateX(0)}}

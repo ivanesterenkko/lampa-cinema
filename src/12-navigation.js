@@ -12,7 +12,7 @@
                 else if (!document.body.classList.contains('lc-shell-active')) Lampa.Controller.toggle('head');
                 return;
             }
-            if (page === 'search' && direction < 0 && rowIndex === searchResultsStart && navigationRows[0] && navigationRows[0][0]) { focusNavigation(navigationRows[0][0][0]); return; }
+            if (page === 'search' && direction < 0 && rowIndex === searchResultsStart && navigationRows[1] && navigationRows[1][0]) { focusNavigation(navigationRows[1][0][0]); return; }
             var nextRow = rowIndex + direction;
             if (nextRow < 0) {
                 if (rowIndex >= 0 && page === 'home') focusNavigation(button[0]);
@@ -47,7 +47,7 @@
             if (page === 'search' && direction > 0 && rowIndex === searchHistoryRow && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchHistoryClearRow]) focusNavigation(navigationRows[searchHistoryClearRow][0][0]);
             else if (page === 'search' && direction < 0 && rowIndex === searchHistoryClearRow && navigationRows[searchHistoryRow] && navigationRows[searchHistoryRow].length) focusNavigation(navigationRows[searchHistoryRow][navigationRows[searchHistoryRow].length - 1][0]);
             else if (page === 'search' && direction > 0 && rowIndex < searchResultsStart && nextColumn >= navigationRows[rowIndex].length && navigationRows[searchResultsStart] && navigationRows[searchResultsStart].length) focusNavigation(navigationRows[searchResultsStart][0][0]);
-            else if (page === 'search' && direction < 0 && rowIndex >= searchResultsStart && nextColumn < 0 && navigationRows[0] && navigationRows[0].length) focusNavigation(navigationRows[0][0][0]);
+            else if (page === 'search' && direction < 0 && rowIndex >= searchResultsStart && nextColumn < 0 && navigationRows[1] && navigationRows[1].length) focusNavigation(navigationRows[1][0][0]);
             else if (nextColumn >= 0 && nextColumn < navigationRows[rowIndex].length) focusNavigation(navigationRows[rowIndex][nextColumn][0]);
         }
 
