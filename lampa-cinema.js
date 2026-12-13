@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.14.25';
+    var VERSION = '4.14.26';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -2127,13 +2127,13 @@
                     if (bridge && typeof bridge.voiceStart === 'function') nativeVoice = bridge;
                     if (Lampa.Android && typeof Lampa.Android.voiceStart === 'function' && version >= 25) nativeVoice = Lampa.Android;
                 }
-                if (!nativeVoice && !Speech) { systemVoiceInput(); return; }
                 var panel = $('<div class="lc-voice" role="dialog" aria-label="Голосовой поиск"><div class="lc-voice__card"><div class="lc-voice__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"></path></svg></div><div class="lc-voice__title">Слушаю…</div><div class="lc-voice__hint">Назовите фильм или сериал</div><div class="lc-voice__actions"><div class="lc-voice__retry selector lc-hidden">Попробовать ещё раз</div><div class="lc-voice__system selector lc-hidden">Системный ввод</div><div class="lc-voice__cancel selector">Отмена</div></div></div></div>');
                 var title = panel.find('.lc-voice__title'), hint = panel.find('.lc-voice__hint');
                 var retry = panel.find('.lc-voice__retry'), cancel = panel.find('.lc-voice__cancel');
                 var system = panel.find('.lc-voice__system'), actionIndex = 2;
+                if (nativeVoice) system.text('Микрофон Android');
                 function focusAction(index) {
-                    actionIndex = failed ? Math.min(2, Math.max(0, index)) : 2;
+                    actionIndex = failed ? Math.min(2, Math.max(Speech ? 0 : 1, index)) : 2;
                     Navigator.focus([retry, system, cancel][actionIndex][0]);
                 }
                 var previousCallback, callback, timeout, session, closed = false, failed = false;
@@ -2152,9 +2152,9 @@
                 function error(message) {
                     if (closed || destroyed) return;
                     failed = true; clearSession();
-                    panel.addClass('lc-voice--error'); title.text('Не удалось распознать речь'); hint.text(message);
-                    retry.removeClass('lc-hidden'); system.removeClass('lc-hidden'); actionIndex = 0;
-                    if (Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'lc_voice') { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(retry, panel, true); }
+                    panel.removeClass('lc-hidden').addClass('lc-voice--error'); title.text('Не удалось распознать речь'); hint.text(nativeVoice ? message.replace('системный ввод', '«Микрофон Android»') : message);
+                    retry.toggleClass('lc-hidden', !Speech); system.removeClass('lc-hidden'); actionIndex = Speech ? 0 : 1;
+                    if (Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'lc_voice') { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(Speech ? retry : system, panel, true); }
                 }
                 function complete(value) {
                     value = String(value || '').trim();
@@ -2162,13 +2162,19 @@
                     if (!value) { error('Попробуйте ещё раз и произнесите название отчётливо.'); return; }
                     close(false); setQuery(value);
                 }
-                function listen() {
+                function listen(useAndroid) {
                     if (closed) return;
+                    if (!Speech && useAndroid !== true) {
+                        error(nativeVoice ? 'На этом устройстве голосовой поиск доступен только в отдельном окне Android.' : 'Для диктовки откройте системную клавиатуру.');
+                        title.text('Голосовой поиск');
+                        return;
+                    }
                     failed = false; clearSession(); panel.removeClass('lc-voice--error'); retry.addClass('lc-hidden'); system.addClass('lc-hidden'); actionIndex = 2;
                     title.text('Слушаю…'); hint.text('Назовите фильм или сериал');
                     if (Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'lc_voice') { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(cancel, panel, true); }
                     timeout = setTimeout(function () { error('Не удалось получить ответ от микрофона. Попробуйте ещё раз.'); }, 30000);
-                    if (nativeVoice) {
+                    if (useAndroid === true && nativeVoice) {
+                        panel.addClass('lc-hidden');
                         previousCallback = window.voiceResult;
                         var nativeCallback = function (value) { if (window.voiceResult === nativeCallback) complete(value); };
                         callback = nativeCallback;
@@ -2176,10 +2182,8 @@
                         try {
                             if (nativeVoice.voiceStart() !== false) return;
                         } catch (ignore) {}
-                        if (closed) return;
-                        if (window.voiceResult === callback) window.voiceResult = previousCallback;
-                        callback = null;
-                        if (!Speech) { error('Проверьте разрешение на микрофон для Lampa или выберите системный ввод.'); return; }
+                        error('Не удалось запустить микрофон Android. Проверьте разрешение на микрофон для Lampa.');
+                        return;
                     }
                     try {
                         session = new Speech(); recognition = session;
@@ -2204,11 +2208,14 @@
                         session.start();
                     } catch (ignore) { error('Не удалось запустить микрофон. Попробуйте ещё раз.'); }
                 }
-                system.on('hover:enter', function () { close(false); systemVoiceInput(); });
-                retry.on('hover:enter', listen); cancel.on('hover:enter', function () { close(false); });
+                system.on('hover:enter', function () {
+                    if (nativeVoice) listen(true);
+                    else { close(false); systemVoiceInput(); }
+                });
+                retry.on('hover:enter', function () { listen(false); }); cancel.on('hover:enter', function () { close(false); });
                 content.append(panel); cancelVoice = close;
                 Lampa.Controller.add('lc_voice', {
-                    toggle: function () { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(failed ? retry : cancel, panel, true); },
+                    toggle: function () { Lampa.Controller.collectionSet(panel, false, true); Lampa.Controller.collectionFocus(failed ? (Speech ? retry : system) : cancel, panel, true); },
                     left: function () { if (failed) focusAction(actionIndex - 1); },
                     right: function () { if (failed) focusAction(actionIndex + 1); },
                     back: function () { close(false); }

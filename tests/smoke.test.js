@@ -693,13 +693,33 @@ context.window.AndroidJS = { appVersion: function () { return 'android-25'; }, v
 var savedVoicePlatform = Lampa.Platform, savedVoiceAndroid = Lampa.Android;
 Lampa.Platform = { is: function (name) { return name === 'android'; } };
 Lampa.Android = { voiceStart: function () { nativeVoiceStarts++; } };
+function currentVoicePanel() {
+    return searchContent.children.filter(function (entry) { return entry.markup && entry.markup.indexOf('class="lc-voice"') >= 0; }).pop();
+}
+function chooseAndroidMic() {
+    voiceKey.trigger('hover:enter');
+    currentVoicePanel().find('.lc-voice__system').trigger('hover:enter');
+    assert.ok(currentVoicePanel().hasClass('lc-hidden'), 'native UI never overlaps the plugin dialog');
+}
 voiceKey.trigger('hover:enter');
-assert.equal(nativeVoiceStarts, 1, 'Android TV uses the Lampa native microphone even if browser speech exists');
+assert.equal(nativeVoiceStarts, 0, 'direct recognition takes priority over Android dialog');
+speechSession.onresult({ results: [[{ transcript: 'Контакт' }]] });
+assert.equal(searchInput.val(), 'Контакт');
+voiceKey.trigger('hover:enter');
+speechSession.onerror({error:'network'});
+assert.equal(nativeVoiceStarts, 0, 'recognition errors do not launch Android automatically');
+voiceControllers.lc_voice.back();
+var savedSpeech = context.window.SpeechRecognition;
+delete context.window.SpeechRecognition;
+voiceKey.trigger('hover:enter');
+assert.equal(nativeVoiceStarts, 0, 'native-only devices require explicit selection');
+currentVoicePanel().find('.lc-voice__system').trigger('hover:enter');
+assert.equal(nativeVoiceStarts, 1);
 var nativeCallback = context.window.voiceResult;
 nativeCallback('Дюна');
 assert.equal(searchCalls[searchCalls.length - 1].params.query, encodeURIComponent('Дюна'), 'native voice result automatically searches');
 assert.strictEqual(context.window.voiceResult, previousVoiceCallback, 'native callback ownership is restored after recognition');
-voiceKey.trigger('hover:enter');
+chooseAndroidMic();
 nativeCallback = context.window.voiceResult;
 search.pause();
 assert.strictEqual(context.window.voiceResult, previousVoiceCallback, 'leaving the page releases the native voice callback');
@@ -709,18 +729,19 @@ assert.equal(searchCalls.length, callsBeforeLateVoice, 'late native results are 
 search.start();
 var originalVoiceTimer = context.setTimeout, voiceTimeout;
 context.setTimeout = function (fn, delay) { if (delay === 30000) { voiceTimeout = fn; return 42; } return originalVoiceTimer(fn, delay); };
-voiceKey.trigger('hover:enter');
+chooseAndroidMic();
 var expiredNativeCallback = context.window.voiceResult;
 voiceTimeout();
 voicePanel = searchContent.children.filter(function (entry) { return entry.markup && entry.markup.indexOf('class="lc-voice"') >= 0; }).pop();
 assert.ok(voicePanel.find('.lc-voice__hint').text().indexOf('Не удалось получить ответ') >= 0, 'native voice timeout offers a retry');
-voicePanel.find('.lc-voice__retry').trigger('hover:enter');
+voicePanel.find('.lc-voice__system').trigger('hover:enter');
 var callsBeforeExpired = searchCalls.length;
 expiredNativeCallback('Устаревший ответ');
 assert.equal(searchCalls.length, callsBeforeExpired, 'a previous native callback cannot complete the retry');
 voiceControllers.lc_voice.back();
 context.setTimeout = originalVoiceTimer;
 context.window.AndroidJS.appVersion = function () { return 'android-24'; };
+context.window.SpeechRecognition = savedSpeech;
 var nativeStartsBeforeOldVersion = nativeVoiceStarts;
 voiceKey.trigger('hover:enter');
 assert.equal(nativeVoiceStarts, nativeStartsBeforeOldVersion, 'old Android versions fall back to browser speech');
@@ -729,14 +750,16 @@ voiceControllers.lc_voice.back();
 var directVoiceCalls = 0;
 context.window.AndroidJS = { voiceStart: function () { directVoiceCalls++; } };
 Lampa.Android = undefined;
-voiceKey.trigger('hover:enter');
+delete context.window.SpeechRecognition;
+chooseAndroidMic();
 assert.equal(directVoiceCalls, 1, 'Android bridge works without platform metadata or wrapper');
 context.window.voiceResult('Солярис');
 assert.equal(searchInput.val(), 'Солярис');
-var priorSession = speechSession;
+
 context.window.AndroidJS.voiceStart = function () { throw new Error('unavailable'); };
 voiceKey.trigger('hover:enter');
-assert.notStrictEqual(speechSession, priorSession, 'browser speech takes over after a native launch failure');
+currentVoicePanel().find('.lc-voice__system').trigger('hover:enter');
+assert.ok(!currentVoicePanel().hasClass('lc-hidden'), 'failed Android launch restores the dialog');
 assert.strictEqual(context.window.voiceResult, previousVoiceCallback);
 voiceControllers.lc_voice.back();
 Lampa.Platform = savedVoicePlatform; Lampa.Android = savedVoiceAndroid;
@@ -767,7 +790,9 @@ assert.ok(searchInput[0].wasFocused && voiceControllerName === 'content', 'faile
 searchInput[0].wasFocused = false;
 delete context.window.webkitSpeechRecognition;
 voiceKey.trigger('hover:enter');
-assert.ok(searchInput.removedReadonly && searchInput[0].wasFocused, 'unsupported speech recognition opens system text input');
+assert.ok(!searchInput[0].wasFocused, 'system keyboard does not open automatically');
+currentVoicePanel().find('.lc-voice__system').trigger('hover:enter');
+assert.ok(searchInput.removedReadonly && searchInput[0].wasFocused, 'explicit system input opens keyboard');
 searchInput.val('Дюна'); searchInput.trigger('input');
 assert.equal(searchCalls[searchCalls.length - 1].params.query, encodeURIComponent('Дюна'), 'system keyboard input updates search');
 searchInput.trigger('blur');
