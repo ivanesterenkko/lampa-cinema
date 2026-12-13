@@ -23,6 +23,10 @@
                 Lampa.Controller.collectionSet(scroll.render());
                 if (last) Lampa.Controller.collectionFocus(last, scroll.render());
             }
+            function flashKey(item) {
+                item.addClass('lc-key-pressed');
+                setTimeout(function () { item.removeClass('lc-key-pressed'); }, 180);
+            }
             function addSearchRow(container, definitions, className) {
                 var row = [], rowNumber = navigationRows.length;
                 navigationRows.push(row);
@@ -33,7 +37,7 @@
                     var item = $('<div class="' + definition.className + ' selector"' + (definition.label ? ' aria-label="' + safe(definition.label) + '"' : '') + '>' + (definition.icon || safe(definition.title)) + '</div>');
                     row.push(item);
                     item.on('hover:focus', function () { rowIndex = itemRow; columnIndex = itemColumn; focus(item); });
-                    item.on('hover:enter', function () { if (definition.className.indexOf('lc-search-key') >= 0) { item.addClass('lc-key-pressed'); setTimeout(function () { item.removeClass('lc-key-pressed'); }, 180); } definition.action(); });
+                    item.on('hover:enter', function () { if (definition.className.indexOf('lc-search-key') >= 0) flashKey(item); definition.action(); });
                     if (definition.init) definition.init(item);
                     element.append(item);
                 });
@@ -202,8 +206,13 @@
             var mic = content.find('.lc-search-mic');
             navigationRows.push([mic]);
             mic.on('hover:focus', function () { rowIndex = 0; columnIndex = 0; focus(mic); });
-            mic.on('hover:enter', voice);
-            mic.on('click', voice);
+            function pressMic() {
+                if (cancelVoice) return;
+                flashKey(mic);
+                voice();
+            }
+            mic.on('hover:enter', pressMic);
+            mic.on('click', pressMic);
             var sideKeys = [
                 { title: '⌫', label: 'Стереть символ', className: 'lc-search-key lc-search-key--side', action: function () { setQuery(query.slice(0, -1)); } },
                 { title: '&123', label: 'Цифры и символы', className: 'lc-search-key lc-search-key--side', action: function () { updateLanguage(language === 2 ? lastLanguage : 2); } },

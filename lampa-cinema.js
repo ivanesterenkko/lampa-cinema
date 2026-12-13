@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.14.24';
+    var VERSION = '4.14.25';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -1046,16 +1046,16 @@
             ".lc-search-layout{background:radial-gradient(ellipse at 18% 7%,rgba(35,91,157,.19),transparent 37%),radial-gradient(ellipse at 78% 12%,rgba(128,49,89,.13),transparent 35%),radial-gradient(ellipse at 35% 78%,rgba(74,49,119,.10),transparent 38%)}" +
             ".lc-search-column{min-width:0}" +
             ".lc-search-head{display:flex;align-items:center;margin-bottom:1.15em}" +
-            ".lc-search-head .lc-search-bar,.lc-search-head .lc-search-mic{box-sizing:border-box;height:3.1em;background:linear-gradient(145deg,rgba(98,130,176,.38),rgba(22,28,40,.8));border:1px solid rgba(204,225,255,.55);box-shadow:inset 0 1px rgba(255,255,255,.38),0 0 .85em rgba(130,190,255,.32)}" +
-            ".lc-search-head .lc-search-bar{display:flex;align-items:center;border-radius:999px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);flex:1;min-width:0;margin:0;padding:0 1.15em}" +
+            ".lc-search-head .lc-search-bar,.lc-search-head .lc-search-mic{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-sizing:border-box;height:3.1em;background:linear-gradient(145deg,rgba(98,130,176,.38),rgba(22,28,40,.8));border:1px solid rgba(204,225,255,.55);box-shadow:inset 0 1px rgba(255,255,255,.38),0 0 .85em rgba(130,190,255,.32)}" +
+            ".lc-search-head .lc-search-bar{display:flex;align-items:center;border-radius:999px;flex:1;min-width:0;margin:0;padding:0 1.15em}" +
             ".lc-search-mic{flex:0 0 3.1em;display:flex;align-items:center;justify-content:center;margin-right:.65em;border-radius:50%;color:#eef5ff;cursor:pointer}" +
             ".lc-search-mic svg{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;pointer-events:none}" +
-            ".lc-search-mic.focus,.lc-search-mic:hover{background:#edf5ff;color:#111927;border-color:#fff;box-shadow:0 0 1.3em rgba(160,207,255,.75)}" +
             ".lc-search-layout .lc-search-input{background:transparent;border:0;box-shadow:none;padding:.75em 0;min-width:0;color:#fff}" +
             ".lc-search-layout .lc-search-input:focus{box-shadow:none}" +
-            ".lc-search-keyboard .lc-search-key.focus,.lc-search-keyboard .lc-search-key:hover,.lc-search-keyboard .lc-search-key:not(.lc-search-key--action).focus,.lc-search-keyboard .lc-search-key:not(.lc-search-key--action):hover{color:#fff;border-radius:12px;border-color:rgba(207,227,255,.85);background:linear-gradient(145deg,rgba(165,195,235,.35),rgba(65,88,123,.25));box-shadow:inset 0 1px rgba(255,255,255,.55),0 0 .65em rgba(160,207,255,.55),0 0 1.25em rgba(108,168,250,.22);transform:none}" +
-            ".lc-search-keyboard .lc-search-key:active,.lc-search-keyboard .lc-search-key.lc-key-pressed{box-shadow:inset 0 1px rgba(255,255,255,.7),0 0 1em rgba(185,222,255,.85)}" +
-            "body.lc-reduce-blur .lc-search-layout .lc-search-bar{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(31,40,55,.96)}" +
+            ".lc-search-keyboard .lc-search-key:not(.lc-search-key--action).focus,.lc-search-keyboard .lc-search-key:not(.lc-search-key--action):hover,.lc-search-keyboard .lc-search-key.focus,.lc-search-keyboard .lc-search-key:hover{border-radius:12px}" +
+            ".lc-search-head .lc-search-mic.focus,.lc-search-head .lc-search-mic:hover,.lc-search-keyboard .lc-search-key.focus,.lc-search-keyboard .lc-search-key:hover,.lc-search-keyboard .lc-search-key:not(.lc-search-key--action).focus,.lc-search-keyboard .lc-search-key:not(.lc-search-key--action):hover{color:#fff;border-color:rgba(207,227,255,.85);background:linear-gradient(145deg,rgba(165,195,235,.35),rgba(65,88,123,.25));box-shadow:inset 0 1px rgba(255,255,255,.55),0 0 .65em rgba(160,207,255,.55),0 0 1.25em rgba(108,168,250,.22);transform:none}" +
+            ".lc-search-head .lc-search-mic:active,.lc-search-head .lc-search-mic.lc-key-pressed,.lc-search-keyboard .lc-search-key:active,.lc-search-keyboard .lc-search-key.lc-key-pressed{box-shadow:inset 0 1px rgba(255,255,255,.7),0 0 1em rgba(185,222,255,.85)}" +
+            "body.lc-reduce-blur .lc-search-layout .lc-search-mic,body.lc-reduce-blur .lc-search-layout .lc-search-bar{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(31,40,55,.96)}" +
             ".lc{background-color:#090b12;background-image:radial-gradient(ellipse 42em 32em at 13% 7%,rgba(27,107,196,.48),transparent 72%),radial-gradient(ellipse 38em 30em at 80% 12%,rgba(170,51,91,.38),transparent 72%),radial-gradient(ellipse 39em 33em at 36% 58%,rgba(94,57,166,.31),transparent 72%),linear-gradient(145deg,#0b1020,#090a10 65%);background-repeat:no-repeat;background-size:100% 100%}" +
             ".lc-search-layout{background:none}" +
             ".lc-nav,.lc-search-panel,.lc-editor-panel,.lc-button,.lc-retry,.lc-history-item,.lc-editor-control,.lc-category-grid .lc-choice,.lc-tool:not(.lc-filter-reset),.lc-search-keyrow--actions .lc-search-key{box-shadow:inset 0 1px 0 rgba(230,242,255,.32),0 0 .85em rgba(130,190,255,.32),0 0 1.8em rgba(108,158,240,.12)}" +
@@ -2052,6 +2052,10 @@
                 Lampa.Controller.collectionSet(scroll.render());
                 if (last) Lampa.Controller.collectionFocus(last, scroll.render());
             }
+            function flashKey(item) {
+                item.addClass('lc-key-pressed');
+                setTimeout(function () { item.removeClass('lc-key-pressed'); }, 180);
+            }
             function addSearchRow(container, definitions, className) {
                 var row = [], rowNumber = navigationRows.length;
                 navigationRows.push(row);
@@ -2062,7 +2066,7 @@
                     var item = $('<div class="' + definition.className + ' selector"' + (definition.label ? ' aria-label="' + safe(definition.label) + '"' : '') + '>' + (definition.icon || safe(definition.title)) + '</div>');
                     row.push(item);
                     item.on('hover:focus', function () { rowIndex = itemRow; columnIndex = itemColumn; focus(item); });
-                    item.on('hover:enter', function () { if (definition.className.indexOf('lc-search-key') >= 0) { item.addClass('lc-key-pressed'); setTimeout(function () { item.removeClass('lc-key-pressed'); }, 180); } definition.action(); });
+                    item.on('hover:enter', function () { if (definition.className.indexOf('lc-search-key') >= 0) flashKey(item); definition.action(); });
                     if (definition.init) definition.init(item);
                     element.append(item);
                 });
@@ -2231,8 +2235,13 @@
             var mic = content.find('.lc-search-mic');
             navigationRows.push([mic]);
             mic.on('hover:focus', function () { rowIndex = 0; columnIndex = 0; focus(mic); });
-            mic.on('hover:enter', voice);
-            mic.on('click', voice);
+            function pressMic() {
+                if (cancelVoice) return;
+                flashKey(mic);
+                voice();
+            }
+            mic.on('hover:enter', pressMic);
+            mic.on('click', pressMic);
             var sideKeys = [
                 { title: '⌫', label: 'Стереть символ', className: 'lc-search-key lc-search-key--side', action: function () { setQuery(query.slice(0, -1)); } },
                 { title: '&123', label: 'Цифры и символы', className: 'lc-search-key lc-search-key--side', action: function () { updateLanguage(language === 2 ? lastLanguage : 2); } },

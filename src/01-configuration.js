@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.14.24';
+    var VERSION = '4.14.25';
     var started = false;
     var attempts = 0;
     var GENRES = [

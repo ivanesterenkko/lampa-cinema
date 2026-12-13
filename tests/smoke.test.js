@@ -746,8 +746,17 @@ searchInput.removeAttr = function () { this.removedReadonly = true; return this;
 searchInput[0].focus = function () { this.wasFocused = true; };
 var browserStarts = 0;
 context.window.webkitSpeechRecognition = function () { speechSession = this; this.start = function () { browserStarts++; }; };
+var releaseMic, pressTimer = context.setTimeout;
+context.setTimeout = function (fn, delay) {
+    if (delay === 180) { releaseMic = fn; return 43; }
+    return pressTimer(fn, delay);
+};
 voiceKey.trigger('click');
 voiceKey.trigger('hover:enter');
+context.setTimeout = pressTimer;
+assert.ok(voiceKey.hasClass('lc-key-pressed'), 'microphone uses the keyboard press highlight');
+releaseMic();
+assert.ok(!voiceKey.hasClass('lc-key-pressed'), 'press highlight clears after 180ms');
 assert.equal(browserStarts, 1, 'mouse and Lampa activation share one recognition session');
 speechSession.onerror({ error: 'network' });
 voicePanel = searchContent.children.filter(function (entry) { return entry.markup && entry.markup.indexOf('class="lc-voice"') >= 0; }).pop();
