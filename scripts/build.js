@@ -7,7 +7,7 @@ var path = require('path');
 var root = path.resolve(__dirname, '..');
 var fragments = [
     '01-configuration.js', '02-shared.js', '03-detail.js', '04-history.js',
-    '05-styles.js', '06-shell.js', '07-home.js', '08-settings.js',
+    '05-styles.js', '05-playback.js', '06-shell.js', '07-home.js', '08-settings.js',
     '09-catalog.js', '10-search.js', '11-browse.js', '12-navigation.js',
     '13-integration.js'
 ];
