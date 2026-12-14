@@ -66,19 +66,38 @@
             heroKeys[2].attr('aria-pressed', String(saved));
             heroKeys[2].attr('aria-label', saved ? 'Убрать из «Буду смотреть»' : 'Добавить в «Буду смотреть»');
         }
-        function toggleWatchlist(card) {
-            if (!card) return;
-            var fav = Lampa.Favorite, message = 'Не удалось обновить «Буду смотреть»';
-            try {
-                if (fav && fav.check && fav.add && fav.remove) {
-                    var before = inWatchlist(card);
-                    if (before) fav.remove('wath', card);
-                    else fav.add('wath', card);
-                    if (inWatchlist(card) !== before) message = before ? 'Убрано из «Буду смотреть»' : 'Добавлено в «Буду смотреть»';
+        var watchlistPending = {};
+        function toggleWatchlist(card, onChange) {
+            if (!card || watchlistPending[card.id]) return;
+            var fav = Lampa.Favorite, before, delays = [100, 200, 400, 800, 1500, 2000, 3000];
+            function finish(message, changed) {
+                delete watchlistPending[card.id];
+                if (destroyed || paused) return;
+                if (changed) {
                     refreshHeroSave();
+                    if (onChange) onChange();
                 }
-            } catch (ignore) {}
-            if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(message);
+                if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(message);
+            }
+            function verify() {
+                if (destroyed) return;
+                var saved;
+                try { saved = inWatchlist(card); } catch (ignore) {}
+                if (saved === !before) return finish(saved ? 'Добавлено в «Буду смотреть»' : 'Убрано из «Буду смотреть»', true);
+                if (!delays.length) return finish('Lampa не подтвердила изменение. Проверьте «Моё → Буду смотреть»');
+                setTimeout(verify, delays.shift());
+            }
+            if (!fav || !fav.check || !fav.add || !fav.remove) return finish('Список «Буду смотреть» недоступен');
+            watchlistPending[card.id] = true;
+            try {
+                before = inWatchlist(card);
+                if (before) fav.remove('wath', card);
+                else fav.add('wath', card);
+            } catch (ignore) {
+                if (before === undefined) return finish('Не удалось прочитать «Буду смотреть»');
+            }
+            // Synced bookmarks update after the Favorite event, unlike local lists.
+            verify();
         }
         var resumeRun = 0, trailerRun = 0, previewDelay, previewTimeout, previewMedia, previewMessage, previewLive = false;
         function stopTrailer() {
@@ -202,8 +221,7 @@
                 if (act === 'details') return openCard(card, medium);
                 if (act === 'similar') return openCollection({title:'Похожие на «' + (card.title || card.name) + '»', path:medium + '/' + card.id + '/similar', type:medium});
                 if (act === 'later' && fav) {
-                    toggleWatchlist(card);
-                    if (page === 'favorite') rebuild();
+                    toggleWatchlist(card, page === 'favorite' ? rebuild : null);
                 }
                 if (act === 'like') {
                     var marked = updateTaste(card, liked);
