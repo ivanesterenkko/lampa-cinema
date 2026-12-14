@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.19.3';
+    var VERSION = '4.19.4';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -2248,7 +2248,7 @@
         var tabsMarkup = '';
         ordered(TABS, 'tabs', tabId).forEach(function (tab) { if (visibleIn('tabs', tab.id)) tabsMarkup += '<div class="lc-nav__item selector" data-page="' + tab.id + '">' + safe(tab.title) + '</div>'; });
         tabsMarkup += '<div class="lc-nav__item selector" data-page="settings" aria-label="Настройки">☰</div>';
-        var html = $('<div class="lc"><div class="lc-nav"><span class="lc-nav__indicator" aria-hidden="true"></span>' + tabsMarkup + '</div><div class="lc-hero"><div class="lc-hero__frames"><div class="lc-hero__image"></div><div class="lc-hero__next"></div></div><div class="lc-hero__shade"></div><div class="lc-hero__content"><div class="lc-eyebrow">РЕКОМЕНДУЕМ</div><img class="lc-hero__logo lc-hidden" alt=""><div class="lc-title">Кино начинается здесь</div><div class="lc-hero__metadata"><div class="lc-meta"></div><div class="lc-hero__rating"></div></div><div class="lc-description">Загружаем фильмы и сериалы</div><div class="lc-hero__actions"><div class="lc-button lc-hero-play selector"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 3v18l16-9z"/></svg>Смотреть</div><div class="lc-button lc-hero-details selector">Подробнее</div><div class="lc-button lc-hero-save selector" aria-label="В избранное">＋</div></div></div><div class="lc-hero__pagination"></div></div><div class="lc-content"></div></div>');
+        var html = $('<div class="lc"><div class="lc-nav"><span class="lc-nav__indicator" aria-hidden="true"></span>' + tabsMarkup + '</div><div class="lc-hero"><div class="lc-hero__frames"><div class="lc-hero__image"></div><div class="lc-hero__next"></div></div><div class="lc-hero__shade"></div><div class="lc-hero__content"><div class="lc-eyebrow">РЕКОМЕНДУЕМ</div><img class="lc-hero__logo lc-hidden" alt=""><div class="lc-title">Кино начинается здесь</div><div class="lc-hero__metadata"><div class="lc-meta"></div><div class="lc-hero__rating"></div></div><div class="lc-description">Загружаем фильмы и сериалы</div><div class="lc-hero__actions"><div class="lc-button lc-hero-play selector"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 3v18l16-9z"/></svg>Смотреть</div><div class="lc-button lc-hero-details selector">Подробнее</div><div class="lc-button lc-hero-save selector" aria-label="Добавить в «Буду смотреть»" role="button" aria-pressed="false">＋</div></div></div><div class="lc-hero__pagination"></div></div><div class="lc-content"></div></div>');
         var page = object.cinema_page || 'home';
         if (object.cinema_transition === 'next') html.addClass('lc-page-next');
         else if (object.cinema_transition === 'prev') html.addClass('lc-page-prev');
@@ -2370,12 +2370,29 @@
             } else ready();
         }
 
-        function savedHero() {
-            return !!(current && Lampa.Favorite && Lampa.Favorite.check && (Lampa.Favorite.check(current) || {}).book);
+        function inWatchlist(card) {
+            var fav = Lampa.Favorite;
+            return !!(card && fav && fav.check && (fav.check(card) || {}).wath);
         }
         function refreshHeroSave() {
-            var saved = savedHero();
-            heroKeys[2].text(saved ? '✓' : '＋'); heroKeys[2].attr('aria-label', saved ? 'Убрать из избранного' : 'В избранное');
+            var saved = inWatchlist(current);
+            heroKeys[2].text(saved ? '✓' : '＋');
+            heroKeys[2].attr('aria-pressed', String(saved));
+            heroKeys[2].attr('aria-label', saved ? 'Убрать из «Буду смотреть»' : 'Добавить в «Буду смотреть»');
+        }
+        function toggleWatchlist(card) {
+            if (!card) return;
+            var fav = Lampa.Favorite, message = 'Не удалось обновить «Буду смотреть»';
+            try {
+                if (fav && fav.check && fav.add && fav.remove) {
+                    var before = inWatchlist(card);
+                    if (before) fav.remove('wath', card);
+                    else fav.add('wath', card);
+                    if (inWatchlist(card) !== before) message = before ? 'Убрано из «Буду смотреть»' : 'Добавлено в «Буду смотреть»';
+                    refreshHeroSave();
+                }
+            } catch (ignore) {}
+            if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(message);
         }
         var resumeRun = 0, trailerRun = 0, previewDelay, previewTimeout, previewMedia, previewMessage, previewLive = false;
         function stopTrailer() {
@@ -2475,7 +2492,7 @@
         function quickMenu(card, type, watch, item) {
             stopTrailer();
             resumeRun++;
-            var fav = Lampa.Favorite, liked = tasteMarked(card), later = fav && fav.check && (fav.check(card) || {}).wath;
+            var fav = Lampa.Favorite, liked = tasteMarked(card), later = inWatchlist(card);
             var options = [
                 { title: watch ? 'Продолжить' : 'Смотреть', action: 'play' },
                 { title: 'Подробнее', action: 'details' },
@@ -2499,7 +2516,7 @@
                 if (act === 'details') return openCard(card, medium);
                 if (act === 'similar') return openCollection({title:'Похожие на «' + (card.title || card.name) + '»', path:medium + '/' + card.id + '/similar', type:medium});
                 if (act === 'later' && fav) {
-                    if (later) fav.remove('wath', card); else fav.add('wath', card);
+                    toggleWatchlist(card);
                     if (page === 'favorite') rebuild();
                 }
                 if (act === 'like') {
@@ -3758,10 +3775,7 @@
         button.on('hover:enter', heroSources);
         heroKeys[1].on('hover:enter', function () { openCard(current, currentType); });
         heroKeys[2].on('hover:enter', function () {
-            if (!current || !Lampa.Favorite || !Lampa.Favorite.add || !Lampa.Favorite.remove) return;
-            if (savedHero()) Lampa.Favorite.remove('book', current);
-            else Lampa.Favorite.add('book', current);
-            refreshHeroSave();
+            toggleWatchlist(current);
         });
 
         function focusNavigation(target) {

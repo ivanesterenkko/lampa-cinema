@@ -348,9 +348,6 @@
         button.on('hover:enter', heroSources);
         heroKeys[1].on('hover:enter', function () { openCard(current, currentType); });
         heroKeys[2].on('hover:enter', function () {
-            if (!current || !Lampa.Favorite || !Lampa.Favorite.add || !Lampa.Favorite.remove) return;
-            if (savedHero()) Lampa.Favorite.remove('book', current);
-            else Lampa.Favorite.add('book', current);
-            refreshHeroSave();
+            toggleWatchlist(current);
         });
 

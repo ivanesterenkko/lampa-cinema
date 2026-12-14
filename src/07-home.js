@@ -56,12 +56,29 @@
             } else ready();
         }
 
-        function savedHero() {
-            return !!(current && Lampa.Favorite && Lampa.Favorite.check && (Lampa.Favorite.check(current) || {}).book);
+        function inWatchlist(card) {
+            var fav = Lampa.Favorite;
+            return !!(card && fav && fav.check && (fav.check(card) || {}).wath);
         }
         function refreshHeroSave() {
-            var saved = savedHero();
-            heroKeys[2].text(saved ? '✓' : '＋'); heroKeys[2].attr('aria-label', saved ? 'Убрать из избранного' : 'В избранное');
+            var saved = inWatchlist(current);
+            heroKeys[2].text(saved ? '✓' : '＋');
+            heroKeys[2].attr('aria-pressed', String(saved));
+            heroKeys[2].attr('aria-label', saved ? 'Убрать из «Буду смотреть»' : 'Добавить в «Буду смотреть»');
+        }
+        function toggleWatchlist(card) {
+            if (!card) return;
+            var fav = Lampa.Favorite, message = 'Не удалось обновить «Буду смотреть»';
+            try {
+                if (fav && fav.check && fav.add && fav.remove) {
+                    var before = inWatchlist(card);
+                    if (before) fav.remove('wath', card);
+                    else fav.add('wath', card);
+                    if (inWatchlist(card) !== before) message = before ? 'Убрано из «Буду смотреть»' : 'Добавлено в «Буду смотреть»';
+                    refreshHeroSave();
+                }
+            } catch (ignore) {}
+            if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(message);
         }
         var resumeRun = 0, trailerRun = 0, previewDelay, previewTimeout, previewMedia, previewMessage, previewLive = false;
         function stopTrailer() {
@@ -161,7 +178,7 @@
         function quickMenu(card, type, watch, item) {
             stopTrailer();
             resumeRun++;
-            var fav = Lampa.Favorite, liked = tasteMarked(card), later = fav && fav.check && (fav.check(card) || {}).wath;
+            var fav = Lampa.Favorite, liked = tasteMarked(card), later = inWatchlist(card);
             var options = [
                 { title: watch ? 'Продолжить' : 'Смотреть', action: 'play' },
                 { title: 'Подробнее', action: 'details' },
@@ -185,7 +202,7 @@
                 if (act === 'details') return openCard(card, medium);
                 if (act === 'similar') return openCollection({title:'Похожие на «' + (card.title || card.name) + '»', path:medium + '/' + card.id + '/similar', type:medium});
                 if (act === 'later' && fav) {
-                    if (later) fav.remove('wath', card); else fav.add('wath', card);
+                    toggleWatchlist(card);
                     if (page === 'favorite') rebuild();
                 }
                 if (act === 'like') {

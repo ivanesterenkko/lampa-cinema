@@ -181,6 +181,19 @@ assert.equal(content.children.length, 10, 'reactivation keeps the rendered rows'
 screen.pause();
 screen.start();
 assert.equal(requests.length, 9, 'returning to unchanged home reuses the loaded rows');
+var savedLater = [], plus = html.find('.lc-hero-save');
+Lampa.Favorite = {
+    check: function (card) { return {book:true, wath:savedLater.indexOf(card) >= 0}; },
+    add: function (type, card) { if (type === 'wath') savedLater.push(card); },
+    remove: function (type, card) { if (type === 'wath') savedLater = savedLater.filter(function (c) { return c !== card; }); }
+};
+plus.trigger('hover:enter');
+assert.equal(savedLater.length, 1, 'banner saves to watch later even if already bookmarked');
+assert.equal(plus.value, '✓');
+plus.trigger('hover:enter');
+assert.equal(savedLater.length, 0);
+assert.equal(plus.value, '＋');
+delete Lampa.Favorite;
 var popularRow = content.children.filter(function (row) { return row.markup && row.markup.indexOf('Популярные фильмы') >= 0; })[0];
 var firstCard = popularRow.find('.lc-strip').children[0];
 firstCard.trigger('hover:focus');
