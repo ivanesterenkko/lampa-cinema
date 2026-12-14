@@ -53,6 +53,16 @@ var languages = context.sourceLanguageItems(['Английский'], translateL
 assert.deepEqual(Array.from(languages, function (item) { return item.value; }), ['', 'Русский', 'Английский']);
 assert.deepEqual(Array.from(languages, function (item) { return item.selected; }), [false, false, true]);
 assert.equal(context.sourceLanguageItems([], translateLanguage)[0].selected, true);
+var filters = { voice: ['Дубляж'], lang: ['Русский'], quality: ['4k'] };
+var sourceComponent = { getFilterData: function () { return filters; } };
+function clearVoice(field, value) { assert.equal(value, ''); filters[field] = []; }
+context.initializeSourceVoice(sourceComponent, clearVoice);
+assert.deepEqual(filters, { voice: [], lang: ['Русский'], quality: ['4k'] });
+filters.voice = ['Дубляж'];
+context.initializeSourceVoice(sourceComponent, clearVoice);
+assert.deepEqual(filters.voice, ['Дубляж'], 'refresh preserves a manual choice');
+context.initializeSourceVoice({ getFilterData: sourceComponent.getFilterData }, clearVoice);
+assert.deepEqual(filters.voice, [], 'new source screen starts with any voice');
 context.setupCinemaPlayer();
 events.start({iptv:true});
 events.start({tv:true});

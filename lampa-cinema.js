@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.16.0';
+    var VERSION = '4.16.1';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -1594,6 +1594,13 @@
         return items;
     }
 
+    function initializeSourceVoice(component, apply) {
+        if (component.lcVoiceInitialized) return;
+        component.lcVoiceInitialized = true;
+        var current = component.getFilterData() || {};
+        if (current.voice && current.voice.length) apply('voice', '');
+    }
+
     var sourceObserver;
     function setupSourceScreen(object) {
         if (sourceObserver) { sourceObserver.disconnect(); sourceObserver = null; }
@@ -1660,7 +1667,7 @@
                         if (key.length && !key.hasClass('hide')) items.push({ title: title, subtitle: safe(caption || ''), action: name });
                     }
                     nativeAction('sort', 'Сортировка', head.find('.filter--sort > div').text());
-                    items.push({ title: 'Тип перевода', subtitle: safe([].concat(data.voice || []).join(', ') || 'Любой'), action: 'voice' });
+                    items.push({ title: 'Озвучка', subtitle: safe([].concat(data.voice || []).join(', ') || 'Любая'), action: 'voice' });
                     nativeAction('filter', 'Все фильтры', head.find('.filter--filter > div').text());
                     nativeAction('search', 'Уточнить поиск', head.find('.filter--search > div').text());
                     items.push({ title: 'Сбросить фильтры', action: 'reset' });
@@ -1669,9 +1676,9 @@
                         if (item.action !== 'voice') { head.find('.filter--' + item.action).trigger('hover:enter'); return; }
                         var options = ['','dubbing','polyphonic','two','amateur'].map(function (suffix) {
                             var value = suffix ? Lampa.Lang.translate('torrent_parser_voice_' + suffix) : '';
-                            return { title: value || 'Любой перевод', value: value, selected: value ? (data.voice || []).indexOf(value) !== -1 : !(data.voice || []).length };
+                            return { title: value || 'Любая', value: value, selected: value ? (data.voice || []).indexOf(value) !== -1 : !(data.voice || []).length };
                         });
-                        menu('Тип перевода', options, function (option) { apply('voice', option.value); }, more);
+                        menu('Озвучка', options, function (option) { apply('voice', option.value); }, more);
                     }, more);
                 });
                 line.append(language).append(more);
@@ -1694,7 +1701,10 @@
                 }
                 if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update(root[0]);
             }
-            if (head.find('.lc-file-options').length) updateFilters();
+            if (head.find('.lc-file-options').length) {
+                initializeSourceVoice(component, apply);
+                updateFilters();
+            }
             root.find('.torrent-item:not(.lc-file-row)').each(function () { layoutSourceRow(this); });
             var history = root.find('.watched-history');
             if (history.length) {
