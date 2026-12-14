@@ -5,12 +5,12 @@
         var tabsMarkup = '';
         ordered(TABS, 'tabs', tabId).forEach(function (tab) { if (visibleIn('tabs', tab.id)) tabsMarkup += '<div class="lc-nav__item selector" data-page="' + tab.id + '">' + safe(tab.title) + '</div>'; });
         tabsMarkup += '<div class="lc-nav__item selector" data-page="settings" aria-label="Настройки">☰</div>';
-        var html = $('<div class="lc"><div class="lc-nav"><span class="lc-nav__indicator" aria-hidden="true"></span>' + tabsMarkup + '</div><div class="lc-hero"><div class="lc-hero__frames"><div class="lc-hero__image"></div><div class="lc-hero__next"></div></div><div class="lc-hero__shade"></div><div class="lc-hero__content"><div class="lc-eyebrow">РЕКОМЕНДУЕМ</div><img class="lc-hero__logo lc-hidden" alt=""><div class="lc-title">Кино начинается здесь</div><div class="lc-hero__metadata"><div class="lc-meta"></div><div class="lc-hero__rating"></div></div><div class="lc-description">Загружаем фильмы и сериалы</div><div class="lc-hero__actions"><div class="lc-button lc-hero-details selector">Подробнее</div></div></div><div class="lc-hero__pagination"></div></div><div class="lc-content"></div></div>');
+        var html = $('<div class="lc"><div class="lc-nav"><span class="lc-nav__indicator" aria-hidden="true"></span>' + tabsMarkup + '</div><div class="lc-hero"><div class="lc-hero__frames"><div class="lc-hero__image"></div><div class="lc-hero__next"></div></div><div class="lc-hero__shade"></div><div class="lc-hero__content"><div class="lc-eyebrow">РЕКОМЕНДУЕМ</div><img class="lc-hero__logo lc-hidden" alt=""><div class="lc-title">Кино начинается здесь</div><div class="lc-hero__metadata"><div class="lc-meta"></div><div class="lc-hero__rating"></div></div><div class="lc-description">Загружаем фильмы и сериалы</div><div class="lc-hero__actions"><div class="lc-button lc-hero-play selector"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 3v18l16-9z"/></svg>Смотреть</div><div class="lc-button lc-hero-details selector">Подробнее</div><div class="lc-button lc-hero-save selector" aria-label="В избранное">＋</div></div></div><div class="lc-hero__pagination"></div></div><div class="lc-content"></div></div>');
         var page = object.cinema_page || 'home';
         if (object.cinema_transition === 'next') html.addClass('lc-page-next');
         else if (object.cinema_transition === 'prev') html.addClass('lc-page-prev');
         var content = html.find('.lc-content');
-        var button = html.find('.lc-hero-details'), logoCache = {}, backdropRun = 0, backdropTimer = null, pendingSlide = null, finishSlide = null, currentBackdrop = '';
+        var button = html.find('.lc-hero-play'), heroIndex = 0, heroKeys = [button, html.find('.lc-hero-details'), html.find('.lc-hero-save')], logoCache = {}, backdropRun = 0, backdropTimer = null, pendingSlide = null, finishSlide = null, currentBackdrop = '';
         var current = null;
         var currentType = 'movie';
         var last = false;

@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.17.0';
+    var VERSION = '4.18.0';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -1732,7 +1732,52 @@
             ".lc-watch-prompt .selector{border-radius:4vw;text-align:center;padding:.72vw 1.5vw;cursor:pointer}" +
             ".lc-watch-prompt .selector.focus,.lc-watch-prompt .selector:hover{box-shadow:0 0 0 .12vw #c9e6ff,0 0 1.3vw #83bfff9c;background:linear-gradient(130deg,#7895be,#405575)}" +
             ".lc-files-modal .lc-watch-mark{color:#dfedff;font-size:1.04vw;margin-top:.32vw;font-weight:550}" +
-            ".lc-files-modal .lc-viewed:not(.focus) .torrent-serial__img{opacity:.52}";
+            ".lc-files-modal .lc-viewed:not(.focus) .torrent-serial__img{opacity:.52}" +
+            "/* Cinema Glass home */" +
+            ".lc-hero__actions .lc-button{display:flex;align-items:center;justify-content:center;cursor:pointer}" +
+            ".lc-hero__actions .lc-hero-play svg{width:1.15em;height:1.15em;margin-right:.55em}" +
+            ".lc-hero__actions .lc-button.lc-hero-save{min-width:0;width:2.9em;padding:0}" +
+            ".lc-episode-tag{position:absolute;left:1em;top:.85em;border:1px solid #ace4ff99;background:#163858db;border-radius:.65em;color:white;font-size:.81em;padding:.35em .6em}" +
+            "@media(min-width:801px) and (orientation:landscape){" +
+            ".lc:not(.lc-inner) .lc-hero{height:64vh;min-height:0;max-height:none}" +
+            ".lc:not(.lc-inner) .lc-hero__frames{opacity:1;-webkit-mask-image:linear-gradient(black 66%,transparent);mask-image:linear-gradient(black 66%,transparent)}" +
+            ".lc:not(.lc-inner) .lc-hero__shade{background:linear-gradient(90deg,#030912ef,rgba(6,15,32,.73) 34%,transparent 77%),linear-gradient(0deg,#070e1c,transparent 30%,transparent 75%,#060c1b66);-webkit-mask-image:linear-gradient(black 75%,transparent);mask-image:linear-gradient(black 75%,transparent)}" +
+            ".lc:not(.lc-inner) .lc-hero__content{left:3.55vw;bottom:10vh;width:51vw;max-width:none;font-size:min(1.48vw,2.7vh)}" +
+            ".lc:not(.lc-inner) .lc-hero__logo{max-height:12vh;max-width:45vw}" +
+            ".lc:not(.lc-inner) .lc-title{font-size:2.56em;line-height:1.05;max-height:2.1em}" +
+            ".lc:not(.lc-inner) .lc-eyebrow{display:none}" +
+            ".lc:not(.lc-inner) .lc-hero__metadata{margin-top:1.9vh;font-size:.95em}" +
+            ".lc-hero__metadata .lc-meta{color:#f3f6fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+            ".lc-hero__metadata .lc-hero__rating{order:-1}" +
+            ".lc:not(.lc-inner) .lc-description{width:44vw;color:#f1f5ff;font-size:.99em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-height:2.64em;line-height:1.32;margin:1.65vh 0 3vh}" +
+            ".lc-hero__actions .lc-button{border:1px solid #e6f4ff77;border-radius:4em;min-width:8.6em;margin-top:0;height:2.85em;padding:0 1.3em;background:linear-gradient(145deg,#8facce44,#14203899);color:white;font-weight:550;box-sizing:border-box;font-size:1em}" +
+            ".lc-hero__actions .lc-button.focus,.lc-hero__actions .lc-button:hover{background:linear-gradient(140deg,#76c4efa8,#274b6dab)!important;box-shadow:inset 0 0 .8em #8be2ff99,0 0 0 .07em #bdecff,0 0 1.15em #48b9ffbf!important;color:white!important}" +
+            ".lc-hero__pagination{right:auto;bottom:4.7vh;left:3.6vw;gap:.56vw}" +
+            ".lc-hero__pagination span:not(.lc-dot){display:none}" +
+            ".lc-hero__pagination .lc-dot{height:.64vw;width:.64vw;border-radius:1vw;transition:width .25s}" +
+            ".lc-hero__pagination .lc-dot.active{width:3.05vw;box-shadow:0 0 .72vw #84caff;background:#d9f3ff}" +
+            ".lc:not(.lc-inner) .lc-content{padding-left:2.8vw}" +
+            ".lc:not(.lc-inner) .lc-row__title{font-size:1.92vw;line-height:1.15;margin-bottom:.3vw}" +
+            ".lc:not(.lc-inner) .lc-strip{margin-left:-1vw;padding:.9vw 2.8vw 1.25vw 1vw}" +
+            ".lc:not(.lc-inner) .lc-watch-strip{margin-right:1.8vw;padding-bottom:2.8vw}" +
+            ".lc:not(.lc-inner) .lc-description:empty{display:none}" +
+            ".lc:not(.lc-inner) .lc-hero__metadata{margin-bottom:2.1vh}" +
+            ".lc:not(.lc-inner) .lc-card--continue{width:22.85vw;margin-right:1vw;position:relative}" +
+            ".lc:not(.lc-inner) .lc-card--continue .lc-poster{height:min(12.85vw,24vh);border:1px solid #c1e1ff52;border-radius:1.05vw;background:linear-gradient(130deg,#283854,#111929)}" +
+            ".lc:not(.lc-inner) .lc-card--continue .lc-poster img{mask-image:linear-gradient(black 22%,#0007 68%,#0001);-webkit-mask-image:linear-gradient(black 22%,#0007 68%,#0001)}" +
+            ".lc:not(.lc-inner) .lc-card--continue .lc-card__title,.lc:not(.lc-inner) .lc-card--continue .lc-card__meta{position:absolute;left:1vw;right:1vw;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;line-height:1.3;color:white;text-shadow:0 1px 5px #030813;pointer-events:none}" +
+            ".lc:not(.lc-inner) .lc-card--continue .lc-card__title{font-size:1.46vw;bottom:3.12vw;font-weight:650}" +
+            ".lc:not(.lc-inner) .lc-card--continue .lc-card__meta{font-size:.99vw;bottom:1.6vw}" +
+            ".lc:not(.lc-inner) .lc-card--continue .lc-progress{bottom:.8vw;left:1vw;right:1vw;height:.3vw;background:#cbe1ff44}" +
+            ".lc:not(.lc-inner) .lc-card--continue .lc-progress span{background:#a9edff}" +
+            ".lc:not(.lc-inner) .lc-card--continue.focus .lc-poster{border-color:white;box-shadow:0 0 0 .13vw #b9edff,0 0 1vw #60b8ff}" +
+            ".lc:not(.lc-inner) .lc-continue-play{top:37%}" +
+            "}" +
+            "@media(max-width:800px),(orientation:portrait){" +
+            ".lc:not(.lc-inner) .lc-hero__actions{font-size:min(1em,3.8vw);gap:.45em}" +
+            ".lc:not(.lc-inner) .lc-hero__actions .lc-button{min-width:0;padding:.72em .85em;white-space:nowrap;border-radius:3em}" +
+            ".lc:not(.lc-inner) .lc-hero__pagination{bottom:.8em;left:1.7em;right:auto}" +
+            "}";
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -2086,12 +2131,12 @@
         var tabsMarkup = '';
         ordered(TABS, 'tabs', tabId).forEach(function (tab) { if (visibleIn('tabs', tab.id)) tabsMarkup += '<div class="lc-nav__item selector" data-page="' + tab.id + '">' + safe(tab.title) + '</div>'; });
         tabsMarkup += '<div class="lc-nav__item selector" data-page="settings" aria-label="Настройки">☰</div>';
-        var html = $('<div class="lc"><div class="lc-nav"><span class="lc-nav__indicator" aria-hidden="true"></span>' + tabsMarkup + '</div><div class="lc-hero"><div class="lc-hero__frames"><div class="lc-hero__image"></div><div class="lc-hero__next"></div></div><div class="lc-hero__shade"></div><div class="lc-hero__content"><div class="lc-eyebrow">РЕКОМЕНДУЕМ</div><img class="lc-hero__logo lc-hidden" alt=""><div class="lc-title">Кино начинается здесь</div><div class="lc-hero__metadata"><div class="lc-meta"></div><div class="lc-hero__rating"></div></div><div class="lc-description">Загружаем фильмы и сериалы</div><div class="lc-hero__actions"><div class="lc-button lc-hero-details selector">Подробнее</div></div></div><div class="lc-hero__pagination"></div></div><div class="lc-content"></div></div>');
+        var html = $('<div class="lc"><div class="lc-nav"><span class="lc-nav__indicator" aria-hidden="true"></span>' + tabsMarkup + '</div><div class="lc-hero"><div class="lc-hero__frames"><div class="lc-hero__image"></div><div class="lc-hero__next"></div></div><div class="lc-hero__shade"></div><div class="lc-hero__content"><div class="lc-eyebrow">РЕКОМЕНДУЕМ</div><img class="lc-hero__logo lc-hidden" alt=""><div class="lc-title">Кино начинается здесь</div><div class="lc-hero__metadata"><div class="lc-meta"></div><div class="lc-hero__rating"></div></div><div class="lc-description">Загружаем фильмы и сериалы</div><div class="lc-hero__actions"><div class="lc-button lc-hero-play selector"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 3v18l16-9z"/></svg>Смотреть</div><div class="lc-button lc-hero-details selector">Подробнее</div><div class="lc-button lc-hero-save selector" aria-label="В избранное">＋</div></div></div><div class="lc-hero__pagination"></div></div><div class="lc-content"></div></div>');
         var page = object.cinema_page || 'home';
         if (object.cinema_transition === 'next') html.addClass('lc-page-next');
         else if (object.cinema_transition === 'prev') html.addClass('lc-page-prev');
         var content = html.find('.lc-content');
-        var button = html.find('.lc-hero-details'), logoCache = {}, backdropRun = 0, backdropTimer = null, pendingSlide = null, finishSlide = null, currentBackdrop = '';
+        var button = html.find('.lc-hero-play'), heroIndex = 0, heroKeys = [button, html.find('.lc-hero-details'), html.find('.lc-hero-save')], logoCache = {}, backdropRun = 0, backdropTimer = null, pendingSlide = null, finishSlide = null, currentBackdrop = '';
         var current = null;
         var currentType = 'movie';
         var last = false;
@@ -2207,6 +2252,28 @@
             } else ready();
         }
 
+        function savedHero() {
+            return !!(current && Lampa.Favorite && Lampa.Favorite.check && (Lampa.Favorite.check(current) || {}).book);
+        }
+        function refreshHeroSave() {
+            var saved = savedHero();
+            heroKeys[2].text(saved ? '✓' : '＋'); heroKeys[2].attr('aria-label', saved ? 'Убрать из избранного' : 'В избранное');
+        }
+        function heroSources() {
+            if (!current) return;
+            var field = function (key) { return Lampa.Storage && Lampa.Storage.field && Lampa.Storage.field(key); };
+            if ((window.lampa_settings && window.lampa_settings.torrents_use === false) || (Lampa.Storage && Lampa.Storage.field && !field('parser_use'))) {
+                openCard(current, currentType);
+                return;
+            }
+            var movie = {};
+            Object.keys(current).forEach(function (key) { movie[key] = current[key]; });
+            movie.title = movie.title || movie.name;
+            movie.original_title = movie.original_title || movie.original_name || movie.title;
+            var terms = { df: movie.original_title, lg: movie.title, year: String(movie.release_date || movie.first_air_date || '').slice(0, 4) };
+            var search = String(field('parse_lang') || 'df').split('_').map(function (key) { return terms[key]; }).filter(Boolean).join(' ');
+            Lampa.Activity.push({ component: 'torrents', title: 'Источники', url: '', movie: movie, search: search || movie.title, search_one: movie.title, search_two: movie.original_title, page: 1, cinema_origin: true });
+        }
         function renderHero(card, type, direction) {
             var title = card.title || card.name || card.original_title || card.original_name || 'Без названия';
             var date = card.release_date || card.first_air_date || '';
@@ -2215,7 +2282,16 @@
             var logo = html.find('.lc-hero__logo'), titleNode = html.find('.lc-title'), logoKey = kind(card, type) + ':' + card.id;
             logo.addClass('lc-hidden'); titleNode.removeClass('lc-hidden');
             html.find('.lc-title').text(title);
-            html.find('.lc-meta').text((date ? String(date).slice(0, 4) + '  ·  ' : '') + (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'));
+            refreshHeroSave();
+            var medium = kind(card, type), genre = card.genres && card.genres[0] && card.genres[0].name;
+            if (!genre && card.genre_ids) GENRES.some(function (entry) {
+                if (entry[medium] && entry[medium] === card.genre_ids[0]) { genre = entry.title; return true; }
+            });
+            var minutes = Number(card.runtime);
+            var meta = [date && String(date).slice(0, 4), medium === 'tv' ? 'Сериал' : 'Фильм', genre];
+            if (minutes > 0) meta.push((minutes >= 60 ? Math.floor(minutes / 60) + ' ч ' : '') + (minutes % 60 ? minutes % 60 + ' мин' : ''));
+            if (typeof card.age === 'string' && /^\d{1,2}\+$/.test(card.age)) meta.push(card.age);
+            html.find('.lc-meta').text(meta.filter(Boolean).join('  ·  '));
             html.find('.lc-hero__rating').html(ratingBadge(card));
             html.find('.lc-description').text(card.overview || '');
             html.find('.lc-eyebrow').text(card._lc_reason || 'ПОПУЛЯРНОЕ В TMDB');
@@ -2285,6 +2361,7 @@
                 else if (left + target.offsetWidth > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = left + target.offsetWidth - box.clientWidth + 35;
             }
             if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && rowIndex !== searchHistoryRow && rowIndex !== searchHistoryClearRow && window.innerWidth > 600) scroll.update(html, false);
+            else if (page === 'home' && rowIndex === 0 && window.innerWidth > 800 && element[0] && element[0].offsetHeight <= window.innerHeight * .29) scroll.update(html, false);
             else scroll.update(element, true);
         }
 
@@ -2302,6 +2379,7 @@
             rowCount++;
             var section = $('<section class="lc-row"><div class="lc-row__title">' + safe(title) + '</div><div class="lc-strip"></div></section>');
             var strip = section.find('.lc-strip');
+            if (options.continue) strip.addClass('lc-watch-strip');
             var rowNumber = navigationRows.length;
             var navigationRow = [];
             var tastes, timelineIndex = options.continue ? (options.timelineIndex || continueTimelineIndex()) : null;
@@ -2317,6 +2395,7 @@
                 var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '') + (options.ranked ? ' lc-card--ranked' : '');
                 var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
                 var item = $(markup);
+                if (watch && watch.next) item.find('.lc-poster').append('<span class="lc-episode-tag">Следующая серия</span>');
                 if (watch && watch.season != null && watch.episode != null && /^\d+$/.test(String(card.id)) && (!card.source || card.source === 'tmdb' || card.source === 'cub')) {
                     (function (target, season, episode, requestRun) {
                         try { Lampa.Api.sources.tmdb.get('tv/' + card.id + '/season/' + season + '/episode/' + episode, {}, function (data) {
@@ -3273,8 +3352,24 @@
             homeRows.forEach(loadRow);
         }
 
-        button.on('hover:focus', function () { rowIndex = -1; markFocus(button); html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0); showFeatured(featuredIndex); scroll.update(html, false); });
-        button.on('hover:enter', function () { openCard(current, currentType); });
+        heroKeys.forEach(function (key, index) {
+            key.on('hover:focus', function () {
+                var returning = rowIndex >= 0;
+                rowIndex = -1; heroIndex = index; markFocus(key);
+                html.find('.lc-nav').removeClass('has-indicator');
+                html.find('.lc-nav__indicator').css('opacity', 0);
+                if (returning || !current) showFeatured(featuredIndex);
+                scroll.update(html, false);
+            });
+        });
+        button.on('hover:enter', heroSources);
+        heroKeys[1].on('hover:enter', function () { openCard(current, currentType); });
+        heroKeys[2].on('hover:enter', function () {
+            if (!current || !Lampa.Favorite || !Lampa.Favorite.add || !Lampa.Favorite.remove) return;
+            if (savedHero()) Lampa.Favorite.remove('book', current);
+            else Lampa.Favorite.add('book', current);
+            refreshHeroSave();
+        });
 
         function focusNavigation(target) {
             if (page === 'home' && homeNavigationDirty) {
@@ -3315,7 +3410,12 @@
                 return;
             }
             if (rowIndex === -1) {
-                if (featured.length > 1) showFeatured(featuredIndex + direction, direction);
+                var target = heroIndex + direction;
+                if (heroKeys[target]) focusNavigation(heroKeys[target][0]);
+                else if (featured.length > 1) {
+                    focusNavigation(button[0]);
+                    showFeatured(featuredIndex + direction, direction);
+                }
                 return;
             }
             if (!navigationRows[rowIndex]) {
@@ -3368,7 +3468,7 @@
             else if (started && wasPaused && page === 'favorite') showPersonal();
             else if (started && wasPaused && page === 'personal_list') showPersonalList();
             started = true;
-            if (page === 'home' && !featuredTimer) featuredTimer = setInterval(function () { if (!destroyed && !paused && ownsActive() && rowIndex < 0 && featured.length > 1 && !document.hidden) showFeatured(featuredIndex + 1, 1); }, 8000);
+            if (page === 'home' && !featuredTimer) featuredTimer = setInterval(function () { if (!destroyed && !paused && ownsActive() && rowIndex === -1 && heroIndex === 0 && featured.length > 1 && !document.hidden) showFeatured(featuredIndex + 1, 1); }, 8000);
             Lampa.Controller.add('content', {
                 toggle: function () { Lampa.Controller.collectionSet(scroll.render()); homeNavigationDirty = false; Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render()); },
                 up: function () { moveRow(-1); },

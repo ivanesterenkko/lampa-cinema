@@ -37,7 +37,12 @@
                 return;
             }
             if (rowIndex === -1) {
-                if (featured.length > 1) showFeatured(featuredIndex + direction, direction);
+                var target = heroIndex + direction;
+                if (heroKeys[target]) focusNavigation(heroKeys[target][0]);
+                else if (featured.length > 1) {
+                    focusNavigation(button[0]);
+                    showFeatured(featuredIndex + direction, direction);
+                }
                 return;
             }
             if (!navigationRows[rowIndex]) {
@@ -90,7 +95,7 @@
             else if (started && wasPaused && page === 'favorite') showPersonal();
             else if (started && wasPaused && page === 'personal_list') showPersonalList();
             started = true;
-            if (page === 'home' && !featuredTimer) featuredTimer = setInterval(function () { if (!destroyed && !paused && ownsActive() && rowIndex < 0 && featured.length > 1 && !document.hidden) showFeatured(featuredIndex + 1, 1); }, 8000);
+            if (page === 'home' && !featuredTimer) featuredTimer = setInterval(function () { if (!destroyed && !paused && ownsActive() && rowIndex === -1 && heroIndex === 0 && featured.length > 1 && !document.hidden) showFeatured(featuredIndex + 1, 1); }, 8000);
             Lampa.Controller.add('content', {
                 toggle: function () { Lampa.Controller.collectionSet(scroll.render()); homeNavigationDirty = false; Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render()); },
                 up: function () { moveRow(-1); },

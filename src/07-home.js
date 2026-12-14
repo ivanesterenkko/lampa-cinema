@@ -55,6 +55,28 @@
             } else ready();
         }
 
+        function savedHero() {
+            return !!(current && Lampa.Favorite && Lampa.Favorite.check && (Lampa.Favorite.check(current) || {}).book);
+        }
+        function refreshHeroSave() {
+            var saved = savedHero();
+            heroKeys[2].text(saved ? '✓' : '＋'); heroKeys[2].attr('aria-label', saved ? 'Убрать из избранного' : 'В избранное');
+        }
+        function heroSources() {
+            if (!current) return;
+            var field = function (key) { return Lampa.Storage && Lampa.Storage.field && Lampa.Storage.field(key); };
+            if ((window.lampa_settings && window.lampa_settings.torrents_use === false) || (Lampa.Storage && Lampa.Storage.field && !field('parser_use'))) {
+                openCard(current, currentType);
+                return;
+            }
+            var movie = {};
+            Object.keys(current).forEach(function (key) { movie[key] = current[key]; });
+            movie.title = movie.title || movie.name;
+            movie.original_title = movie.original_title || movie.original_name || movie.title;
+            var terms = { df: movie.original_title, lg: movie.title, year: String(movie.release_date || movie.first_air_date || '').slice(0, 4) };
+            var search = String(field('parse_lang') || 'df').split('_').map(function (key) { return terms[key]; }).filter(Boolean).join(' ');
+            Lampa.Activity.push({ component: 'torrents', title: 'Источники', url: '', movie: movie, search: search || movie.title, search_one: movie.title, search_two: movie.original_title, page: 1, cinema_origin: true });
+        }
         function renderHero(card, type, direction) {
             var title = card.title || card.name || card.original_title || card.original_name || 'Без названия';
             var date = card.release_date || card.first_air_date || '';
@@ -63,7 +85,16 @@
             var logo = html.find('.lc-hero__logo'), titleNode = html.find('.lc-title'), logoKey = kind(card, type) + ':' + card.id;
             logo.addClass('lc-hidden'); titleNode.removeClass('lc-hidden');
             html.find('.lc-title').text(title);
-            html.find('.lc-meta').text((date ? String(date).slice(0, 4) + '  ·  ' : '') + (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'));
+            refreshHeroSave();
+            var medium = kind(card, type), genre = card.genres && card.genres[0] && card.genres[0].name;
+            if (!genre && card.genre_ids) GENRES.some(function (entry) {
+                if (entry[medium] && entry[medium] === card.genre_ids[0]) { genre = entry.title; return true; }
+            });
+            var minutes = Number(card.runtime);
+            var meta = [date && String(date).slice(0, 4), medium === 'tv' ? 'Сериал' : 'Фильм', genre];
+            if (minutes > 0) meta.push((minutes >= 60 ? Math.floor(minutes / 60) + ' ч ' : '') + (minutes % 60 ? minutes % 60 + ' мин' : ''));
+            if (typeof card.age === 'string' && /^\d{1,2}\+$/.test(card.age)) meta.push(card.age);
+            html.find('.lc-meta').text(meta.filter(Boolean).join('  ·  '));
             html.find('.lc-hero__rating').html(ratingBadge(card));
             html.find('.lc-description').text(card.overview || '');
             html.find('.lc-eyebrow').text(card._lc_reason || 'ПОПУЛЯРНОЕ В TMDB');
@@ -133,6 +164,7 @@
                 else if (left + target.offsetWidth > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = left + target.offsetWidth - box.clientWidth + 35;
             }
             if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && rowIndex !== searchHistoryRow && rowIndex !== searchHistoryClearRow && window.innerWidth > 600) scroll.update(html, false);
+            else if (page === 'home' && rowIndex === 0 && window.innerWidth > 800 && element[0] && element[0].offsetHeight <= window.innerHeight * .29) scroll.update(html, false);
             else scroll.update(element, true);
         }
 
@@ -150,6 +182,7 @@
             rowCount++;
             var section = $('<section class="lc-row"><div class="lc-row__title">' + safe(title) + '</div><div class="lc-strip"></div></section>');
             var strip = section.find('.lc-strip');
+            if (options.continue) strip.addClass('lc-watch-strip');
             var rowNumber = navigationRows.length;
             var navigationRow = [];
             var tastes, timelineIndex = options.continue ? (options.timelineIndex || continueTimelineIndex()) : null;
@@ -165,6 +198,7 @@
                 var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '') + (options.ranked ? ' lc-card--ranked' : '');
                 var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
                 var item = $(markup);
+                if (watch && watch.next) item.find('.lc-poster').append('<span class="lc-episode-tag">Следующая серия</span>');
                 if (watch && watch.season != null && watch.episode != null && /^\d+$/.test(String(card.id)) && (!card.source || card.source === 'tmdb' || card.source === 'cub')) {
                     (function (target, season, episode, requestRun) {
                         try { Lampa.Api.sources.tmdb.get('tv/' + card.id + '/season/' + season + '/episode/' + episode, {}, function (data) {

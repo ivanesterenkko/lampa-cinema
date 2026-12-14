@@ -251,6 +251,22 @@
             homeRows.forEach(loadRow);
         }
 
-        button.on('hover:focus', function () { rowIndex = -1; markFocus(button); html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0); showFeatured(featuredIndex); scroll.update(html, false); });
-        button.on('hover:enter', function () { openCard(current, currentType); });
+        heroKeys.forEach(function (key, index) {
+            key.on('hover:focus', function () {
+                var returning = rowIndex >= 0;
+                rowIndex = -1; heroIndex = index; markFocus(key);
+                html.find('.lc-nav').removeClass('has-indicator');
+                html.find('.lc-nav__indicator').css('opacity', 0);
+                if (returning || !current) showFeatured(featuredIndex);
+                scroll.update(html, false);
+            });
+        });
+        button.on('hover:enter', heroSources);
+        heroKeys[1].on('hover:enter', function () { openCard(current, currentType); });
+        heroKeys[2].on('hover:enter', function () {
+            if (!current || !Lampa.Favorite || !Lampa.Favorite.add || !Lampa.Favorite.remove) return;
+            if (savedHero()) Lampa.Favorite.remove('book', current);
+            else Lampa.Favorite.add('book', current);
+            refreshHeroSave();
+        });
 
