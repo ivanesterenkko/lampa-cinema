@@ -7,7 +7,7 @@
         }
         var wheelAt = 0;
         if (page === 'home' && html[0].addEventListener) html[0].addEventListener('wheel', function (e) {
-            if (!pinnedHome() || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.ctrlKey || paused || destroyed || !ownsActive() || Lampa.Controller.enabled().name !== 'content') return;
+            if (!wideHome() || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.ctrlKey || paused || destroyed || !ownsActive() || Lampa.Controller.enabled().name !== 'content') return;
             e.preventDefault(); e.stopPropagation();
             var now = Date.now(), gap = now - wheelAt;
             wheelAt = now;
@@ -29,11 +29,10 @@
             }
             if (nextRow >= navigationRows.length) {
                 var retry = html.find('.lc-retry');
-                if (retry.length) { if (page === 'home') showShelf(navigationRows.length); focusNavigation(retry[0]); }
+                if (retry.length) focusNavigation(retry[0]);
                 return;
             }
             var nextColumn = page === 'home' ? 0 : Math.min(columnIndex, navigationRows[nextRow].length - 1);
-            if (page === 'home') showShelf(nextRow);
             focusNavigation(navigationRows[nextRow][nextColumn][0]);
         }
 

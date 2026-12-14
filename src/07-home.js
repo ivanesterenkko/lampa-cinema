@@ -298,31 +298,29 @@
             item.on('hover:enter', function () { openPage(item.attr('data-page')); });
         });
 
+        function wideHome() {
+            return page === 'home' && window.innerWidth > 800 && window.innerWidth > window.innerHeight;
+        }
+        function positionHome(element) {
+            if (page !== 'home') return;
+            var panel = content[0], row = element && element[0];
+            if (rowIndex < 0 || !wideHome()) {
+                html.removeClass('lc-browsing');
+                if (panel) panel.scrollTop = 0;
+                return;
+            }
+            html.addClass('lc-browsing');
+            while (row && row.parentNode !== panel) row = row.parentNode;
+            if (row && panel) panel.scrollTop = row.offsetTop;
+        }
         function markFocus(element) {
+            positionHome(element);
             if (visualFocus && visualFocus !== element) visualFocus.removeClass('focus');
             visualFocus = element;
             last = element;
             element.addClass('focus');
         }
-        var homeSections = [], visibleSection;
-        function pinnedHome() {
-            return page === 'home' && window.innerWidth > 800 && window.innerWidth > window.innerHeight;
-        }
-        function showShelf(index) {
-            var next = homeSections[index];
-            if (!next || next === visibleSection) return;
-            if (visibleSection) visibleSection.removeClass('lc-shelf-active');
-            visibleSection = next.addClass('lc-shelf-active');
-        }
-        function appendSection(section, index) {
-            if (page === 'home') {
-                homeSections[index] = section;
-                if (!visibleSection) showShelf(index);
-            }
-            content.append(section);
-        }
         function focus(element, card, type, strip) {
-            if (page === 'home') showShelf(rowIndex);
             resumeRun++; stopTrailer(); markFocus(element);
             html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0);
             if (card) setHero(card, type);
@@ -334,7 +332,7 @@
                 else if (left + target.offsetWidth > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = left + target.offsetWidth - box.clientWidth + 35;
             }
             if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && rowIndex !== searchHistoryRow && rowIndex !== searchHistoryClearRow && window.innerWidth > 600) scroll.update(html, false);
-            else if (pinnedHome()) scroll.update(html, false);
+            else if (wideHome()) scroll.update(html, false);
             else scroll.update(element, true);
         }
 
@@ -398,7 +396,7 @@
                 });
                 strip.append(more);
             }
-            appendSection(section, rowNumber);
+            content.append(section);
             if (!current) setHero(valid[0], type);
         }
 
@@ -416,7 +414,7 @@
                 item.on('hover:enter', function () { Lampa.Activity.push({ component: ID, title: genre.title, cinema_page: 'browse', cinema_mixed: true, cinema_genre_movie: genre.movie || '', cinema_genre_tv: genre.tv || '', page: 1 }); });
                 strip.append(item);
             });
-            appendSection(section, rowNumber);
+            content.append(section);
         }
 
         function addContinue(homeIndex) {

@@ -155,11 +155,11 @@
                 homeNavigationDirty = true;
                 content.append('<div class="lc-message">Не удалось загрузить каталог. Проверьте соединение и настройки источника TMDB.<br><div class="lc-retry selector">Повторить</div></div>');
                 html.find('.lc-description').text('Каталог пока недоступен.');
-                html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; showShelf(rowIndex); last = $(this); scroll.update(pinnedHome() ? html : last, false); }).on('hover:enter', load);
+                html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; markFocus($(this)); scroll.update(wideHome() ? html : last, false); }).on('hover:enter', load);
             } else if (failedRows) {
                 homeNavigationDirty = true;
-                appendSection($('<div class="lc-row lc-message">Некоторые подборки пока недоступны. <span class="lc-retry selector">Обновить</span></div>'), navigationRows.length);
-                html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; showShelf(rowIndex); last = $(this); scroll.update(pinnedHome() ? html : last, false); }).on('hover:enter', load);
+                content.append('<div class="lc-message">Некоторые подборки пока недоступны. <span class="lc-retry selector">Обновить</span></div>');
+                html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; markFocus($(this)); scroll.update(wideHome() ? html : last, false); }).on('hover:enter', load);
             }
             if (!alreadyReleased && self.activity && self.activity.loader) self.activity.loader(false);
             if (!alreadyReleased && self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
@@ -241,9 +241,10 @@
             featured = [];
             homeSeen = {};
             featuredIndex = 0;
-            navigationRows = []; homeSections = []; visibleSection = null;
+            navigationRows = [];
             homeNavigationDirty = true;
             rowIndex = -1;
+            positionHome();
             columnIndex = 0;
             content.empty();
             function flushReady() {
@@ -339,7 +340,6 @@
                 rowIndex = -1; heroIndex = index; markFocus(key);
                 html.find('.lc-nav').removeClass('has-indicator');
                 html.find('.lc-nav__indicator').css('opacity', 0);
-                if (page === 'home') showShelf(0);
                 if (returning || !current) showFeatured(featuredIndex);
                 scroll.update(html, false);
                 scheduleTrailer();
