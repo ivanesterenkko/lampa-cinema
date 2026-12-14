@@ -287,9 +287,48 @@
             pending = { data: d, segments: segments };
             d.segments = copy;
         });
-        player.listener.follow('external', restoreSegments);
+        // Android returns ViMu results through Timeline.update, without video timeupdate.
+        var external = null;
+        player.listener.follow('external', function (data) {
+            restoreSegments();
+            external = null;
+            var t = data && data.timeline;
+            if (!t || !t.hash || !t.card || t.stop_recording || data.iptv || data.tv || !inCinemaContext()) return;
+            var list = Array.isArray(data.playlist) ? data.playlist : [];
+            rememberFiles(data, list);
+            var entries = {};
+            list.concat([data]).forEach(function (item) {
+                var m = item && item.timeline;
+                if (m && m.hash && m.card === t.card && !m.stop_recording) {
+                    entries['h' + m.hash] = { season:m.season, episode:m.episode };
+                }
+            });
+            external = {profile:watchKey(), key:t.card, entries:entries, card:data.card};
+        });
+        if (Lampa.Timeline && Lampa.Timeline.listener && Lampa.Timeline.listener.follow) {
+            Lampa.Timeline.listener.follow('update', function (event) {
+                var e = event && event.data, x = external, r = e && e.road;
+                if (!x || !r || x.profile !== watchKey() || (r.card && r.card !== x.key)) return;
+                var m = x.entries['h' + e.hash];
+                if (!m || (r.episode != null && +r.episode !== +m.episode) || (r.season != null && +r.season !== +m.season)) return;
+                var done = +r.percent >= 100 || (+r.duration > 0 && +r.time >= .95 * r.duration);
+                if (!done && !(+r.time > 0 && +r.duration > 0)) return;
+                var series = +m.episode > 0;
+                var record = { season:m.season, episode:m.episode, done:done, at:Date.now() };
+                if (done && series) Object.keys(x.entries).some(function (key) {
+                    var n = x.entries[key];
+                    if (+n.season === +m.season && +n.episode === +m.episode + 1) {
+                        record.next = n;
+                        return true;
+                    }
+                });
+                saveWatch(x.key, record);
+                setCreditsCompleted(x.key, done && (!series || isFinalSeriesEpisode(x.card, m.season, m.episode)));
+            });
+        }
         player.listener.follow('ready', restoreSegments);
         player.listener.follow('start', function (data) {
+            external = null;
             finish();
             if (!data || data.iptv || data.tv || !inCinemaContext() || !data.timeline || data.timeline.stop_recording) return;
             rememberFiles(data, Lampa.PlayerPlaylist && Lampa.PlayerPlaylist.get && Lampa.PlayerPlaylist.get());

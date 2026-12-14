@@ -5,12 +5,14 @@ var fs = require('node:fs');
 var path = require('node:path');
 var vm = require('node:vm');
 var playerEvents = {}, videoEvents = {}, saved = {}, stack = [], nextCalls = 0, items = [], position = 0, profile = 'file_view_1', scheduled = [], cinemaActive = true;
+var externalUpdate;
 var Lampa = {
     Storage: {
         get: function (key, fallback) { return Object.prototype.hasOwnProperty.call(saved, key) ? saved[key] : fallback; },
         set: function (key, value) { saved[key] = value; }
     },
     Timeline: {
+        listener: {follow: function (name, cb) { externalUpdate = cb; }},
         filename: function () { return profile; },
         link: function (card, season, episode) { return { card: (card.name ? 'tv_' : 'movie_') + card.id, season: season, episode: episode }; }
     },
@@ -141,3 +143,16 @@ assert.equal(context.savedFile(series,{season:2,episode:2}),undefined);
 profile = 'file_view_3';
 assert.equal(context.savedFile(series,{season:1,episode:2}),undefined);
 console.log('Credits test passed: markers, countdown, cancellation, resume, profile and seasons.');
+var ext = {card:'tv_2',hash:'ext',season:1,episode:2};
+playerEvents.external({timeline:ext,playlist:[{timeline:{card:'tv_2',hash:'next',season:1,episode:3}}]});
+playerEvents.destroy();
+function returned(hash,time) { externalUpdate({data:{hash:hash,road:{card:'tv_2',time:time,duration:1000,percent:time/10}}}); }
+returned('other',999);
+assert.equal(context.watchState().tv_2,undefined);
+returned('ext',950);
+assert.equal(context.watchState().tv_2.next.episode,3);
+returned('ext',330);
+assert.equal(context.watchState().tv_2.done,false);
+profile='file_view_4';
+returned('ext',1000);
+assert.equal(context.watchState().tv_2,undefined);
