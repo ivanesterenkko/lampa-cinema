@@ -1039,3 +1039,21 @@ body.lc-theme-active .lc-files-modal .modal__content{width:62vw;max-width:62vw;b
 .lc .lc-mood-card img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:.44;z-index:-1}
 .lc .lc-mood-card:before{content:'';position:absolute;inset:0;background:linear-gradient(155deg,rgba(var(--lc-mood-color),.3),#08101cc9);z-index:0;pointer-events:none}
 .lc .lc-mood-card span,.lc .lc-mood-card svg{position:relative;z-index:1}
+
+@media(min-width:801px) and (orientation:landscape){
+.lc:not(.lc-inner){height:100vh;min-height:0;padding-bottom:0}
+.lc:not(.lc-inner) .lc-content{height:36vh;overflow:hidden}
+.lc:not(.lc-inner) .lc-row{position:absolute;top:0;left:2.8vw;right:0;margin:0;opacity:0;pointer-events:none;transform:translateY(1vh);transition:opacity .16s ease,transform .2s ease}
+.lc:not(.lc-inner) .lc-row.lc-shelf-active{opacity:1;pointer-events:auto;transform:none;z-index:1}
+.lc:not(.lc-inner) .lc-row__title{font-size:3.4vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:3vw}
+.lc:not(.lc-inner) .lc-strip{font-size:1.55vh;padding-top:1.6vh;padding-bottom:1.6vh}
+.lc:not(.lc-inner) .lc-card:not(.lc-card--continue) .lc-card__title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;font-size:1.95vh}
+.lc:not(.lc-inner) .lc-card:not(.lc-card--continue) .lc-card__meta{font-size:1.65vh}
+.lc:not(.lc-inner) .lc-card--wide{width:35vh}
+.lc:not(.lc-inner) .lc-card--wide .lc-poster{height:19.68vh}
+.lc:not(.lc-inner) .lc-mood-card{font-size:2.2vh}
+.lc:not(.lc-inner) .lc-row.lc-message{padding:5vh 0}
+.lc:not(.lc-inner) .lc-card:not(.lc-card--wide):not(.lc-card--continue) .lc-poster{height:20.8vh}
+.lc:not(.lc-inner) .lc-card:not(.lc-card--wide):not(.lc-card--continue){font-size:1.38vh}
+}
+@media(prefers-reduced-motion:reduce){.lc:not(.lc-inner) .lc-row{transition:none}}

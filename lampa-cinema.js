@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.19.0';
+    var VERSION = '4.19.1';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -1842,7 +1842,24 @@
             ".lc .lc-mood-card{position:relative;overflow:hidden;isolation:isolate;text-shadow:0 1px 5px #050b18}" +
             ".lc .lc-mood-card img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:.44;z-index:-1}" +
             ".lc .lc-mood-card:before{content:'';position:absolute;inset:0;background:linear-gradient(155deg,rgba(var(--lc-mood-color),.3),#08101cc9);z-index:0;pointer-events:none}" +
-            ".lc .lc-mood-card span,.lc .lc-mood-card svg{position:relative;z-index:1}";
+            ".lc .lc-mood-card span,.lc .lc-mood-card svg{position:relative;z-index:1}" +
+            "@media(min-width:801px) and (orientation:landscape){" +
+            ".lc:not(.lc-inner){height:100vh;min-height:0;padding-bottom:0}" +
+            ".lc:not(.lc-inner) .lc-content{height:36vh;overflow:hidden}" +
+            ".lc:not(.lc-inner) .lc-row{position:absolute;top:0;left:2.8vw;right:0;margin:0;opacity:0;pointer-events:none;transform:translateY(1vh);transition:opacity .16s ease,transform .2s ease}" +
+            ".lc:not(.lc-inner) .lc-row.lc-shelf-active{opacity:1;pointer-events:auto;transform:none;z-index:1}" +
+            ".lc:not(.lc-inner) .lc-row__title{font-size:3.4vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:3vw}" +
+            ".lc:not(.lc-inner) .lc-strip{font-size:1.55vh;padding-top:1.6vh;padding-bottom:1.6vh}" +
+            ".lc:not(.lc-inner) .lc-card:not(.lc-card--continue) .lc-card__title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;font-size:1.95vh}" +
+            ".lc:not(.lc-inner) .lc-card:not(.lc-card--continue) .lc-card__meta{font-size:1.65vh}" +
+            ".lc:not(.lc-inner) .lc-card--wide{width:35vh}" +
+            ".lc:not(.lc-inner) .lc-card--wide .lc-poster{height:19.68vh}" +
+            ".lc:not(.lc-inner) .lc-mood-card{font-size:2.2vh}" +
+            ".lc:not(.lc-inner) .lc-row.lc-message{padding:5vh 0}" +
+            ".lc:not(.lc-inner) .lc-card:not(.lc-card--wide):not(.lc-card--continue) .lc-poster{height:20.8vh}" +
+            ".lc:not(.lc-inner) .lc-card:not(.lc-card--wide):not(.lc-card--continue){font-size:1.38vh}" +
+            "}" +
+            "@media(prefers-reduced-motion:reduce){.lc:not(.lc-inner) .lc-row{transition:none}}";
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -2566,7 +2583,25 @@
             last = element;
             element.addClass('focus');
         }
+        var homeSections = [], visibleSection;
+        function pinnedHome() {
+            return page === 'home' && window.innerWidth > 800 && window.innerWidth > window.innerHeight;
+        }
+        function showShelf(index) {
+            var next = homeSections[index];
+            if (!next || next === visibleSection) return;
+            if (visibleSection) visibleSection.removeClass('lc-shelf-active');
+            visibleSection = next.addClass('lc-shelf-active');
+        }
+        function appendSection(section, index) {
+            if (page === 'home') {
+                homeSections[index] = section;
+                if (!visibleSection) showShelf(index);
+            }
+            content.append(section);
+        }
         function focus(element, card, type, strip) {
+            if (page === 'home') showShelf(rowIndex);
             resumeRun++; stopTrailer(); markFocus(element);
             html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0);
             if (card) setHero(card, type);
@@ -2578,7 +2613,7 @@
                 else if (left + target.offsetWidth > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = left + target.offsetWidth - box.clientWidth + 35;
             }
             if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && rowIndex !== searchHistoryRow && rowIndex !== searchHistoryClearRow && window.innerWidth > 600) scroll.update(html, false);
-            else if (page === 'home' && rowIndex === 0 && window.innerWidth > 800 && element[0] && element[0].offsetHeight <= window.innerHeight * .29) scroll.update(html, false);
+            else if (pinnedHome()) scroll.update(html, false);
             else scroll.update(element, true);
         }
 
@@ -2642,7 +2677,7 @@
                 });
                 strip.append(more);
             }
-            content.append(section);
+            appendSection(section, rowNumber);
             if (!current) setHero(valid[0], type);
         }
 
@@ -2660,7 +2695,7 @@
                 item.on('hover:enter', function () { Lampa.Activity.push({ component: ID, title: genre.title, cinema_page: 'browse', cinema_mixed: true, cinema_genre_movie: genre.movie || '', cinema_genre_tv: genre.tv || '', page: 1 }); });
                 strip.append(item);
             });
-            content.append(section);
+            appendSection(section, rowNumber);
         }
 
         function addContinue(homeIndex) {
@@ -3474,11 +3509,11 @@
                 homeNavigationDirty = true;
                 content.append('<div class="lc-message">Не удалось загрузить каталог. Проверьте соединение и настройки источника TMDB.<br><div class="lc-retry selector">Повторить</div></div>');
                 html.find('.lc-description').text('Каталог пока недоступен.');
-                html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; last = $(this); scroll.update(last, false); }).on('hover:enter', load);
+                html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; showShelf(rowIndex); last = $(this); scroll.update(pinnedHome() ? html : last, false); }).on('hover:enter', load);
             } else if (failedRows) {
                 homeNavigationDirty = true;
-                content.append('<div class="lc-message">Некоторые подборки пока недоступны. <span class="lc-retry selector">Обновить</span></div>');
-                html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; last = $(this); scroll.update(last, false); }).on('hover:enter', load);
+                appendSection($('<div class="lc-row lc-message">Некоторые подборки пока недоступны. <span class="lc-retry selector">Обновить</span></div>'), navigationRows.length);
+                html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; showShelf(rowIndex); last = $(this); scroll.update(pinnedHome() ? html : last, false); }).on('hover:enter', load);
             }
             if (!alreadyReleased && self.activity && self.activity.loader) self.activity.loader(false);
             if (!alreadyReleased && self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
@@ -3560,7 +3595,7 @@
             featured = [];
             homeSeen = {};
             featuredIndex = 0;
-            navigationRows = [];
+            navigationRows = []; homeSections = []; visibleSection = null;
             homeNavigationDirty = true;
             rowIndex = -1;
             columnIndex = 0;
@@ -3658,6 +3693,7 @@
                 rowIndex = -1; heroIndex = index; markFocus(key);
                 html.find('.lc-nav').removeClass('has-indicator');
                 html.find('.lc-nav__indicator').css('opacity', 0);
+                if (page === 'home') showShelf(0);
                 if (returning || !current) showFeatured(featuredIndex);
                 scroll.update(html, false);
                 scheduleTrailer();
@@ -3679,6 +3715,14 @@
             }
             Navigator.focus(target);
         }
+        var wheelAt = 0;
+        if (page === 'home' && html[0].addEventListener) html[0].addEventListener('wheel', function (e) {
+            if (!pinnedHome() || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.ctrlKey || paused || destroyed || !ownsActive() || Lampa.Controller.enabled().name !== 'content') return;
+            e.preventDefault(); e.stopPropagation();
+            var now = Date.now(), gap = now - wheelAt;
+            wheelAt = now;
+            if (gap > 140) moveRow(e.deltaY > 0 ? 1 : -1);
+        }, false);
         function moveRow(direction) {
             if (rowIndex === -2) {
                 if (direction > 0 && page === 'home') focusNavigation(button[0]);
@@ -3695,10 +3739,11 @@
             }
             if (nextRow >= navigationRows.length) {
                 var retry = html.find('.lc-retry');
-                if (retry.length) focusNavigation(retry[0]);
+                if (retry.length) { if (page === 'home') showShelf(navigationRows.length); focusNavigation(retry[0]); }
                 return;
             }
             var nextColumn = page === 'home' ? 0 : Math.min(columnIndex, navigationRows[nextRow].length - 1);
+            if (page === 'home') showShelf(nextRow);
             focusNavigation(navigationRows[nextRow][nextColumn][0]);
         }
 

@@ -339,7 +339,7 @@ offline.create();
 assert.equal(callbacks.length, 9, 'all catalogue requests start without serial timeouts');
 callbacks.forEach(function (request) { request.failure(); });
 var offlineContent = offline.render().children[0].find('.lc-content');
-assert.ok(offlineContent.children.some(function (child) { return typeof child === 'string' && child.indexOf('Некоторые подборки') >= 0; }), 'network errors produce a visible retry state');
+assert.ok(offlineContent.children.some(function (child) { return child.markup && child.markup.indexOf('Некоторые подборки') >= 0; }), 'network errors produce a visible retry state');
 offline.destroy();
 
 callbacks = [];
@@ -375,6 +375,7 @@ var lateRow = progressiveContent.children.filter(function (section) { return sec
 controls.down();
 assert.strictEqual(lastNavigationFocus, lateRow.find('.lc-strip').children[0][0], 'remote navigation reaches a row loaded after initial focus');
 lateRow.find('.lc-strip').children[0].trigger('hover:focus');
+assert.ok(lateRow.hasClass('lc-shelf-active') && !progressiveMood.hasClass('lc-shelf-active'), 'only the focused home shelf is active');
 var appendCalls = 0, setsBeforeAppend = collectionSetCalls;
 Lampa.Controller.enabled = function () { return { name: 'content' }; };
 Lampa.Controller.collectionAppend = function (elements) { appendCalls++; registeredElements = registeredElements.concat(elements); };
@@ -383,6 +384,7 @@ var lateSeries = progressiveContent.children.filter(function (section) { return 
 assert.equal(appendCalls, 1, 'new rows are added to the active navigation collection');
 assert.equal(collectionSetCalls, setsBeforeAppend, 'adding a row keeps the existing focus');
 controls.down();
+assert.ok(lateSeries.hasClass('lc-shelf-active') && !lateRow.hasClass('lc-shelf-active'), 'down switches to the newly appended shelf');
 assert.strictEqual(lastNavigationFocus, lateSeries.find('.lc-strip').children[0][0], 'remote navigation reaches an appended row');
 callbacks.slice(4).forEach(function (request, index) { request.success({ results: [{ id: 1102 + index, title: 'Поздняя подборка' }] }); });
 assert.equal(progressiveToggles, togglesAfterFirstRows, 'late rows do not reset user focus');
