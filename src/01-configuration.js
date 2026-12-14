@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.18.0';
+    var VERSION = '4.19.0';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -38,12 +38,19 @@
     var ROWS = [
         { title: 'Рекомендуем вам', path: '__recommend', type: 'movie' },
         { title: 'Топ-10 сегодня', path: 'trending/all/day', type: 'movie', ranked: true },
-        { title: 'Новинки кино', path: 'movie/now_playing', type: 'movie' },
+        { title: 'Новинки кино', path: 'movie/now_playing', type: 'movie', wide: true },
         { title: 'Выберите настроение', path: '__mood' },
         { title: 'Популярные фильмы', path: 'movie/popular', type: 'movie', wide: true },
         { title: 'Популярные сериалы', path: 'tv/popular', type: 'tv', wide: true },
         { title: 'Шедевры кино', path: 'discover/movie', type: 'movie', masterpieces: true },
-        { title: 'Скоро выйдут', path: 'movie/upcoming', type: 'movie' }
+        { title: 'Скоро выйдут', path: 'movie/upcoming', type: 'movie', upcoming: true },
+        { title: 'Потому что вы смотрели', path: '__because', type: 'movie', wide: true },
+        { title: 'Новые серии', path: '__episodes', type: 'tv', wide: true },
+        { title: 'Вы остановились на первом сезоне', path: '__first', type: 'tv' },
+        { title: 'Добавили, но ещё не смотрели', path: '__later', type: 'movie' },
+        { title: 'Фильмы на вечер', path: '__evening', type: 'movie', wide: true, discover: { 'with_runtime.gte': 75, 'with_runtime.lte': 135, 'vote_average.gte': 7, 'vote_count.gte': 400, sort_by: 'popularity.desc' } },
+        { title: 'До 90 минут', path: '__short', type: 'movie', discover: { 'with_runtime.gte': 40, 'with_runtime.lte': 90, 'vote_count.gte': 100, sort_by: 'vote_average.desc' } },
+        { title: 'Скрытые жемчужины', path: '__gems', type: 'movie', discover: { 'vote_count.gte': 100, 'vote_count.lte': 1500, 'vote_average.gte': 7.5, sort_by: 'vote_average.desc' } }
     ];
     var ICON = '<svg viewBox="0 0 64 64"><rect x="6" y="12" width="52" height="40" rx="9" fill="none" stroke="currentColor" stroke-width="4"/><path d="M25 23l17 9-17 9V23z" fill="currentColor"/></svg>';
     var TABS = [{ id: 'home', title: 'Главная' }, { id: 'search', title: 'Поиск' }, { id: 'categories', title: 'Категории' }, { id: 'movie', title: 'Фильмы' }, { id: 'tv', title: 'Сериалы' }, { id: 'favorite', title: 'Моё' }];

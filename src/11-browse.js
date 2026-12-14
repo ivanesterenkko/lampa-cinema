@@ -172,6 +172,66 @@
             var run = runId;
             var homeItems = ordered([{ title: 'Продолжить просмотр', path: '__continue' }].concat(ROWS), 'rows', rowId).filter(function (row) { return visibleIn('rows', rowId(row)); });
             var homeRows = homeItems.filter(function (row) { return row.path !== '__continue' && row.path !== '__mood'; });
+            var hidden = recommendationFeedback().hidden, moodArt = {}, reasonRow, recommendationWait = [];
+            function favorites(name) {
+                try { return (Lampa.Favorite && Lampa.Favorite.get && Lampa.Favorite.get({type:name}) || []).filter(Boolean); }
+                catch (ignore) { return []; }
+            }
+            var history = setting('lc_recommend_personal') ? favorites('history') : [], watchedIds = {}, homeIndex = history.length ? continueTimelineIndex() : null;
+            history.forEach(function (card) { watchedIds[recommendationKey(card)] = true; });
+            function moodPictures() {
+                if (!html[0] || !html[0].querySelectorAll) return;
+                var tiles = html[0].querySelectorAll('[data-mood]');
+                for (var k = 0; k < tiles.length; k++) {
+                    var path = moodArt[tiles[k].getAttribute('data-mood')];
+                    if (path && !tiles[k].querySelector('img')) {
+                        var img = document.createElement('img');
+                        img.alt = ''; img.loading = 'lazy'; img.src = image(path, 'w500');
+                        tiles[k].insertBefore(img, tiles[k].firstChild);
+                    }
+                }
+            }
+            function localResults(row, complete) {
+                var path = row.path;
+                function done(cards) { complete({ results: cards }); }
+                if (path === '__later') {
+                    if (!setting('lc_recommend_personal')) return done([]);
+                    var unique = {};
+                    done(favorites('wath').concat(favorites('book')).filter(function (card) {
+                        var key = recommendationKey(card);
+                        if (watchedIds[key] || unique[key]) return false;
+                        unique[key] = true; return true;
+                    }));
+                } else if (path === '__first' || path === '__episodes') {
+                    if (!setting('lc_recommend_personal') || !Lampa.Timeline) return done([]);
+                    var index = homeIndex, state = watchState(), completed = creditsCompleted();
+                    done(history.filter(function (card) {
+                        if (kind(card, 'movie') !== 'tv') return false;
+                        var info = continueDetails(card, index);
+                        if (!info.episode) return false;
+                        var w = watchInfo(card, info, state, completed);
+                        if (path === '__first') return w && +w.season === 1 && !w.next && w.time >= 60;
+                        if (!w || !w.next) return false;
+                        var link = Lampa.Timeline.link(card, 0, 0), cached = link && showCache[link.card];
+                        var next = link && state[link.card] && state[link.card].next;
+                        if (next && +next.season === +w.season && +next.episode === +w.episode) return true;
+                        var last = (cached && cached.data || card).last_episode_to_air;
+                        return last && (+last.season_number > +w.season || (+last.season_number === +w.season && +last.episode_number >= +w.episode));
+                    }));
+                } else if (path === '__because') {
+                    if (!setting('lc_recommend_personal') || !history.length) return done([]);
+                    if (!homeRows.some(function (r) { return r.path === '__recommend'; })) {
+                        var seed = history.filter(function (card) { return /^\d+$/.test(card.id) && /^(tmdb|cub)$/.test(card.source || 'tmdb') && hidden.indexOf(recommendationKey(card)) < 0; })[0];
+                        if (!seed) return done([]);
+                        return Lampa.Api.sources.tmdb.get(kind(seed, 'movie') + '/' + seed.id + '/recommendations', {page:1}, function (data) {
+                            complete({ title:'Потому что вы смотрели «' + (seed.title || seed.name) + '»', results:data.results || [] });
+                        }, function () { done([]); });
+                    }
+                    if (reasonRow) complete(reasonRow);
+                    else recommendationWait.push(complete);
+                } else return false;
+                return true;
+            }
             var pending = homeRows.length;
             var results = [], ready = [], nextHomeItem = 0, released = false;
             rowCount = 0;
@@ -192,18 +252,22 @@
                     var item = homeItems[nextHomeItem], index = homeRows.indexOf(item);
                     if (index >= 0 && !ready[index]) break;
                     nextHomeItem++;
-                    if (item.path === '__continue') { addContinue(); continue; }
-                    if (item.path === '__mood') { addMood(); continue; }
+                    if (item.path === '__continue') { addContinue(homeIndex); continue; }
+                    if (item.path === '__mood') { addMood(); moodPictures(); continue; }
                     var result = results[index];
                     if ((!result || !result.results) && item.path !== '__recommend') failedRows++;
                     if (!personalizedFeatured && item.path === 'movie/popular' && result && result.results) {
-                        featured = result.results.filter(function (card) { return card && card.id && card.backdrop_path; }).slice(0, 5);
+                        featured = result.results.filter(function (card) { return card && card.id && card.backdrop_path && hidden.indexOf(recommendationKey(card)) < 0; }).slice(0, 5);
                         if (featured.length) showFeatured(0);
                     }
                     var entries = result && result.results ? result.results : [];
+                    entries = entries.filter(function (card) {
+                        return card && hidden.indexOf(recommendationKey(card)) < 0 && (!(item.discover || item.path === '__because') || !watchedIds[recommendationKey(card)]);
+                    });
                     if (item.ranked) entries = entries.slice(0, 10);
                     if (item.masterpieces) entries = entries.filter(function (card) { return Number(card.vote_average) >= 8.5 && Number(card.vote_count) >= 200; });
-                    addRow(item.title, entries, item.type, { wide: item.wide, ranked: item.ranked, row: item.path === '__recommend' ? null : item });
+                    addRow(result && result.title || item.title, entries, item.type, { wide: item.wide || item.masterpieces, ranked: item.ranked, upcoming: item.upcoming,
+                        personalRow: item.path.indexOf('__') === 0 && item.path !== '__recommend', row: item.path.indexOf('__') === 0 ? null : item });
                 }
                 if (navigationRows.length > previousRows) {
                     homeNavigationDirty = true;
@@ -236,10 +300,28 @@
                 }
                 var timer = setTimeout(function () { complete(null); }, 12000);
                 try {
-                    if (row.path === '__recommend') { loadRecommendations(function (cards) { complete({ results: cards }); }); return; }
+                    if (row.path === '__recommend') {
+                        loadRecommendations(function (cards, reason) {
+                            reasonRow = reason || { results: [] };
+                            complete({ results: cards });
+                            recommendationWait.forEach(function (resolve) { resolve(reasonRow); });
+                        });
+                        return;
+                    }
+                    if (!row.discover && localResults(row, complete) !== false) return;
                     var parameters = { page: 1 };
                     if (row.masterpieces) parameters.filter = { 'vote_average.gte': '8.5', 'vote_count.gte': '200', sort_by: 'vote_average.desc' };
-                    Lampa.Api.sources.tmdb.get(row.path, parameters, function (data) {
+                    if (row.discover) parameters.filter = row.discover;
+                    Lampa.Api.sources.tmdb.get(row.discover ? 'discover/movie' : row.path, parameters, function (data) {
+                        if (run !== runId || destroyed) return;
+                        (data && data.results || []).forEach(function (card) {
+                            if (!card || !card.backdrop_path || !Array.isArray(card.genre_ids)) return;
+                            card.genre_ids.some(function (id) {
+                                if (moodArt[id] || [35,12,10749,53,878,18].indexOf(id) < 0) return false;
+                                moodArt[id] = card.backdrop_path; return true;
+                            });
+                        });
+                        moodPictures();
                         complete(data);
                     }, function () {
                         complete(null);
@@ -259,6 +341,7 @@
                 html.find('.lc-nav__indicator').css('opacity', 0);
                 if (returning || !current) showFeatured(featuredIndex);
                 scroll.update(html, false);
+                scheduleTrailer();
             });
         });
         button.on('hover:enter', heroSources);

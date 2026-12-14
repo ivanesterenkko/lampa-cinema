@@ -53,7 +53,7 @@
                 return JSON.stringify({
                     layout: saved('lc_layout', {}), feedback: saved('lc_recommend_feedback', {}),
                     personalized: saved('lc_recommend_personal', true), history: list('history'),
-                    likes: list('like'), bookmarks: list('book'),
+                    likes: list('like'), bookmarks: list('book'), later: list('wath'),
                     movie: continues('movie'), tv: continues('tv'), anime: continues('anime'),
                     timeline: timeline && timeline.filename ? saved(timeline.filename(), {}) : {},
                     watch: saved(watchKey(), {}), online: saved('online_watched_last', {}), completed: saved(creditsStorageKey(), {})

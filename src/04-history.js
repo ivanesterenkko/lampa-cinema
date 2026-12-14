@@ -125,10 +125,56 @@
                 return +part.season_number === +s.season && +part.episode_count > +s.episode;
             })))) return item;
     }
+    // Keep only identifiers. Lampa rebuilds the playlist and stream URL on the current server.
+    var pendingFile = null;
+    function savedFile(card, info) {
+        if (!Lampa.Timeline || !Lampa.Timeline.link || !info) return;
+        var link = Lampa.Timeline.link(card, info.season || 0, info.episode || 0);
+        var list = Lampa.Storage.get('lc_files_' + watchKey(), []);
+        if (!link || !Array.isArray(list)) return;
+        return list.filter(function (file) {
+            return file.key === link.card && file.season === (+info.season || 0) && file.episode === (+info.episode || 0) &&
+                /^[a-f0-9]{40,64}$/i.test(file.hash) && file.file >= 0;
+        })[0];
+    }
+    function rememberFiles(data, entries) {
+        var t = data && data.timeline;
+        if (!t || !t.card || !/^[a-f0-9]{40,64}$/i.test(data.torrent_hash) || !(+data.id >= 0)) return;
+        var key = 'lc_files_' + watchKey(), records = Lampa.Storage.get(key, []);
+        if (!Array.isArray(records)) records = [];
+        var next = [data].concat(entries || []).filter(function (entry, i) {
+            var n = entry && entry.timeline;
+            return n && n.card === t.card && entry.torrent_hash === data.torrent_hash && +entry.id >= 0 &&
+                (!i || (+n.season === +t.season && +n.episode === +t.episode + 1) || (+n.season === +t.season + 1 && +n.episode === 1));
+        }).map(function (entry) {
+            return {key:t.card, hash:data.torrent_hash, file:+entry.id, season:+entry.timeline.season || 0, episode:+entry.timeline.episode || 0};
+        });
+        Lampa.Storage.set(key, next.concat(records.filter(function (old) {
+            return !next.some(function (n) { return old.key === n.key && old.season === n.season && old.episode === n.episode; });
+        })).slice(0, 120));
+    }
+    function resumeFileEvent(e) {
+        if (!e) return;
+        if (e.type === 'list_close' || e.type === 'onenter' || e.type === 'onlong') pendingFile = null;
+        if (e.type === 'onenter') rememberFiles(e.element, e.items);
+        var request = pendingFile, file = e.element, t = file && file.timeline;
+        if (!request || e.type !== 'render' || !t) return;
+        var rec = request.rec;
+        if (file.torrent_hash !== rec.hash || +file.id !== rec.file || t.card !== rec.key ||
+            (+t.season || 0) !== rec.season || (+t.episode || 0) !== rec.episode) return;
+        setTimeout(function () {
+            if (request !== pendingFile) return;
+            pendingFile = null;
+            if (request.profile === watchKey() && request.expires >= Date.now() && Lampa.Controller.enabled().name === 'modal' &&
+                $(e.item).closest('.modal').is(':visible')) $(e.item).trigger('hover:enter');
+        }, 0);
+    }
     function watchFiles() {
         if (!Lampa.Listener || !Lampa.Listener.follow) return;
         Lampa.Listener.follow('torrent_file', function (e) {
-            if (!e || !e.element || !e.item || !inCinemaContext()) return;
+            if (!inCinemaContext()) return;
+            resumeFileEvent(e);
+            if (!e || !e.element || !e.item) return;
             var t = e.element.timeline, row = $(e.item);
             if (!t || !t.hash) return;
             function paint() {
@@ -246,6 +292,7 @@
         player.listener.follow('start', function (data) {
             finish();
             if (!data || data.iptv || data.tv || !inCinemaContext() || !data.timeline || data.timeline.stop_recording) return;
+            rememberFiles(data, Lampa.PlayerPlaylist && Lampa.PlayerPlaylist.get && Lampa.PlayerPlaylist.get());
             var meta = data.timeline, match = String(meta.card).match(/(?:^|_)(movie|tv)_\d+$/);
             if (!match) return;
             var segments = pending && pending.data === data ? pending.segments : data.segments;

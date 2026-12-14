@@ -1028,3 +1028,14 @@ body.lc-theme-active .lc-files-modal .modal__content{width:62vw;max-width:62vw;b
 .lc:not(.lc-inner) .lc-hero__actions .lc-button{min-width:0;padding:.72em .85em;white-space:nowrap;border-radius:3em}
 .lc:not(.lc-inner) .lc-hero__pagination{bottom:.8em;left:1.7em;right:auto}
 }
+.lc-trailer{position:absolute;left:0;top:50%;width:100%;height:56.25vw;transform:translateY(-50%);border:0;object-fit:cover;pointer-events:none;opacity:0;transition:opacity .55s}
+.lc-trailer-ready{opacity:1}
+.lc-motion-off .lc-trailer{transition:none}
+.lc .lc-top-ten .lc-rank{font-size:7.6em;left:-.02em;bottom:.22em;letter-spacing:-.11em;color:#8195b9;text-shadow:none}
+@supports (-webkit-text-stroke:1px white){.lc .lc-top-ten .lc-rank{color:#12203955;-webkit-text-stroke:.016em #c5dcffbb}}
+.lc .lc-top-ten .lc-card--ranked{padding-left:4.25em;width:14.35em}
+.lc .lc-top-ten .lc-card--ranked:nth-child(10){padding-left:7.4em;width:17.5em}
+.lc .lc-mood-card{position:relative;overflow:hidden;isolation:isolate;text-shadow:0 1px 5px #050b18}
+.lc .lc-mood-card img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;opacity:.44;z-index:-1}
+.lc .lc-mood-card:before{content:'';position:absolute;inset:0;background:linear-gradient(155deg,rgba(var(--lc-mood-color),.3),#08101cc9);z-index:0;pointer-events:none}
+.lc .lc-mood-card span,.lc .lc-mood-card svg{position:relative;z-index:1}

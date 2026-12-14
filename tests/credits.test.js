@@ -127,4 +127,17 @@ playerEvents.create({data:withSegments});
 assert.equal(withSegments.segments.skip.length,0);
 playerEvents.ready();
 assert.strictEqual(withSegments.segments,markers);
+var file = {id:4, torrent_hash:'a'.repeat(40), url:'private', timeline:{card:'tv_2',season:1,episode:2}};
+context.rememberFiles(file, [
+    {id:5,torrent_hash:file.torrent_hash,timeline:{card:'tv_2',season:1,episode:3}},
+    {id:6,torrent_hash:file.torrent_hash,timeline:{card:'tv_2',season:1,episode:4}}
+]);
+var selected = context.savedFile(series,{season:1,episode:2});
+assert.equal(selected.file,4);
+assert.ok(!JSON.stringify(selected).includes('private'));
+assert.equal(context.savedFile(series,{season:1,episode:3}).file,5);
+assert.equal(context.savedFile(series,{season:1,episode:4}),undefined);
+assert.equal(context.savedFile(series,{season:2,episode:2}),undefined);
+profile = 'file_view_3';
+assert.equal(context.savedFile(series,{season:1,episode:2}),undefined);
 console.log('Credits test passed: markers, countdown, cancellation, resume, profile and seasons.');

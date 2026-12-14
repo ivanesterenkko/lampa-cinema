@@ -9,12 +9,14 @@
             if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update();
         }
         function openSettings() {
+            stopTrailer();
             var items = [
                 { title: 'Настроить рекомендации', action: 'recommendations' },
                 { title: 'Открывать Cinema при запуске: ' + (setting('lc_auto_start') ? 'вкл.' : 'выкл.'), action: 'auto' },
                 { title: 'Скрывать верхнюю панель: ' + (setting('lc_hide_header') ? 'вкл.' : 'выкл.'), action: 'header' },
                 { title: 'Размытие стекла: ' + (setting('lc_glass_blur') ? 'вкл.' : 'выкл.'), action: 'blur' },
                 { title: 'Анимация стекла: ' + (setting('lc_glass_motion') ? 'вкл.' : 'выкл.'), action: 'motion' },
+                { title: 'Трейлеры в баннере: ' + (setting('lc_hero_trailers') ? 'вкл.' : 'выкл.'), action: 'trailers' },
                 { title: 'Настроить Cinema', action: 'layout' },
                 { title: 'О плагине · версия ' + VERSION, action: 'about' },
                 { title: 'Настройки Lampa', action: 'settings' },
@@ -22,7 +24,10 @@
             ];
             Lampa.Select.show({ title: 'Меню Cinema', items: items, onSelect: function (item) {
                 Lampa.Controller.toggle('content');
-                if (item.action === 'auto' || item.action === 'header' || item.action === 'blur' || item.action === 'motion') {
+                if (item.action === 'trailers') {
+                    Lampa.Storage.set('lc_hero_trailers', !setting('lc_hero_trailers'));
+                    openSettings();
+                } else if (item.action === 'auto' || item.action === 'header' || item.action === 'blur' || item.action === 'motion') {
                     var key = item.action === 'auto' ? 'lc_auto_start' : item.action === 'header' ? 'lc_hide_header' : item.action === 'motion' ? 'lc_glass_motion' : 'lc_glass_blur';
                     Lampa.Storage.set(key, !setting(key));
                     updateShell(true);

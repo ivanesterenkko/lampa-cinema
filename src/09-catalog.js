@@ -15,6 +15,7 @@
                 row.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item); });
                 item.on('hover:enter', function () { if (onOpen) onOpen(); if (onPick) onPick(card, item); else openCard(card, type); });
+                if (!onLong && !onPick) bindQuick(item, card, type);
                 if (onLong) {
                     item.on('hover:long', function () { onLong(card); });
                     item.on('contextmenu', function (event) { event.preventDefault(); onLong(card); });
@@ -131,6 +132,7 @@
             }
             feedback.hidden.forEach(function (id) { if (typeof id === 'string') seen[id] = true; });
             function runJobs(jobs) {
+                var watchedSeed = jobs.filter(function (job) { return job.description === 'Вы смотрели'; })[0], related = [];
                 var pending = jobs.length, failures = 0, pool = {};
                 jobs.forEach(function (job) {
                     var settled = false, timer = setTimeout(function () { complete(null); }, 12000);
@@ -143,6 +145,7 @@
                             card.media_type = job.type; card.source = 'tmdb';
                             var key = recommendationKey(card);
                             if (seen[key]) return;
+                            if (job === watchedSeed) related.push(card);
                             var score = job.weight * (1 - index / 30) + Math.min(Number(card.vote_average) || 0, 10) * .03;
                             if (!pool[key]) pool[key] = { card: card, score: 0, reasonScore: -1, reason: '' };
                             pool[key].score += score;
@@ -157,7 +160,7 @@
                         var ranked = Object.keys(pool).map(function (key) { return pool[key]; }).sort(function (a, b) { return b.score - a.score; }).slice(0, 30);
                         var cards = ranked.filter(function (entry) { return !!entry.card.backdrop_path; }).slice(0, 5).map(function (entry) { entry.card._lc_reason = entry.reason; return entry.card; });
                         if (cards.length) { personalizedFeatured = true; featured = cards; featuredIndex = 0; if (rowIndex < 0) showFeatured(0); }
-                        if (callback) callback(ranked.map(function (entry) { entry.card._lc_reason = entry.reason; return entry.card; }));
+                        if (callback) callback(ranked.map(function (entry) { entry.card._lc_reason = entry.reason; return entry.card; }), watchedSeed && {title:'Потому что вы смотрели «' + (watchedSeed.card.title || watchedSeed.card.name) + '»', results:related});
                     }
                     try { Lampa.Api.sources.tmdb.get(job.path, { page: 1 }, complete, function () { complete(null); }); }
                     catch (ignore) { complete(null); }

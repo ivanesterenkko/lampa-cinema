@@ -1,4 +1,5 @@
         function setHero(card, type, direction) {
+            stopTrailer();
             var backdrop = image(card.backdrop_path || card.background_image || card.poster_path || card.img, 'w1280');
             var imageRun = ++backdropRun;
             pendingSlide = null;
@@ -62,7 +63,157 @@
             var saved = savedHero();
             heroKeys[2].text(saved ? '✓' : '＋'); heroKeys[2].attr('aria-label', saved ? 'Убрать из избранного' : 'В избранное');
         }
-        function heroSources() {
+        var resumeRun = 0, trailerRun = 0, previewDelay, previewTimeout, previewMedia, previewMessage, previewLive = false;
+        function stopTrailer() {
+            trailerRun++;
+            clearTimeout(previewDelay); clearTimeout(previewTimeout);
+            if (previewMessage) window.removeEventListener('message', previewMessage);
+            if (previewMedia) {
+                if (previewMedia.pause) previewMedia.pause();
+                if (previewMedia.parentNode) previewMedia.parentNode.removeChild(previewMedia);
+            }
+            previewMessage = previewMedia = null;
+            previewLive = false;
+        }
+        function scheduleTrailer() {
+            stopTrailer();
+            if (page !== 'home' || !current || !document.createElement || !setting('lc_hero_trailers') || rowIndex !== -1 || heroIndex !== 0) return;
+            var ticket = trailerRun, card = current;
+            function allowed() {
+                return ticket === trailerRun && !paused && !destroyed && !document.hidden && ownsActive() && current === card &&
+                    rowIndex === -1 && heroIndex === 0 && Lampa.Controller.enabled().name === 'content' && setting('lc_hero_trailers');
+            }
+            function fail() { if (ticket === trailerRun) stopTrailer(); }
+            function show() {
+                if (!allowed()) return fail();
+                previewMedia.classList.add('lc-trailer-ready');
+                clearTimeout(previewTimeout);
+                previewTimeout = setTimeout(fail, 28000);
+            }
+            function attach(result) {
+                if (!allowed()) return fail();
+                var videos = (result && Array.isArray(result.results) ? result.results : []).filter(function (v) {
+                    return v && v.type === 'Trailer' && ((v.site === 'YouTube' && /^[a-zA-Z0-9_-]{11}$/.test(v.key)) || /^https:\/\/[^\s]+\.mp4(\?|$)/i.test(v.url));
+                });
+                var v = videos.filter(function (item) { return item.official; })[0] || videos[0];
+                if (!v) return fail();
+                var yt = v.site === 'YouTube', media = previewMedia = document.createElement(yt ? 'iframe' : 'video');
+                media.className = 'lc-trailer';
+                media.tabIndex = -1;
+                media.setAttribute('aria-hidden', 'true');
+                media.onerror = fail;
+                if (yt) {
+                    var origin = 'https://www.youtube-nocookie.com';
+                    media.allow = 'autoplay; encrypted-media';
+                    media.referrerPolicy = 'strict-origin-when-cross-origin';
+                    media.onload = function () {
+                        if (allowed()) media.contentWindow.postMessage(JSON.stringify({event:'listening', id:'lc'}), origin);
+                    };
+                    previewMessage = function (event) {
+                        if (event.origin !== origin || event.source !== media.contentWindow) return;
+                        var msg;
+                        try { msg = JSON.parse(event.data); } catch (ignore) { return; }
+                        if (!msg) return;
+                        if (msg.event === 'onError') return fail();
+                        if (!msg.info || msg.event !== 'infoDelivery') return;
+                        if (msg.info.playerState === 0 || msg.info.muted === false) return fail();
+                        if (msg.info.playerState === 1 && !media.classList.contains('lc-trailer-ready')) show();
+                    };
+                    window.addEventListener('message', previewMessage);
+                    media.src = origin + '/embed/' + v.key + '?autoplay=1&mute=1&controls=0&playsinline=1&enablejsapi=1&disablekb=1';
+                } else {
+                    media.muted = media.defaultMuted = media.playsInline = media.autoplay = true;
+                    media.onplaying = show; media.onended = fail;
+                    media.src = v.url;
+                }
+                html.find('.lc-hero__frames')[0].appendChild(media);
+            }
+            previewDelay = setTimeout(function () {
+                if (!allowed() || !/^\d+$/.test(card.id) || (card.source && !/^(tmdb|cub)$/.test(card.source))) return;
+                previewLive = true;
+                previewTimeout = setTimeout(fail, 6500);
+                if (card.videos && card.videos.results) attach(card.videos);
+                else try { Lampa.Api.sources.tmdb.get(kind(card, currentType) + '/' + card.id + '/videos', {}, attach, fail); } catch (ignore) { fail(); }
+            }, 7000);
+        }
+        function resumeCard(card, watch) {
+            var server = Lampa.Torserver, rec = savedFile(card, watch), token = ++resumeRun, key = watchKey(), timer;
+            function valid() { return token === resumeRun && !destroyed && !paused && ownsActive() && key === watchKey(); }
+            function fallback() {
+                if (!valid()) return;
+                resumeRun++; clearTimeout(timer);
+                openSources(card, kind(card, 'movie'));
+            }
+            if (!rec || !server || !server.files || !server.url || !server.url() || !Lampa.Torrent || !Lampa.Torrent.open ||
+                (Lampa.Platform && Lampa.Platform.is && Lampa.Platform.is('android') && !Lampa.Storage.field('internal_torrclient'))) return fallback();
+            timer = setTimeout(fallback, 3200);
+            try {
+                server.files(rec.hash, function (result) {
+                    if (!valid()) return;
+                    if (!result || !Array.isArray(result.file_stats) || !result.file_stats.some(function (file) { return +file.id === rec.file; })) return fallback();
+                    clearTimeout(timer);
+                    pendingFile = { rec: rec, profile: key, expires: Date.now() + 12000 };
+                    Lampa.Torrent.open(rec.hash, card);
+                    resumeRun++;
+                }, fallback);
+            } catch (ignore) { pendingFile = null; fallback(); }
+        }
+        function quickMenu(card, type, watch, item) {
+            stopTrailer();
+            resumeRun++;
+            var fav = Lampa.Favorite, liked = tasteMarked(card), later = fav && fav.check && (fav.check(card) || {}).wath;
+            var options = [
+                { title: watch ? 'Продолжить' : 'Смотреть', action: 'play' },
+                { title: 'Подробнее', action: 'details' },
+                { title: later ? 'Убрать из «Буду смотреть»' : 'Буду смотреть', action: 'later' },
+                { title: liked ? 'Убрать из «Нравится»' : 'Нравится', action: 'like' },
+                { title: 'Похожие', action: 'similar' },
+                { title: 'Не интересно', action: 'hide' }
+            ];
+            if (watch) options.push({ title: 'Убрать из «Продолжить просмотр»', action: 'forget' });
+            function back() { Lampa.Controller.toggle('content'); }
+            function rebuild() {
+                last = false; rowIndex = -1;
+                if (page === 'home') { loading = false; load(); }
+                else if (page === 'favorite') showPersonal();
+            }
+            Lampa.Select.show({ title: safe(card.title || card.name), items: options, onBack: back, onSelect: function (choice) {
+                back();
+                if (destroyed || paused) return;
+                var medium = kind(card, type), act = choice.action;
+                if (act === 'play') return watch ? resumeCard(card, watch) : openSources(card, medium);
+                if (act === 'details') return openCard(card, medium);
+                if (act === 'similar') return openCollection({title:'Похожие на «' + (card.title || card.name) + '»', path:medium + '/' + card.id + '/similar', type:medium});
+                if (act === 'later' && fav) {
+                    if (later) fav.remove('wath', card); else fav.add('wath', card);
+                    if (page === 'favorite') rebuild();
+                }
+                if (act === 'like') {
+                    var marked = updateTaste(card, liked);
+                    item.find('.lc-taste-badge').toggleClass('is-selected', marked);
+                    if (page === 'favorite') rebuild();
+                }
+                if (act === 'hide') {
+                    var feedback = recommendationFeedback(), key = recommendationKey(card);
+                    if (feedback.hidden.indexOf(key) < 0) feedback.hidden.unshift(key);
+                    feedback.hidden = feedback.hidden.slice(0, 200);
+                    Lampa.Storage.set('lc_recommend_feedback', feedback); changedTaste();
+                    if (page === 'home') rebuild();
+                }
+                if (act === 'forget') {
+                    var link = Lampa.Timeline && Lampa.Timeline.link(card, 0, 0);
+                    if (link) saveWatch(link.card, {hidden:true});
+                    rebuild();
+                }
+            } });
+        }
+        function bindQuick(item, card, type, watch) {
+            function open() { quickMenu(card, type, watch, item); }
+            item.on('hover:long', open);
+            item.on('contextmenu', function (e) { e.preventDefault(); open(); });
+        }
+        function heroSources() { openSources(current, currentType); }
+        function openSources(current, currentType) {
             if (!current) return;
             var field = function (key) { return Lampa.Storage && Lampa.Storage.field && Lampa.Storage.field(key); };
             if ((window.lampa_settings && window.lampa_settings.torrents_use === false) || (Lampa.Storage && Lampa.Storage.field && !field('parser_use'))) {
@@ -82,6 +233,7 @@
             var date = card.release_date || card.first_air_date || '';
             current = card;
             currentType = type;
+            scheduleTrailer();
             var logo = html.find('.lc-hero__logo'), titleNode = html.find('.lc-title'), logoKey = kind(card, type) + ':' + card.id;
             logo.addClass('lc-hidden'); titleNode.removeClass('lc-hidden');
             html.find('.lc-title').text(title);
@@ -142,7 +294,7 @@
         html.find('.lc-nav__item').each(function (index) {
             var item = $(this);
             navItems.push(item);
-            item.on('hover:focus', function () { rowIndex = -2; navIndex = index; markFocus(item); var node = item[0], indicator = html.find('.lc-nav__indicator'); if (node && node.offsetWidth) { var position = 'translateX(' + node.offsetLeft + 'px)'; html.find('.lc-nav').addClass('has-indicator'); indicator.css({ width: node.offsetWidth + 'px', transform: position, '-webkit-transform': position, opacity: 1 }); } scroll.update(html, false); });
+            item.on('hover:focus', function () { stopTrailer(); resumeRun++; rowIndex = -2; navIndex = index; markFocus(item); var node = item[0], indicator = html.find('.lc-nav__indicator'); if (node && node.offsetWidth) { var position = 'translateX(' + node.offsetLeft + 'px)'; html.find('.lc-nav').addClass('has-indicator'); indicator.css({ width: node.offsetWidth + 'px', transform: position, '-webkit-transform': position, opacity: 1 }); } scroll.update(html, false); });
             item.on('hover:enter', function () { openPage(item.attr('data-page')); });
         });
 
@@ -153,7 +305,7 @@
             element.addClass('focus');
         }
         function focus(element, card, type, strip) {
-            markFocus(element);
+            resumeRun++; stopTrailer(); markFocus(element);
             html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0);
             if (card) setHero(card, type);
             if (strip && strip[0] && element[0]) {
@@ -175,13 +327,14 @@
             for (i = 0; i < cards.length && valid.length < 10; i++) {
                 if (cards[i] && cards[i].id && cards[i].media_type !== 'person' && (cards[i].title || cards[i].name)) {
                     var seenKey = kind(cards[i], type) + ':' + cards[i].id;
-                    if (page !== 'home' || !homeSeen[seenKey] || options.continue) { valid.push(cards[i]); if (page === 'home') homeSeen[seenKey] = true; }
+                    if (page !== 'home' || !homeSeen[seenKey] || options.continue || options.personalRow || options.ranked) { valid.push(cards[i]); if (page === 'home') homeSeen[seenKey] = true; }
                 }
             }
             if (!valid.length) return;
             rowCount++;
             var section = $('<section class="lc-row"><div class="lc-row__title">' + safe(title) + '</div><div class="lc-strip"></div></section>');
             var strip = section.find('.lc-strip');
+            if (options.ranked) section.addClass('lc-top-ten');
             if (options.continue) strip.addClass('lc-watch-strip');
             var rowNumber = navigationRows.length;
             var navigationRow = [];
@@ -206,23 +359,14 @@
                         }, function () {}); } catch (ignore) {}
                     })(item, watch.season, watch.episode, runId);
                 }
-                if (watch) item.on('hover:long', function () {
-                    var link = Lampa.Timeline && Lampa.Timeline.link && Lampa.Timeline.link(card, 0, 0);
-                    if (!link || !link.card) return;
-                    function back() { Lampa.Controller.toggle('content'); }
-                    Lampa.Select.show({ title: titleText, items: [{ title: 'Убрать из «Продолжить просмотр»', hide: true }, { title: 'Отмена' }],
-                        onBack: back, onSelect: function (choice) {
-                            if (choice.hide && !destroyed) {
-                                saveWatch(link.card, { hidden: true });
-                                last = false; rowIndex = -1;
-                                if (page === 'home') { loading = false; load(); } else showPersonal();
-                            }
-                            back();
-                        } });
-                });
+                if (options.upcoming && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+                    var parts = date.split('-');
+                    item.find('.lc-card__meta').text('Премьера · ' + parts.reverse().join('.'));
+                }
+                bindQuick(item, card, type, watch);
                 navigationRow.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item, card, type, strip); });
-                item.on('hover:enter', function () { openCard(card, type); });
+                item.on('hover:enter', function () { if (watch) resumeCard(card, watch); else openCard(card, type); });
                 strip.append(item);
             });
             if (options.row || options.personal) {
@@ -248,6 +392,7 @@
             moods.forEach(function (name, column) {
                 var genre = GENRES.filter(function (entry) { return entry.title === name; })[0], art = CATEGORY_ART[name];
                 var item = $('<div class="lc-mood-card selector" style="--lc-mood-color:' + art[0] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + art[1] + '</svg><span>' + safe(name) + '</span></div>');
+                item.attr('data-mood', String(genre.movie));
                 row.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item, null, 'movie', strip); });
                 item.on('hover:enter', function () { Lampa.Activity.push({ component: ID, title: genre.title, cinema_page: 'browse', cinema_mixed: true, cinema_genre_movie: genre.movie || '', cinema_genre_tv: genre.tv || '', page: 1 }); });
@@ -256,7 +401,7 @@
             content.append(section);
         }
 
-        function addContinue() {
+        function addContinue(homeIndex) {
             try {
                 if (!Lampa.Favorite || !Lampa.Favorite.continues) return;
                 var cards = [].concat(Lampa.Favorite.continues('movie') || [], Lampa.Favorite.continues('tv') || [], Lampa.Favorite.continues('anime') || []);
@@ -265,7 +410,7 @@
                     cards.forEach(function (card) { eligible[String(card.id) + ':' + (card.source || 'tmdb')] = true; });
                     cards = (Lampa.Favorite.get({ type: 'history' }) || []).filter(function (card) { return eligible[String(card.id) + ':' + (card.source || 'tmdb')]; });
                 }
-                var timelineIndex = continueTimelineIndex(), completed = creditsCompleted();
+                var timelineIndex = homeIndex || continueTimelineIndex(), completed = creditsCompleted();
                 var records = watchState(), details = [], run = runId;
                 cards = cards.filter(function (card) {
                     if (!card) return false;
