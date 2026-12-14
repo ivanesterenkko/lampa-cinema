@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.15.1';
+    var VERSION = '4.16.0';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -1455,7 +1455,7 @@
             ".lc-playing .player-panel.panel--visible:not(.panel--footer-open){opacity:1}" +
             ".lc-playing .player-panel__body,.lc-playing .player-panel__line-two{position:absolute;top:0;bottom:0;left:0;right:0;padding:0;margin:0;display:block}" +
             ".lc-playing .player-panel.panel--visible:not(.panel--footer-open) .button,.lc-playing .player-panel.panel--visible .player-panel__timeline,.lc-playing .player-panel__apex>*{pointer-events:auto}" +
-            ".lc-playing .player-panel__center{position:absolute;width:auto;top:50%;left:50%;transform:translate(-50%,-50%);align-items:center}" +
+            ".lc-playing .player-panel__center{position:absolute;width:auto;top:46%;left:50%;transform:translate(-50%,-50%);align-items:center;margin:0}" +
             ".lc-playing .player-panel .button{display:flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:pointer;margin:0 .36em;width:3em;height:3em;padding:.8em;white-space:nowrap;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}" +
             ".lc-playing.lc-fixed-quality .player-panel .player-panel__quality,.lc-playing .player-panel .button.hide,.lc-playing .panel--norewind .lc-skip{display:none!important}" +
             ".lc-playing .player-panel .player-panel__playpause{font-size:1.7em;margin:0 .48em}" +
@@ -1475,7 +1475,7 @@
             ".lc-playing .player-panel .player-panel__quality{top:auto;bottom:calc(100vh - 11.5vw - 3em);left:auto;right:.4vw}" +
             ".lc-playing .player-panel .player-panel__subs,.lc-playing .player-panel .player-panel__tracks{width:auto;padding:0 1.05em}" +
             ".lc-playing .player-panel__tracks{order:-1}" +
-            ".lc-playing .player-panel__tracks:after{content:'Звук';margin-left:.55em}" +
+            ".lc-playing .player-panel__tracks:after{content:'Озвучка';margin-left:.55em}" +
             ".lc-playing .player-panel__subs:after{content:'Субтитры';margin-left:.55em}" +
             ".lc-playing:not(.lc-fixed-quality) .player-info__values .value--size{display:none}" +
             ".lc-playing .player-panel__tracks .tooltip,.lc-playing .player-panel__subs .tooltip,.lc-playing .player-info__title,.lc-playing .player-info__line{display:none}" +
@@ -1488,7 +1488,37 @@
             ".lc-playing .player-panel .button.focus,.lc-playing .player-panel .button:hover,.lc-file-options .selector.focus,.lc-file-options .selector:hover,body.lc-torrent-active .lc-sources .lc-file-row.focus,body.lc-torrent-active .lc-sources .lc-file-row:hover{color:white!important;background:linear-gradient(145deg,rgba(149,180,218,.83),rgba(67,88,126,.86))!important;border-color:#e1f3ff!important;box-shadow:inset 0 1px 2px #fff9,0 0 0 .12vw #bde5ff,0 0 1.6vw #7cb8ffc9,0 0 3vw #74b0ff55!important}" +
             "body.lc-reduce-blur .lc-playing .button{-webkit-backdrop-filter:none;backdrop-filter:none}" +
             "body.lc-motion-off .lc-playing .player-panel{transition:none}" +
-            "@media (prefers-reduced-motion:reduce){.lc-playing .player-panel{transition:none}}";
+            "@media (prefers-reduced-motion:reduce){.lc-playing .player-panel{transition:none}}" +
+            "/* Torrent contents use the original rows, timeline, selection and long press. */" +
+            "body.lc-theme-active .modal.lc-files-modal{display:flex;align-items:center;justify-content:center;padding:0;background:rgba(3,8,19,.48)}" +
+            "body.lc-theme-active .lc-files-modal .modal__content{width:62vw;max-width:62vw;box-sizing:border-box;padding:2vw;border-radius:2.1vw;background:linear-gradient(135deg,#293f60f5,#131a2bf7 74%);border:1px solid #e2eeff52;box-shadow:0 2vw 6vw #02081599;font-size:1.28vw}" +
+            ".lc-files-modal .modal__head{margin:0 0 .7vw 1vw}" +
+            ".lc-files-modal .modal__title{font-size:2.1vw;font-weight:650}" +
+            ".lc-files-modal .modal__body .scroll__content{max-height:68vh!important}" +
+            ".lc-files-modal .torrent-files{padding:1vw}" +
+            ".lc-files-modal .torrent-files .selector{background:#ffffff0d;border:1px solid #deedff45;border-radius:1.4vw;padding:.9vw}" +
+            ".lc-files-modal .torrent-files .torrent-file{padding:1.4vw 1.3vw 2vw;overflow-wrap:anywhere}" +
+            ".lc-files-modal .torrent-files .selector:after,.lc-playing .player-panel .button:after{box-shadow:none;border:0}" +
+            ".lc-files-modal .torrent-files .selector.focus,.lc-files-modal .torrent-files .selector:hover{background:linear-gradient(115deg,#7493b9ab,#465270ab);border-color:#e2f5ff;box-shadow:0 0 0 .11vw #b9ddff,0 0 1vw #83baff85}" +
+            ".lc-files-modal .torrent-serial__img{width:12vw;height:6.75vw;border-radius:.9vw;object-fit:cover}" +
+            ".lc-files-modal .torrent-serial__content{min-width:0;padding:.3vw .5vw .3vw 1.3vw}" +
+            ".lc-files-modal .torrent-serial__body{max-width:71%}" +
+            ".lc-files-modal .torrent-serial__title{font-weight:600;font-size:1.72vw;margin:0}" +
+            ".lc-files-modal .torrent-serial__line,.lc-files-modal .torrent-serial__exe{color:#d2e0f3;font-size:1.08vw}" +
+            ".lc-files-modal .torrent-serial__line:empty{display:none}" +
+            ".lc-files-modal .torrent-serial__size,.lc-files-modal .torrent-file__size{background:#0b152855;border-radius:2em;font-size:1.22vw;padding:.35em .72em}" +
+            ".lc-files-modal .torrent-serial__episode{left:1.25vw;top:1.25vw}" +
+            ".lc-playing.lc-compact-player .player-panel__left,.lc-playing.lc-compact-player .player-panel__tv-visible .button:not(.player-panel__quality):not(.player-panel__tracks):not(.player-panel__subs):not(.lc-player-more){display:none!important}" +
+            ".lc-playing .player-panel .lc-player-more svg{stroke-linecap:round;stroke-width:3.8}" +
+            ".lc-playing .player-panel .button:before{display:none!important}" +
+            ".lc-playing .player-panel__body,.lc-playing .player-panel__line-two,.lc-playing .player-panel{width:auto!important;max-width:none;box-sizing:border-box;margin:0;padding:0}" +
+            ".lc-playing .player-panel{left:0;right:0}" +
+            ".lc-playing .player-panel .player-panel__timeline,.lc-playing .player-panel .player-panel__line-one{width:auto;right:4.7vw}" +
+            ".lc-playing:not(.lc-show-stats) .player-info__values{display:none!important}" +
+            ".lc-playing.lc-show-stats .player-info__values{max-width:62vw;font-size:1.04vw}" +
+            ".lc-playing .lc-player-resolution{display:none}" +
+            ".lc-playing.lc-fixed-quality .lc-player-resolution{display:flex;align-items:center;position:absolute;top:2.9vw;right:4.7vw;border:1px solid #d5e8ff66;background:linear-gradient(145deg,#566987ad,#101d32cf);padding:0 1.2em;height:3em;border-radius:3em;font-weight:600}" +
+            ".lc-playing .player-panel .player-panel__playpause:not(.focus){border-color:#c8e9ff;box-shadow:0 0 0 .08vw #c5e1ff,0 0 1.45vw #86c3ff80}";
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -1667,9 +1697,8 @@
             if (head.find('.lc-file-options').length) updateFilters();
             root.find('.torrent-item:not(.lc-file-row)').each(function () { layoutSourceRow(this); });
             var history = root.find('.watched-history');
-            var emptyHistory = history.length && Lampa.Lang && Lampa.Lang.translate && history.find('.watched-history__body').text() === Lampa.Lang.translate('no_watch_history');
-            history.toggleClass('lc-empty-history', !!emptyHistory);
-            if (emptyHistory) {
+            if (history.length) {
+                history.addClass('lc-empty-history');
                 var hadFocus = history.hasClass('focus');
                 if (hadFocus && Lampa.Controller.enabled().name === 'content' && window.Navigator && Navigator.focus) {
                     var first = root.find('.lc-file-row').first()[0] || head.find('.lc-quality').first()[0];
@@ -1688,18 +1717,71 @@
     }
 
     function setupCinemaPlayer() {
+        if (Lampa.Modal && Lampa.Modal.listener && Lampa.Modal.listener.follow) {
+            Lampa.Modal.listener.follow('update', function (event) {
+                if (!event || !event.html) return;
+                var modal = $(event.html), files = modal.find('.torrent-files');
+                var enabled = files.length && $('body').hasClass('lc-torrent-active') && window.innerWidth >= 800 && window.innerWidth > window.innerHeight;
+                modal.toggleClass('lc-files-modal', !!enabled);
+                if (enabled) {
+                    var count = files.find('.torrent-file,.torrent-serial').length;
+                    modal.find('.modal__title').text(count === 1 ? 'Начать просмотр' : 'Выберите файл · ' + count);
+                }
+            });
+        }
         var player = Lampa.Player, video = Lampa.PlayerVideo, controller = Lampa.Controller;
         if (!player || !player.render || !player.listener || !player.listener.follow || !video || !controller) return;
         var root, panel, restore, openFooter;
         function reset() {
             if (restore) restore();
-            if (root) { root.removeClass('lc-playing lc-fixed-quality'); root.find('.lc-player-extra').remove(); }
+            if (root) { root.removeClass('lc-playing lc-fixed-quality lc-compact-player lc-show-stats'); root.find('.lc-player-extra').remove(); }
             root = panel = openFooter = null;
         }
         function button(label, path, action, className) {
             var item = $('<div class="button selector lc-player-extra ' + className + '" aria-label="' + label + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="' + path + '"/></svg></div>');
             item.on('hover:enter', action);
             return item;
+        }
+        function moreOptions() {
+            var owner = panel, actions = [];
+            function resume() {
+                if (!owner || owner !== panel) return false;
+                controller.toggle('player_panel');
+                var more = owner.find('.lc-player-more')[0];
+                if (more && window.Navigator && Navigator.focus) Navigator.focus(more);
+                return true;
+            }
+            function volume(input) {
+                var levels = [], current = Math.round(Number(input.val()) * 10);
+                for (var i = 10; i >= 0; i--) levels.push({ title: i * 10 + ' %', value: i / 10, selected: current === i });
+                Lampa.Select.show({ title: 'Громкость', items: levels, onBack: moreOptions, onSelect: function (item) {
+                    if (resume()) input.val(item.value).trigger('input');
+                } });
+            }
+            if (!owner) return;
+            owner.find('.player-panel__left .button,.player-panel__tv-visible .button').each(function () {
+                var key = $(this);
+                if (key.is('.hide,.player-panel__quality,.player-panel__tracks,.player-panel__subs,.lc-player-more') || key.parentsUntil(owner, '.hide').length) return;
+                var title = key.find('.tooltip').text().trim();
+                if (key.is('.player-panel__playlist')) title = 'Список воспроизведения';
+                if (key.is('.player-panel__fullscreen')) title = 'Полноэкранный режим';
+                if (key.is('.player-panel__settings')) title = 'Настройки плеера';
+                if (key.is('.player-panel__pip')) title = 'Картинка в картинке';
+                if (!title) return;
+                actions.push({ title: safe(title), onSelect: function () {
+                    if (!resume()) return;
+                    var input = key.find('.player-panel__volume-range');
+                    if (input.length) volume(input);
+                    else key.trigger('hover:enter');
+                } });
+            });
+            if (root.find('.player-info__values').length) {
+                var stats = root.hasClass('lc-show-stats');
+                actions.push({ title: stats ? 'Скрыть статистику' : 'Показать статистику', onSelect: function () {
+                    if (resume()) root.toggleClass('lc-show-stats', !stats);
+                } });
+            }
+            Lampa.Select.show({ title: 'Дополнительно', items: actions, onBack: resume });
         }
         function start(data) {
             reset();
@@ -1708,6 +1790,11 @@
             if (!controls.find('.player-panel__center .player-panel__playpause').length || !controls.find('.player-panel__timeline').length) return;
             root = html.addClass('lc-playing');
             panel = controls;
+            var right = panel.find('.player-panel__tv-visible');
+            if (right.length && Lampa.Select && Lampa.Select.show && right.find('.player-panel__settings').length) {
+                root.addClass('lc-compact-player');
+                right.append(button('Дополнительно', 'M4 12h.1M12 12h.1M20 12h.1', moreOptions, 'lc-player-more'));
+            }
             root.toggleClass('lc-fixed-quality', !data.quality || Object.keys(data.quality).length < 2);
             var center = panel.find('.player-panel__center');
             center.prepend(button('Назад', 'M11 5v14L2 12zM21 5v14l-9-7z', function () { video.rewind(false); }, 'lc-skip'));
@@ -1719,6 +1806,15 @@
         player.listener.follow('destroy', reset);
         if (video.listener && video.listener.follow) video.listener.follow('levels', function (event) {
             if (root && event && event.levels && Object.keys(event.levels).length > 1) root.removeClass('lc-fixed-quality');
+        });
+        if (video.listener && video.listener.follow) video.listener.follow('videosize', function (size) {
+            if (!panel || !size || !size.height) return;
+            var badge = panel.find('.lc-player-resolution');
+            if (!badge.length) {
+                badge = $('<div class="lc-player-extra lc-player-resolution"></div>');
+                panel.find('.player-panel__body').append(badge);
+            }
+            badge.text(size.height === 2160 ? '4K UHD' : size.height + 'p');
         });
         // Keep Lampa's own play, timeline, tracks, quality and playlist controllers.
         if (controller.listener && controller.listener.follow) controller.listener.follow('toggle', function (event) {

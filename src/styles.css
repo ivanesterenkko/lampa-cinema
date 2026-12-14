@@ -903,7 +903,7 @@ body.lc-torrent-active .lc-sources .lc-file-row.focus .torrent-item__title{white
 .lc-playing .player-panel.panel--visible:not(.panel--footer-open){opacity:1}
 .lc-playing .player-panel__body,.lc-playing .player-panel__line-two{position:absolute;top:0;bottom:0;left:0;right:0;padding:0;margin:0;display:block}
 .lc-playing .player-panel.panel--visible:not(.panel--footer-open) .button,.lc-playing .player-panel.panel--visible .player-panel__timeline,.lc-playing .player-panel__apex>*{pointer-events:auto}
-.lc-playing .player-panel__center{position:absolute;width:auto;top:50%;left:50%;transform:translate(-50%,-50%);align-items:center}
+.lc-playing .player-panel__center{position:absolute;width:auto;top:46%;left:50%;transform:translate(-50%,-50%);align-items:center;margin:0}
 .lc-playing .player-panel .button{display:flex;align-items:center;justify-content:center;box-sizing:border-box;cursor:pointer;margin:0 .36em;width:3em;height:3em;padding:.8em;white-space:nowrap;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .lc-playing.lc-fixed-quality .player-panel .player-panel__quality,.lc-playing .player-panel .button.hide,.lc-playing .panel--norewind .lc-skip{display:none!important}
 .lc-playing .player-panel .player-panel__playpause{font-size:1.7em;margin:0 .48em}
@@ -923,7 +923,7 @@ body.lc-torrent-active .lc-sources .lc-file-row.focus .torrent-item__title{white
 .lc-playing .player-panel .player-panel__quality{top:auto;bottom:calc(100vh - 11.5vw - 3em);left:auto;right:.4vw}
 .lc-playing .player-panel .player-panel__subs,.lc-playing .player-panel .player-panel__tracks{width:auto;padding:0 1.05em}
 .lc-playing .player-panel__tracks{order:-1}
-.lc-playing .player-panel__tracks:after{content:'Звук';margin-left:.55em}
+.lc-playing .player-panel__tracks:after{content:'Озвучка';margin-left:.55em}
 .lc-playing .player-panel__subs:after{content:'Субтитры';margin-left:.55em}
 .lc-playing:not(.lc-fixed-quality) .player-info__values .value--size{display:none}
 .lc-playing .player-panel__tracks .tooltip,.lc-playing .player-panel__subs .tooltip,.lc-playing .player-info__title,.lc-playing .player-info__line{display:none}
@@ -937,3 +937,34 @@ body .lc-playing .player-info .head-backward{display:none!important}
 body.lc-reduce-blur .lc-playing .button{-webkit-backdrop-filter:none;backdrop-filter:none}
 body.lc-motion-off .lc-playing .player-panel{transition:none}
 @media (prefers-reduced-motion:reduce){.lc-playing .player-panel{transition:none}}
+
+/* Torrent contents use the original rows, timeline, selection and long press. */
+body.lc-theme-active .modal.lc-files-modal{display:flex;align-items:center;justify-content:center;padding:0;background:rgba(3,8,19,.48)}
+body.lc-theme-active .lc-files-modal .modal__content{width:62vw;max-width:62vw;box-sizing:border-box;padding:2vw;border-radius:2.1vw;background:linear-gradient(135deg,#293f60f5,#131a2bf7 74%);border:1px solid #e2eeff52;box-shadow:0 2vw 6vw #02081599;font-size:1.28vw}
+.lc-files-modal .modal__head{margin:0 0 .7vw 1vw}
+.lc-files-modal .modal__title{font-size:2.1vw;font-weight:650}
+.lc-files-modal .modal__body .scroll__content{max-height:68vh!important}
+.lc-files-modal .torrent-files{padding:1vw}
+.lc-files-modal .torrent-files .selector{background:#ffffff0d;border:1px solid #deedff45;border-radius:1.4vw;padding:.9vw}
+.lc-files-modal .torrent-files .torrent-file{padding:1.4vw 1.3vw 2vw;overflow-wrap:anywhere}
+.lc-files-modal .torrent-files .selector:after,.lc-playing .player-panel .button:after{box-shadow:none;border:0}
+.lc-files-modal .torrent-files .selector.focus,.lc-files-modal .torrent-files .selector:hover{background:linear-gradient(115deg,#7493b9ab,#465270ab);border-color:#e2f5ff;box-shadow:0 0 0 .11vw #b9ddff,0 0 1vw #83baff85}
+.lc-files-modal .torrent-serial__img{width:12vw;height:6.75vw;border-radius:.9vw;object-fit:cover}
+.lc-files-modal .torrent-serial__content{min-width:0;padding:.3vw .5vw .3vw 1.3vw}
+.lc-files-modal .torrent-serial__body{max-width:71%}
+.lc-files-modal .torrent-serial__title{font-weight:600;font-size:1.72vw;margin:0}
+.lc-files-modal .torrent-serial__line,.lc-files-modal .torrent-serial__exe{color:#d2e0f3;font-size:1.08vw}
+.lc-files-modal .torrent-serial__line:empty{display:none}
+.lc-files-modal .torrent-serial__size,.lc-files-modal .torrent-file__size{background:#0b152855;border-radius:2em;font-size:1.22vw;padding:.35em .72em}
+.lc-files-modal .torrent-serial__episode{left:1.25vw;top:1.25vw}
+.lc-playing.lc-compact-player .player-panel__left,.lc-playing.lc-compact-player .player-panel__tv-visible .button:not(.player-panel__quality):not(.player-panel__tracks):not(.player-panel__subs):not(.lc-player-more){display:none!important}
+.lc-playing .player-panel .lc-player-more svg{stroke-linecap:round;stroke-width:3.8}
+.lc-playing .player-panel .button:before{display:none!important}
+.lc-playing .player-panel__body,.lc-playing .player-panel__line-two,.lc-playing .player-panel{width:auto!important;max-width:none;box-sizing:border-box;margin:0;padding:0}
+.lc-playing .player-panel{left:0;right:0}
+.lc-playing .player-panel .player-panel__timeline,.lc-playing .player-panel .player-panel__line-one{width:auto;right:4.7vw}
+.lc-playing:not(.lc-show-stats) .player-info__values{display:none!important}
+.lc-playing.lc-show-stats .player-info__values{max-width:62vw;font-size:1.04vw}
+.lc-playing .lc-player-resolution{display:none}
+.lc-playing.lc-fixed-quality .lc-player-resolution{display:flex;align-items:center;position:absolute;top:2.9vw;right:4.7vw;border:1px solid #d5e8ff66;background:linear-gradient(145deg,#566987ad,#101d32cf);padding:0 1.2em;height:3em;border-radius:3em;font-weight:600}
+.lc-playing .player-panel .player-panel__playpause:not(.focus){border-color:#c8e9ff;box-shadow:0 0 0 .08vw #c5e1ff,0 0 1.45vw #86c3ff80}

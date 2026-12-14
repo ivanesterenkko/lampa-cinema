@@ -173,9 +173,8 @@
             if (head.find('.lc-file-options').length) updateFilters();
             root.find('.torrent-item:not(.lc-file-row)').each(function () { layoutSourceRow(this); });
             var history = root.find('.watched-history');
-            var emptyHistory = history.length && Lampa.Lang && Lampa.Lang.translate && history.find('.watched-history__body').text() === Lampa.Lang.translate('no_watch_history');
-            history.toggleClass('lc-empty-history', !!emptyHistory);
-            if (emptyHistory) {
+            if (history.length) {
+                history.addClass('lc-empty-history');
                 var hadFocus = history.hasClass('focus');
                 if (hadFocus && Lampa.Controller.enabled().name === 'content' && window.Navigator && Navigator.focus) {
                     var first = root.find('.lc-file-row').first()[0] || head.find('.lc-quality').first()[0];
@@ -194,18 +193,71 @@
     }
 
     function setupCinemaPlayer() {
+        if (Lampa.Modal && Lampa.Modal.listener && Lampa.Modal.listener.follow) {
+            Lampa.Modal.listener.follow('update', function (event) {
+                if (!event || !event.html) return;
+                var modal = $(event.html), files = modal.find('.torrent-files');
+                var enabled = files.length && $('body').hasClass('lc-torrent-active') && window.innerWidth >= 800 && window.innerWidth > window.innerHeight;
+                modal.toggleClass('lc-files-modal', !!enabled);
+                if (enabled) {
+                    var count = files.find('.torrent-file,.torrent-serial').length;
+                    modal.find('.modal__title').text(count === 1 ? 'Начать просмотр' : 'Выберите файл · ' + count);
+                }
+            });
+        }
         var player = Lampa.Player, video = Lampa.PlayerVideo, controller = Lampa.Controller;
         if (!player || !player.render || !player.listener || !player.listener.follow || !video || !controller) return;
         var root, panel, restore, openFooter;
         function reset() {
             if (restore) restore();
-            if (root) { root.removeClass('lc-playing lc-fixed-quality'); root.find('.lc-player-extra').remove(); }
+            if (root) { root.removeClass('lc-playing lc-fixed-quality lc-compact-player lc-show-stats'); root.find('.lc-player-extra').remove(); }
             root = panel = openFooter = null;
         }
         function button(label, path, action, className) {
             var item = $('<div class="button selector lc-player-extra ' + className + '" aria-label="' + label + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="' + path + '"/></svg></div>');
             item.on('hover:enter', action);
             return item;
+        }
+        function moreOptions() {
+            var owner = panel, actions = [];
+            function resume() {
+                if (!owner || owner !== panel) return false;
+                controller.toggle('player_panel');
+                var more = owner.find('.lc-player-more')[0];
+                if (more && window.Navigator && Navigator.focus) Navigator.focus(more);
+                return true;
+            }
+            function volume(input) {
+                var levels = [], current = Math.round(Number(input.val()) * 10);
+                for (var i = 10; i >= 0; i--) levels.push({ title: i * 10 + ' %', value: i / 10, selected: current === i });
+                Lampa.Select.show({ title: 'Громкость', items: levels, onBack: moreOptions, onSelect: function (item) {
+                    if (resume()) input.val(item.value).trigger('input');
+                } });
+            }
+            if (!owner) return;
+            owner.find('.player-panel__left .button,.player-panel__tv-visible .button').each(function () {
+                var key = $(this);
+                if (key.is('.hide,.player-panel__quality,.player-panel__tracks,.player-panel__subs,.lc-player-more') || key.parentsUntil(owner, '.hide').length) return;
+                var title = key.find('.tooltip').text().trim();
+                if (key.is('.player-panel__playlist')) title = 'Список воспроизведения';
+                if (key.is('.player-panel__fullscreen')) title = 'Полноэкранный режим';
+                if (key.is('.player-panel__settings')) title = 'Настройки плеера';
+                if (key.is('.player-panel__pip')) title = 'Картинка в картинке';
+                if (!title) return;
+                actions.push({ title: safe(title), onSelect: function () {
+                    if (!resume()) return;
+                    var input = key.find('.player-panel__volume-range');
+                    if (input.length) volume(input);
+                    else key.trigger('hover:enter');
+                } });
+            });
+            if (root.find('.player-info__values').length) {
+                var stats = root.hasClass('lc-show-stats');
+                actions.push({ title: stats ? 'Скрыть статистику' : 'Показать статистику', onSelect: function () {
+                    if (resume()) root.toggleClass('lc-show-stats', !stats);
+                } });
+            }
+            Lampa.Select.show({ title: 'Дополнительно', items: actions, onBack: resume });
         }
         function start(data) {
             reset();
@@ -214,6 +266,11 @@
             if (!controls.find('.player-panel__center .player-panel__playpause').length || !controls.find('.player-panel__timeline').length) return;
             root = html.addClass('lc-playing');
             panel = controls;
+            var right = panel.find('.player-panel__tv-visible');
+            if (right.length && Lampa.Select && Lampa.Select.show && right.find('.player-panel__settings').length) {
+                root.addClass('lc-compact-player');
+                right.append(button('Дополнительно', 'M4 12h.1M12 12h.1M20 12h.1', moreOptions, 'lc-player-more'));
+            }
             root.toggleClass('lc-fixed-quality', !data.quality || Object.keys(data.quality).length < 2);
             var center = panel.find('.player-panel__center');
             center.prepend(button('Назад', 'M11 5v14L2 12zM21 5v14l-9-7z', function () { video.rewind(false); }, 'lc-skip'));
@@ -225,6 +282,15 @@
         player.listener.follow('destroy', reset);
         if (video.listener && video.listener.follow) video.listener.follow('levels', function (event) {
             if (root && event && event.levels && Object.keys(event.levels).length > 1) root.removeClass('lc-fixed-quality');
+        });
+        if (video.listener && video.listener.follow) video.listener.follow('videosize', function (size) {
+            if (!panel || !size || !size.height) return;
+            var badge = panel.find('.lc-player-resolution');
+            if (!badge.length) {
+                badge = $('<div class="lc-player-extra lc-player-resolution"></div>');
+                panel.find('.player-panel__body').append(badge);
+            }
+            badge.text(size.height === 2160 ? '4K UHD' : size.height + 'p');
         });
         // Keep Lampa's own play, timeline, tracks, quality and playlist controllers.
         if (controller.listener && controller.listener.follow) controller.listener.follow('toggle', function (event) {
