@@ -41,7 +41,10 @@
         meta.push(root.find('.explorer-card__head-age').text());
         summary.text(meta.filter(Boolean).join('  ·  '));
         var info = continueDetails(movie);
-        if (info.progress || info.time) {
+        var resume = watchInfo(movie, info, watchState(), creditsCompleted());
+        if (resume && resume.next) summary.append($('<div></div>').text(continueCaption(resume)));
+        else if (info.progress >= 100) summary.append('<div>✓ Просмотрено</div>');
+        else if (info.progress || info.time) {
             var percent = info.progress || Math.min(100, 100 * info.time / (info.duration || minutes * 60 || info.time));
             var bar = $('<div class="lc-file-progress"><i></i></div>');
             bar.find('i').css('width', percent + '%');

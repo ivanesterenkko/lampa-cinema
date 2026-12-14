@@ -56,7 +56,7 @@
                     likes: list('like'), bookmarks: list('book'),
                     movie: continues('movie'), tv: continues('tv'), anime: continues('anime'),
                     timeline: timeline && timeline.filename ? saved(timeline.filename(), {}) : {},
-                    online: saved('online_watched_last', {}), completed: saved(creditsStorageKey(), {})
+                    watch: saved(watchKey(), {}), online: saved('online_watched_last', {}), completed: saved(creditsStorageKey(), {})
                 });
             } catch (ignore) { return null; }
         }

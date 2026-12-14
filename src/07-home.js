@@ -160,7 +160,7 @@
                 var date = card.release_date || card.first_air_date || '';
                 var art = options.wide && card.backdrop_path ? card.backdrop_path : (card.poster_path || card.poster || card.img);
                 var poster = image(art, options.wide ? 'w500' : 'w342');
-                var watch = options.continue ? continueDetails(card, timelineIndex) : null;
+                var watch = options.continue ? options.details[cards.indexOf(card)] : null;
                 var progress = watch ? watch.progress : 0;
                 var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '') + (options.ranked ? ' lc-card--ranked' : '');
                 var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
@@ -172,6 +172,20 @@
                         }, function () {}); } catch (ignore) {}
                     })(item, watch.season, watch.episode, runId);
                 }
+                if (watch) item.on('hover:long', function () {
+                    var link = Lampa.Timeline && Lampa.Timeline.link && Lampa.Timeline.link(card, 0, 0);
+                    if (!link || !link.card) return;
+                    function back() { Lampa.Controller.toggle('content'); }
+                    Lampa.Select.show({ title: titleText, items: [{ title: 'Убрать из «Продолжить просмотр»', hide: true }, { title: 'Отмена' }],
+                        onBack: back, onSelect: function (choice) {
+                            if (choice.hide && !destroyed) {
+                                saveWatch(link.card, { hidden: true });
+                                last = false; rowIndex = -1;
+                                if (page === 'home') { loading = false; load(); } else showPersonal();
+                            }
+                            back();
+                        } });
+                });
                 navigationRow.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item, card, type, strip); });
                 item.on('hover:enter', function () { openCard(card, type); });
@@ -218,8 +232,33 @@
                     cards = (Lampa.Favorite.get({ type: 'history' }) || []).filter(function (card) { return eligible[String(card.id) + ':' + (card.source || 'tmdb')]; });
                 }
                 var timelineIndex = continueTimelineIndex(), completed = creditsCompleted();
-                cards = cards.filter(function (card) { return card && !continueIsComplete(card, continueDetails(card, timelineIndex), completed); });
-                addRow('Продолжить просмотр', cards, 'movie', { wide: true, continue: true, timelineIndex: timelineIndex });
+                var records = watchState(), details = [], run = runId;
+                cards = cards.filter(function (card) {
+                    if (!card) return false;
+                    var info = continueDetails(card, timelineIndex);
+                    var watch = watchInfo(card, info, records, completed);
+                    if (info.progress >= 100 && info.episode && (!card.source || card.source === 'tmdb' || card.source === 'cub') &&
+                        Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb && Lampa.Timeline && Lampa.Timeline.link) {
+                        var link = Lampa.Timeline.link(card, 0, 0), id = link && link.card;
+                        if (id && !completed[id] && !(records[id] && (records[id].hidden || records[id].next)) && (!showCache[id] || Date.now() - showCache[id].at > 300000)) {
+                            showCache[id] = { at: Date.now(), data: showCache[id] && showCache[id].data };
+                            Lampa.Api.sources.tmdb.get('tv/' + card.id, {}, function (data) {
+                                if (!data || !data.last_episode_to_air) return;
+                                showCache[id].data = data;
+                                var newer = watchInfo(card, info, records, completed);
+                                if (JSON.stringify(newer) === JSON.stringify(watch)) return;
+                                setTimeout(function () {
+                                    if (destroyed || paused || run !== runId || !ownsActive()) return;
+                                    if (page === 'home') { loading = false; load(); }
+                                    else if (page === 'favorite') showPersonal();
+                                }, 100);
+                            }, function () {});
+                        }
+                    }
+                    if (watch) details.push(watch);
+                    return !!watch;
+                });
+                addRow('Продолжить просмотр', cards, 'movie', { wide: true, continue: true, details: details, timelineIndex: timelineIndex });
             } catch (error) {
                 if (window.console && console.warn) console.warn('[Lampa Cinema] continue unavailable', error);
             }

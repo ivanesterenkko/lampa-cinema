@@ -44,6 +44,7 @@
             }
             if (latest) {
                 if (series && latest.season != null && latest.episode != null) { result.season = Number(latest.season); result.episode = Number(latest.episode); }
+                result.updated = Number(latest.updated) || 0;
                 result.progress = Math.max(0, Math.min(100, Number(latest.percent) || 0));
                 result.time = Math.max(0, Number(latest.time) || 0); result.duration = Math.max(0, Number(latest.duration) || 0);
             }
@@ -53,6 +54,7 @@
     function continueCaption(info) {
         var parts = [];
         if (info.season != null && info.episode != null && isFinite(info.season) && isFinite(info.episode)) parts.push('Сезон ' + info.season + ' · Серия ' + info.episode);
+        if (info.next) parts.push("Следующая серия");
         var remaining = info.duration > info.time && info.time > 0 ? Math.ceil((info.duration - info.time) / 60) : 0;
         if (remaining > 0) parts.push('Осталось ' + (remaining >= 60 ? Math.floor(remaining / 60) + ' ч ' : '') + (remaining % 60 ? remaining % 60 + ' мин' : ''));
         else if (info.time > 0) parts.push('Просмотрено ' + Math.max(1, Math.floor(info.time / 60)) + ' мин');
@@ -90,61 +92,260 @@
         if (info.progress < 100) return false;
         return kind(card, 'movie') !== 'tv' || isFinalSeriesEpisode(card, info.season, info.episode);
     }
-    function setupCreditsTracking() {
-        var player = Lampa.Player, video = Lampa.PlayerVideo, session = null;
-        if (!player || !player.listener || !player.listener.follow || !video || !video.listener || !video.listener.follow) return;
-        player.listener.follow('start', function (data) {
-            session = null;
-            try {
-                if (!data || data.iptv || !inCinemaContext() || !data.timeline || typeof data.timeline.card !== 'string') return;
-                var meta = data.timeline, match = meta.card.match(/(?:^|_)(movie|tv)_\d+$/);
-                if (!match) return;
-                var completed = creditsCompleted();
-                if (completed[meta.card]) setCreditsCompleted(meta.card, false);
-                var segments = data.segments, duration = segments && Number(segments.duration_ms) / 1000;
-                if (!segments || !Array.isArray(segments.skip) || !isFinite(duration) || duration <= 0) return;
-                var tail = null;
-                segments.skip.forEach(function (entry) {
-                    var start = Number(entry && entry.start), end = Number(entry && entry.end);
-                    if (!isFinite(start) || !isFinite(end) || start < Math.max(30, duration * .55) || end < duration - 15 || end > duration + 2 || start >= end) return;
-                    if (!tail || end > tail.end) tail = { start: start, end: end };
-                });
-                if (tail) session = { key: meta.card, type: match[1], season: meta.season, episode: meta.episode, duration: duration, tail: tail, handled: false };
-            } catch (ignore) { session = null; }
+    function watchKey() { return 'lc_watch_' + creditsStorageKey(); }
+    function watchState() { return Lampa.Storage && Lampa.Storage.get ? Lampa.Storage.get(watchKey(), {}) || {} : {}; }
+    function saveWatch(id, value) {
+        var all = watchState();
+        if (value) all[id] = value;
+        else delete all[id];
+        Lampa.Storage.set(watchKey(), all);
+    }
+    function episodeAfter(card, info) {
+        var season = Number(info.season), episode = Number(info.episode);
+        if (!season || !episode) return null;
+        var last = card.last_episode_to_air, count = 0;
+        (card.seasons || []).forEach(function (part) {
+            if (+part.season_number === season) count = +part.episode_count;
         });
-        player.listener.follow('destroy', function () { session = null; });
-        video.listener.follow('timeupdate', function (event) {
-            if (!session || session.handled || !event) return;
-            try {
-                var duration = Number(event.duration), current = Number(event.current), activeSession = session;
-                if (!isFinite(duration) || Math.abs(duration - activeSession.duration) > 2 || !isFinite(current) || current < activeSession.tail.start || current > activeSession.tail.end + 1) return;
-                activeSession.handled = true;
-                if (activeSession.type === 'movie') { setCreditsCompleted(activeSession.key, true); return; }
-                var playlist = Lampa.PlayerPlaylist, next;
-                try {
-                    if (playlist && playlist.canNext && playlist.canNext() && playlist.get && playlist.position && playlist.next) {
-                        var entries = playlist.get(), position = playlist.position();
-                        next = entries && entries[position + 1] && entries[position + 1].timeline;
-                        if (next && next.card === activeSession.key && /^\d+$/.test(String(next.season)) && /^\d+$/.test(String(next.episode)) && /^\d+$/.test(String(activeSession.season)) && /^\d+$/.test(String(activeSession.episode)) && ((Number(next.season) === Number(activeSession.season) && Number(next.episode) === Number(activeSession.episode) + 1) || (Number(next.season) === Number(activeSession.season) + 1 && Number(next.episode) === 1))) {
-                            setTimeout(function () {
-                                if (session !== activeSession) return;
-                                try { if (playlist.canNext() && playlist.position() === position) playlist.next(); } catch (ignore) {}
-                            }, 0);
-                            return;
-                        }
-                    }
-                } catch (ignore) {}
-                var stack = Lampa.Activity && Lampa.Activity.all ? Lampa.Activity.all() : [];
-                for (var i = stack.length - 1; i >= 0; i--) {
-                    var card = stack[i] && (stack[i].card || stack[i].movie), linked;
-                    if (!card) continue;
-                    try { linked = Lampa.Timeline && Lampa.Timeline.link && Lampa.Timeline.link(card, activeSession.season, activeSession.episode); } catch (ignore) {}
-                    if (linked && linked.card === activeSession.key && isFinalSeriesEpisode(card, activeSession.season, activeSession.episode)) { setCreditsCompleted(activeSession.key, true); break; }
+        if (last && (+last.season_number < season || (+last.season_number === season && +last.episode_number <= episode))) return { waiting: true };
+        if (count && episode >= count) {
+            if (!last || +last.season_number <= season) return { waiting: true };
+            return { season: season + 1, episode: 1 };
+        }
+        if (count || (last && +last.season_number === season)) return { season: season, episode: episode + 1 };
+        return null;
+    }
+    function nextInPlaylist(s) {
+        var list = Lampa.PlayerPlaylist;
+        if (s.type !== 'tv' || !list || !list.canNext || !list.canNext() || !list.get || !list.position || !list.next) return;
+        var item = list.get()[list.position() + 1], n = item && item.timeline;
+        if (!n || n.card !== s.key || !(+s.season > 0 && +s.episode > 0)) return;
+        if ((+n.season === +s.season && +n.episode === +s.episode + 1) ||
+            (+n.season === +s.season + 1 && +n.episode === 1 && (!s.card || !(s.card.seasons || []).some(function (part) {
+                return +part.season_number === +s.season && +part.episode_count > +s.episode;
+            })))) return item;
+    }
+    function watchFiles() {
+        if (!Lampa.Listener || !Lampa.Listener.follow) return;
+        Lampa.Listener.follow('torrent_file', function (e) {
+            if (!e || !e.element || !e.item || !inCinemaContext()) return;
+            var t = e.element.timeline, row = $(e.item);
+            if (!t || !t.hash) return;
+            function paint() {
+                row.find('.lc-watch-mark').remove();
+                var done = t.percent >= 100, left = Math.ceil((t.duration - t.time) / 60);
+                row.toggleClass('lc-viewed', done);
+                if (done || (left > 0 && t.time >= 60)) {
+                    var label = $('<div class="lc-watch-mark"></div>').text(done ? '✓ Просмотрено' : 'Продолжить · ' + left + ' мин');
+                    var title = row.find('.torrent-serial__body,.torrent-file__title').first();
+                    title.append(label);
                 }
-            } catch (ignore) {}
+            }
+            if (e.type === 'render' || e.type === 'onfocus') paint();
+            if (e.type !== 'onlong' || !e.menu) return;
+            function mark(done, play) {
+                t.percent = done ? 100 : 0;
+                t.time = done ? t.duration || 0 : 0;
+                Lampa.Timeline.update(t);
+                if (t.card) {
+                    saveWatch(t.card, null);
+                    setCreditsCompleted(t.card, done && !t.episode);
+                }
+                if (e.element.viewed && (!done || t.duration) && Lampa.Storage.field && Lampa.Storage.field('torrserver_tracktimecode')) e.element.viewed(t.time);
+                paint();
+                Lampa.Controller.toggle('modal');
+                if (play) row.trigger('hover:enter');
+            }
+            e.menu.forEach(function (entry) {
+                if (entry.timeclear || entry.timefull) {
+                    entry.title = entry.timefull ? 'Отметить просмотренным' : 'Сбросить прогресс';
+                    entry.onSelect = function () { mark(!!entry.timefull, false); };
+                }
+            });
+            e.menu.unshift({ title: 'Начать заново', onSelect: function () { mark(false, true); } });
         });
     }
+    function setupCreditsTracking() {
+        var player = Lampa.Player, video = Lampa.PlayerVideo, session, popup, pending, ctl = Lampa.Controller;
+        if (!player || !player.listener || !player.listener.follow || !video || !video.listener || !video.listener.follow) return;
+        watchFiles();
+        function active() { return ctl && ctl.enabled && ctl.enabled().name; }
+        function dismiss() {
+            if (!popup) return;
+            popup.remove(); popup = null;
+            if (active() === 'lc_watch') ctl.toggle('player');
+        }
+        function prompt(s, label, action, next) {
+            if (!ctl || !ctl.add || !player.render || typeof $ !== 'function' || active() !== 'player') return false;
+            popup = $('<div class="lc-watch-prompt"></div>');
+            var accept = $('<div class="selector lc-watch-accept"></div>').text(label);
+            if (next) {
+                var t = next.timeline, caption = 'Сезон ' + t.season + ' · Серия ' + t.episode;
+                var minutes = Math.round(((t.duration || 0) / 60) || next.runtime || 0);
+                if (minutes) caption += ' · ' + minutes + ' мин';
+                var art = next.thumbnail || next.img;
+                if (art && !/img_broken/.test(art)) popup.append($('<img alt="">').attr('src', art));
+                popup.append($('<small></small>').text(caption)).append($('<strong></strong>').text(next.fname || next.title || 'Следующая серия'));
+                popup.append('<div class="lc-watch-count">Следующая серия через 10 с</div>');
+                accept.prepend('<svg class="lc-watch-ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9155" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="100 100"/></svg>');
+            }
+            function cancel() { s.cancelled = true; dismiss(); }
+            accept.on('hover:enter', function () { if (session === s) { dismiss(); action(); } });
+            popup.append(accept);
+            if (next) popup.append($('<div class="selector">Остаться на титрах</div>').on('hover:enter', cancel));
+            $(player.render()).append(popup);
+            ctl.add('lc_watch', {
+                toggle: function () { if (popup) { ctl.collectionSet(popup); ctl.collectionFocus(accept[0], popup); } },
+                up: function () { if (popup) Navigator.focus(accept[0]); },
+                down: function () { if (next && popup) Navigator.focus(popup.find('.selector').last()[0]); else cancel(); },
+                left: cancel, right: cancel, back: cancel,
+                gone: function () { if (popup) { popup.remove(); popup = null; s.cancelled = true; } }
+            });
+            ctl.toggle('lc_watch');
+            return true;
+        }
+        function complete(s) {
+            if (s.done || s.profile !== watchKey()) return;
+            s.done = true;
+            var next = nextInPlaylist(s);
+            var record = { season: s.season, episode: s.episode, done: true, at: Date.now() };
+            if (next) record.next = { season: next.timeline.season, episode: next.timeline.episode };
+            saveWatch(s.key, record);
+            if (s.type === 'movie' || isFinalSeriesEpisode(s.card, s.season, s.episode)) setCreditsCompleted(s.key, true);
+        }
+        function finish() {
+            var s = session;
+            session = null;
+            dismiss();
+            if (s && !s.duration && !s.meta.time && s.profile === watchKey() && !watchState()[s.key]) saveWatch(s.key, {brief: true});
+            if (!s || !s.duration || s.profile !== watchKey() || s.meta.stop_recording) return;
+            if (!s.tail && s.current >= s.duration * 0.95) complete(s);
+            if (!s.done && s.current < 60 && !watchState()[s.key]) saveWatch(s.key, {brief: true});
+            if (s.done && s.meta.handler) {
+                s.meta.percent = 100; s.meta.time = s.duration;
+                s.meta.handler(100, s.duration, s.duration);
+            }
+        }
+        // Give Cinema ownership of intro and credits only during internal player setup.
+        function restoreSegments() {
+            if (pending) pending.data.segments = pending.segments;
+            pending = null;
+        }
+        player.listener.follow('create', function (event) {
+            restoreSegments();
+            var d = event && event.data, segments = d && d.segments;
+            if (!segments || !Array.isArray(segments.skip) || !(segments.duration_ms > 0) || !d.timeline || !/(^|_)(tv|movie)_\d+$/.test(d.timeline.card) || d.tv || d.iptv || !inCinemaContext()) return;
+            var copy = {}, length = segments.duration_ms / 1000;
+            Object.keys(segments).forEach(function (key) { copy[key] = segments[key]; });
+            copy.skip = segments.skip.filter(function (m) { return !watchMarker(m, length); });
+            pending = { data: d, segments: segments };
+            d.segments = copy;
+        });
+        player.listener.follow('external', restoreSegments);
+        player.listener.follow('ready', restoreSegments);
+        player.listener.follow('start', function (data) {
+            finish();
+            if (!data || data.iptv || data.tv || !inCinemaContext() || !data.timeline || data.timeline.stop_recording) return;
+            var meta = data.timeline, match = String(meta.card).match(/(?:^|_)(movie|tv)_\d+$/);
+            if (!match) return;
+            var segments = pending && pending.data === data ? pending.segments : data.segments;
+            var s = session = { key: meta.card, profile: watchKey(), type: match[1], meta: meta, card: data.card, season: meta.season, episode: meta.episode, segments: segments, seen: [] };
+            var stack = Lampa.Activity && Lampa.Activity.all ? Lampa.Activity.all() : [];
+            for (var i = stack.length - 1; i >= 0 && !s.card; i--) {
+                var card = stack[i] && (stack[i].card || stack[i].movie);
+                var linked = card && Lampa.Timeline.link(card, s.season, s.episode);
+                if (linked && linked.card === s.key) s.card = card;
+            }
+            if (meta.time > 10 && meta.percent < 95 && Lampa.Storage.field && Lampa.Storage.field('player_timecode') !== 'again') {
+                meta.time = Math.max(0, meta.time - 5);
+                if (meta.percent >= 90) meta.percent = 89;
+            }
+        });
+        player.listener.follow('destroy', function () { restoreSegments(); finish(); });
+        video.listener.follow('ended', function () { if (session && session.duration) { complete(session); dismiss(); } });
+        video.listener.follow('timeupdate', function (event) {
+            var s = session, duration = Number(event && event.duration), current = Number(event && event.current);
+            if (!s || !isFinite(duration) || duration <= 0 || !isFinite(current) || current < 0 || s.meta.waiting_for_user || s.meta.stop_recording || s.profile !== watchKey()) return;
+            var media = typeof video.video === 'function' && video.video();
+            if (media && (media.seeking || Math.abs(media.currentTime - current) > 2)) return;
+            s.current = current; s.duration = duration;
+            if (!s.started && current >= 60 && !s.done) {
+                s.started = true;
+                saveWatch(s.key, null);
+                if (creditsCompleted()[s.key]) setCreditsCompleted(s.key, false);
+            }
+            var seg = s.segments;
+            if (s.type === 'tv' && !s.offered && !s.done && !s.tail && current >= duration * .95 &&
+                !(seg && Array.isArray(seg.skip) && Math.abs(seg.duration_ms / 1000 - duration) <= 2 && seg.skip.some(function (entry) { return watchMarker(entry, duration) === 'tail'; }))) {
+                var manual = nextInPlaylist(s);
+                if (manual && prompt(s, 'Следующая серия', function () {
+                    if (nextInPlaylist(s) === manual) { complete(s); Lampa.PlayerPlaylist.next(); }
+                })) s.offered = true;
+            }
+            if (s.offered && current < duration * .95) dismiss();
+            if (!seg || !Array.isArray(seg.skip) || Math.abs(Number(seg.duration_ms) / 1000 - duration) > 2 || !(seg.duration_ms > 0)) return;
+            var intro;
+            seg.skip.forEach(function (m) {
+                var type = watchMarker(m, duration);
+                if (type === 'tail') s.tail = m;
+                else if (type && current >= +m.start && current < +m.end) intro = m;
+            });
+            if (s.intro && s.intro !== intro) { dismiss(); s.intro = null; }
+            if (intro && s.seen.indexOf(intro) < 0 && prompt(s, /recap|повтор/i.test(intro.type || intro.title || '') ? 'Пропустить повтор' : 'Пропустить заставку', function () { video.to(+intro.end); })) {
+                s.intro = intro; s.seen.push(intro);
+            }
+            if (!s.tail || current < +s.tail.start) {
+                if (s.counting) { s.cancelled = true; dismiss(); }
+                if (s.done && s.tail && current + 2 < +s.tail.start) {
+                    s.done = false; saveWatch(s.key, null); setCreditsCompleted(s.key, false);
+                }
+                return;
+            }
+            complete(s);
+            if (s.type !== 'tv' || s.cancelled) return;
+            var next = nextInPlaylist(s);
+            if (!next) { dismiss(); return; }
+            function advance() {
+                if (session === s && !s.cancelled && nextInPlaylist(s) === next) {
+                    s.cancelled = true; dismiss(); Lampa.PlayerPlaylist.next();
+                }
+            }
+            if (!s.counting) {
+                if (!prompt(s, 'Смотреть сейчас', advance, next)) return;
+                s.counting = true; s.since = current; s.target = next;
+            }
+            if (!popup || s.target !== next || active() !== 'lc_watch') { dismiss(); s.cancelled = true; return; }
+            var left = Math.min(10, Math.max(0, 10 - (current - s.since)));
+            popup.find('.lc-watch-count').text('Следующая серия через ' + Math.ceil(left) + ' с');
+            popup.find('.lc-watch-ring circle').attr('stroke-dasharray', left * 10 + ' 100');
+            if (!left) setTimeout(advance, 0);
+        });
+    }
+    function watchMarker(m, duration) {
+        if (!m || !(+m.start >= 0 && +m.end > +m.start && +m.end <= duration + 2)) return '';
+        if (+m.start >= Math.max(30, duration * .55) && +m.end >= duration - 15) return 'tail';
+        return +m.start < duration * .45 && +m.end < duration * .55 ? 'intro' : '';
+    }
 
+    var showCache = {};
+    function watchInfo(card, info, records, completed) {
+        var link = Lampa.Timeline && Lampa.Timeline.link && Lampa.Timeline.link(card, 0, 0);
+        var id = link && link.card, record = records[id], series = kind(card, 'movie') === 'tv';
+        if (record && (record.hidden || (record.brief && !info.time && !info.progress))) return null;
+        if (record && record.done && record.next && info.time < 60 && info.progress < 100 &&
+            +record.next.season === +info.season && +record.next.episode === +info.episode) {
+            return { season: info.season, episode: info.episode, progress: 0, time: 0, duration: 0, next: true };
+        }
+        if (record && record.done && (!info.updated || info.updated <= record.at + 2000)) {
+            info.season = record.season; info.episode = record.episode; info.progress = 100;
+        } else record = null;
+        if (info.progress < 100 && info.time < 60 && (info.time || info.duration || info.updated)) return null;
+        if (continueIsComplete(card, info, completed)) return null;
+        if (!series || info.progress < 100) return info;
+        var next = record && record.next || episodeAfter(showCache[id] && showCache[id].data || card, info);
+        if (!next || next.waiting) return null;
+        return { season: next.season, episode: next.episode, progress: 0, time: 0, duration: 0, next: true };
+    }
     function openCard(card, type) {
         if (!card || !card.id) return;
         Lampa.Activity.push({ component: 'full', id: card.id, method: kind(card, type), source: card.source || 'tmdb', card: card, cinema_origin: true });

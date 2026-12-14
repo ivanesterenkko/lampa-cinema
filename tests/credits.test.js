@@ -24,7 +24,21 @@ var Lampa = {
         next: function () { nextCalls++; }
     }
 };
+var mode = 'player', controller, widgets = [];
+function widget() {
+    var w = { prepend: function () { return w; }, attr: function () { return w; }, append: function () { return w; }, on: function (name, action) { w.enter = action; return w; },
+        text: function (v) { w.label = v; return w; }, remove: function () {}, find: widget, css: function () {} };
+    widgets.push(w);
+    return w;
+}
+Lampa.Player.render = widget;
+Lampa.Controller = {
+    enabled: function () { return {name: mode}; },
+    add: function (id, value) { controller = value; },
+    toggle: function (id) { mode = id; }
+};
 var context = {
+    $: widget,
     Lampa: Lampa,
     kind: function (card) { return card.name ? 'tv' : 'movie'; },
     inCinemaContext: function () { return cinemaActive; },
@@ -44,7 +58,7 @@ cinemaActive = false;
 start({ card: 'movie_1' }, markers); frame(5700, 6000);
 assert.equal(saved.lc_completed_credits_file_view_1, undefined, 'playback outside Cinema is not changed');
 cinemaActive = true;
-start({ card: 'movie_1' }); frame(5999, 6000);
+start({ card: 'movie_1' }); frame(5699, 6000);
 assert.equal(saved.lc_completed_credits_file_view_1, undefined, 'no marker means credits are not guessed');
 start({ card: 'movie_1' }, markers); frame(5700, 6200);
 assert.equal(saved.lc_completed_credits_file_view_1, undefined, 'mismatched video duration does not use another release’s marker');
@@ -53,19 +67,25 @@ assert.equal(saved.lc_completed_credits_file_view_1, undefined, 'movie stays act
 frame(5700, 6000);
 assert.ok(saved.lc_completed_credits_file_view_1.movie_1, 'reaching a verified credit segment completes the movie');
 assert.equal(context.continueIsComplete(movie, { progress: 95 }, saved.lc_completed_credits_file_view_1), true, 'explicitly completed movies leave continue watching');
-start({ card: 'movie_1' });
+start({ card: 'movie_1' }); frame(61, 6000);
 assert.equal(saved.lc_completed_credits_file_view_1.movie_1, undefined, 'starting playback again allows the movie to reappear');
 assert.equal(context.continueIsComplete(movie, { progress: 100 }, {}), true, 'a movie that reached the actual end is complete');
 assert.equal(context.continueIsComplete(movie, { progress: 99 }, {}), false, 'a movie is not completed by an approximate percentage');
 var series = { id: 2, name: 'Series' };
 stack = [{ card: series }];
 items = [{ timeline: { card: 'tv_2', season: 1, episode: 1 } }, { timeline: { card: 'tv_2', season: 1, episode: 2 } }]; position = 0;
-start({ card: 'tv_2', season: 1, episode: 1 }, markers); frame(5700, 6000); frame(5701, 6000);
+start({ card: 'tv_2', season: 1, episode: 1 }, markers); frame(5700, 6000); frame(5709, 6000);
+assert.equal(mode, 'lc_watch');
+assert.equal(scheduled.length, 0);
+frame(5710, 6000);
 assert.equal(nextCalls, 0, 'episode change waits for the current video event to finish');
 scheduled.shift()();
 assert.equal(nextCalls, 1, 'verified credits advance exactly once to the next episode');
 assert.equal(context.continueIsComplete(series, { progress: 100, season: 1, episode: 1 }, {}), false, 'one completed episode does not hide a series');
 start({ card: 'tv_2', season: 1, episode: 1 }, markers); frame(5700, 6000);
+controller.back(); frame(5711, 6000);
+assert.equal(scheduled.length, 0, 'cancel prevents an automatic transition');
+start({ card: 'tv_2', season: 1, episode: 1 }, markers); frame(5700, 6000); frame(5710, 6000);
 playerEvents.destroy(); scheduled.shift()();
 assert.equal(nextCalls, 1, 'closing the player cancels a pending episode change');
 items = [{ timeline: { card: 'tv_2', season: 1, episode: 1 } }, { timeline: { card: 'tv_2', season: 1, episode: 4 } }];
@@ -79,4 +99,32 @@ assert.ok(saved.lc_completed_credits_file_view_1.tv_2, 'verified credits in the 
 assert.equal(context.continueIsComplete(series, { progress: 100, season: 1, episode: 2 }, {}), true, 'a confirmed final episode at the actual end completes the series');
 profile = 'file_view_2';
 assert.equal(context.continueIsComplete(movie, { progress: 0 }, Lampa.Storage.get('lc_completed_credits_' + profile, {})), false, 'completion belongs to the current profile');
-console.log('Credits test passed: reliable markers, next episode, completion and profile isolation.');
+
+
+start({card:'movie_9'}); frame(5700,6000);
+assert.ok(!context.creditsCompleted().movie_9);
+playerEvents.destroy();
+assert.ok(context.creditsCompleted().movie_9, '95 percent completes only on exit');
+assert.equal(context.watchInfo(movie,{progress:1,time:40,duration:6000},{},{}),null);
+assert.equal(context.watchInfo(movie,{progress:20,time:1200},{movie_1:{hidden:true}},{}),null);
+var seasonInfo = {season:1,episode:2,progress:100};
+assert.ok(context.episodeAfter(series,seasonInfo).waiting);
+series.seasons = [{season_number:1,episode_count:2}];
+series.last_episode_to_air = {season_number:2,episode_number:1};
+assert.equal(context.episodeAfter(series,seasonInfo).season,2);
+assert.equal(context.episodeAfter(series,seasonInfo).episode,1);
+
+var nextRecord = {tv_2:{season:1, episode:2, at:100, done:true, next:{season:2, episode:1}}};
+var brief = context.watchInfo(series, {season:2,episode:1,progress:1,time:25,updated:25100},nextRecord,{});
+assert.ok(brief.next && brief.episode === 1 && brief.season === 2);
+assert.equal(context.watchInfo(series,{season:2,episode:1,progress:1,time:25,updated:25100},{},{}),null);
+var resumed = {card:'movie_10',time:150,percent:45};
+Lampa.Storage.field = function () { return 'continue'; };
+start(resumed);
+assert.equal(resumed.time,145);
+var withSegments = {timeline:{card:'movie_11'},segments:markers};
+playerEvents.create({data:withSegments});
+assert.equal(withSegments.segments.skip.length,0);
+playerEvents.ready();
+assert.strictEqual(withSegments.segments,markers);
+console.log('Credits test passed: markers, countdown, cancellation, resume, profile and seasons.');

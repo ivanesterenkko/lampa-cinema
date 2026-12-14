@@ -968,3 +968,16 @@ body.lc-theme-active .lc-files-modal .modal__content{width:62vw;max-width:62vw;b
 .lc-playing .lc-player-resolution{display:none}
 .lc-playing.lc-fixed-quality .lc-player-resolution{display:flex;align-items:center;position:absolute;top:2.9vw;right:4.7vw;border:1px solid #d5e8ff66;background:linear-gradient(145deg,#566987ad,#101d32cf);padding:0 1.2em;height:3em;border-radius:3em;font-weight:600}
 .lc-playing .player-panel .player-panel__playpause:not(.focus){border-color:#c8e9ff;box-shadow:0 0 0 .08vw #c5e1ff,0 0 1.45vw #86c3ff80}
+.lc-watch-prompt{position:absolute;z-index:90;bottom:7vh;right:4.7vw;padding:1.15vw;max-width:29vw;color:white;background:linear-gradient(135deg,#273e5deb,#121a2af5);border:1px solid #d1e5ff66;border-radius:1.65vw;box-shadow:0 1vw 3vw #01081e80;font:500 1.28vw/1.35 "Cinema Inter Variable",sans-serif;text-align:left}
+.lc-watch-prompt img{width:100%;height:10vw;object-fit:cover;border-radius:1vw;margin-bottom:.6vw}
+.lc-watch-prompt strong,.lc-watch-prompt small,.lc-watch-count{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:.24vw .45vw}
+.lc-watch-prompt small,.lc-watch-count{color:#d6e5fa;font-size:1.09vw}
+.lc-watch-ring{width:1.55vw;height:1.55vw;transform:rotate(-90deg);vertical-align:middle;margin-right:.6vw}
+.lc-watch-count{margin-bottom:1vw}
+.lc-playing .player-next{display:none}
+.lc-playing.player--panel-visible .lc-watch-prompt,.lc-playing .panel--visible~.lc-watch-prompt{bottom:15vw}
+.lc-card--continue .lc-card__meta{white-space:normal}
+.lc-watch-prompt .selector{border-radius:4vw;text-align:center;padding:.72vw 1.5vw;cursor:pointer}
+.lc-watch-prompt .selector.focus,.lc-watch-prompt .selector:hover{box-shadow:0 0 0 .12vw #c9e6ff,0 0 1.3vw #83bfff9c;background:linear-gradient(130deg,#7895be,#405575)}
+.lc-files-modal .lc-watch-mark{color:#dfedff;font-size:1.04vw;margin-top:.32vw;font-weight:550}
+.lc-files-modal .lc-viewed:not(.focus) .torrent-serial__img{opacity:.52}
