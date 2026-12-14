@@ -43,6 +43,16 @@ fields = context.cinemaSourceInfo('Фильм', {});
 assert.equal(fields[1][0], '');
 assert.equal(fields[2][0], '');
 assert.equal(context.cinemaSourceInfo('720p Дубляж', {audio:'EN',channels:'7.1'})[2][0], 'EN');
+assert.equal(context.sourceLanguageLabel([]), 'Язык озвучки');
+assert.equal(context.sourceLanguageLabel(['Русский']), 'Язык озвучки · Русский');
+assert.equal(context.sourceLanguageLabel(['Русский', 'Английский']), 'Язык озвучки · Русский +1');
+function translateLanguage(key) {
+    return ({filter_lang_ru:'Русский', filter_lang_en:'Английский'})[key] || key;
+}
+var languages = context.sourceLanguageItems(['Английский'], translateLanguage);
+assert.deepEqual(Array.from(languages, function (item) { return item.value; }), ['', 'Русский', 'Английский']);
+assert.deepEqual(Array.from(languages, function (item) { return item.selected; }), [false, false, true]);
+assert.equal(context.sourceLanguageItems([], translateLanguage)[0].selected, true);
 context.setupCinemaPlayer();
 events.start({iptv:true});
 events.start({tv:true});

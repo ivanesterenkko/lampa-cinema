@@ -870,7 +870,16 @@ body.lc-torrent-active .lc-sources .explorer-card{background:none;border:none;bo
 .lc-sources .lc-file-options{display:flex;align-items:center;margin:1.55vw 0 1.2vw}
 .lc-file-options .selector,.lc-playing .player-panel .button{color:#fff;border:1px solid rgba(213,232,255,.4);background:linear-gradient(145deg,rgba(86,105,135,.62),rgba(22,30,48,.84));border-radius:5em;box-shadow:inset 0 1px #ffffff38,0 0 1.3vw #599fff22}
 .lc-file-options .selector{font-size:1.34vw;font-weight:550;padding:.71em 1.2em;margin-right:.8vw;cursor:pointer}
-.lc-file-options .lc-voice-filter{margin-left:auto;margin-right:0;max-width:22vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lc-sources .lc-compact-filters>.scroll{display:none!important}
+.lc-sources .lc-compact-filters .lc-file-options{margin:0 0 1.65vw}
+.lc-file-options .lc-language{margin-left:auto;max-width:26vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lc-file-options .lc-language:after{content:'';display:inline-block;width:.4em;height:.4em;margin:0 .12em .22em .85em;border:solid currentColor;border-width:0 .11em .11em 0;transform:rotate(45deg)}
+.lc-file-options .lc-source-more{position:relative;margin-right:0;letter-spacing:.09em;padding-left:1em;padding-right:.91em}
+.lc-source-more.lc-extra-active:after{content:'';position:absolute;top:.06em;right:.12em;width:.6em;height:.6em;background:#b9e5ff;box-shadow:0 0 .65em #74b6ff;border-radius:50%}
+body.lc-torrent-active.lc-theme-active.selectbox--open:not(.player--viewing) .selectbox:not(.selectbox--fullsize) .selectbox__content{left:auto;right:2.6vw;top:50%;width:32vw;max-height:90vh;transform:translateY(-50%)!important;background:linear-gradient(145deg,rgba(45,63,94,.96),rgba(14,20,35,.97));animation:lc-source-in .22s ease-out}
+@keyframes lc-source-in{from{right:0;opacity:0}to{right:2.6vw;opacity:1}}
+body.lc-torrent-active.lc-motion-off .selectbox__content{animation:none!important}
+@media (prefers-reduced-motion:reduce){body.lc-torrent-active .selectbox__content{animation:none!important}}
 .lc-picked:before{content:'✓';margin-right:.5em}
 .lc-sources .torrent-list{padding:0 3.5vw 0 2vw}
 .lc-sources .explorer__files-body .scroll__content{padding:1.35vw 0 4vw}

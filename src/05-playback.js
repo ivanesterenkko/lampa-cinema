@@ -53,6 +53,23 @@
         card.append(summary);
     }
 
+    function sourceLanguageLabel(values) {
+        var languages = [].concat(values || []).filter(Boolean);
+        if (!languages.length) return 'Язык озвучки';
+        return 'Язык озвучки · ' + languages[0] + (languages.length > 1 ? ' +' + (languages.length - 1) : '');
+    }
+
+    function sourceLanguageItems(selected, translate) {
+        // Lampa stores translated filter names, not ISO codes.
+        var codes = 'ru en fr uk de es it ja ko zh be af sq ar az hy ba bg bn bs ca ce cs da ka el et fa fi ga gl gn he hi hr hu id is kk ks ku ky lt lv mi mk mn mt no ne nl pa pl ps pt ro si sk sl sm so sr sv sw ta tg th tk tr tt ur uz vi yi';
+        var items = [{ title: 'Все языки', value: '', selected: !selected.length }];
+        codes.split(' ').forEach(function (code) {
+            var key = 'filter_lang_' + code, value = translate(key);
+            if (value && value !== key) items.push({ title: value, value: value, selected: selected.indexOf(value) !== -1 });
+        });
+        return items;
+    }
+
     var sourceObserver;
     function setupSourceScreen(object) {
         if (sourceObserver) { sourceObserver.disconnect(); sourceObserver = null; }
@@ -68,11 +85,18 @@
                 var value = $(this).attr('data-quality');
                 $(this).toggleClass('lc-picked', value ? quality.indexOf(value) !== -1 : !quality.length);
             });
-            head.find('.lc-voice-filter').text([].concat(data.voice || []).join(', ') || 'Озвучка');
+            var language = head.find('.lc-language'), label = sourceLanguageLabel(data.lang);
+            if (language.text() !== label) language.text(label);
+            var active = Object.keys(data).some(function (key) {
+                var value = data[key];
+                return key !== 'quality' && key !== 'lang' && !!(Array.isArray(value) ? value.length : value);
+            });
+            head.find('.lc-source-more').toggleClass('lc-extra-active', active);
         }
         function apply(field, value) {
             var data = component.getFilterData() || {};
-            data[field] = value ? [value] : [];
+            if (field) data[field] = value ? [value] : [];
+            else data = {};
             object.page = 1;
             component.setFilterData(data);
             component.buildFilterd();
@@ -87,16 +111,48 @@
                 key.on('hover:enter', function () { apply('quality', value); });
                 line.append(key);
             });
-            var voice = $('<div class="selector lc-voice-filter"></div>');
-            voice.on('hover:enter', function () {
-                var selected = (component.getFilterData() || {}).voice || [];
-                var items = ['any_two','voice_dubbing','voice_polyphonic','voice_two','voice_amateur'].map(function (suffix, index) {
-                    var value = index ? Lampa.Lang.translate('torrent_parser_' + suffix) : '';
-                    return { title: value || 'Все озвучки', value: value, selected: value ? selected.indexOf(value) >= 0 : !selected.length };
+            if (Lampa.Lang && Lampa.Lang.translate && Lampa.Select && Lampa.Select.show) {
+                var language = $('<div class="selector lc-language" role="button"></div>');
+                var more = $('<div class="selector lc-source-more" role="button" aria-label="Ещё настройки источников">•••</div>');
+                function menu(title, items, onSelect, key) {
+                    Lampa.Select.show({
+                        title: title, items: items, onSelect: onSelect,
+                        onBack: function () {
+                            Lampa.Controller.toggle('content');
+                            if (window.Navigator && Navigator.focus && key[0].offsetParent) Navigator.focus(key[0]);
+                        }
+                    });
+                }
+                language.on('hover:enter', function () {
+                    var langs = [].concat((component.getFilterData() || {}).lang || []);
+                    menu('Язык озвучки', sourceLanguageItems(langs, function (name) { return Lampa.Lang.translate(name); }),
+                        function (item) { apply('lang', item.value); }, language);
                 });
-                Lampa.Select.show({ title: 'Озвучка', items: items, onSelect: function (item) { apply('voice', item.value); }, onBack: function () { Lampa.Controller.toggle('content'); } });
-            });
-            if (Lampa.Lang && Lampa.Lang.translate && Lampa.Select) line.append(voice);
+                more.on('hover:enter', function () {
+                    var data = component.getFilterData() || {};
+                    var items = [];
+                    function nativeAction(name, title, caption) {
+                        var key = head.find('.filter--' + name);
+                        if (key.length && !key.hasClass('hide')) items.push({ title: title, subtitle: safe(caption || ''), action: name });
+                    }
+                    nativeAction('sort', 'Сортировка', head.find('.filter--sort > div').text());
+                    items.push({ title: 'Тип перевода', subtitle: safe([].concat(data.voice || []).join(', ') || 'Любой'), action: 'voice' });
+                    nativeAction('filter', 'Все фильтры', head.find('.filter--filter > div').text());
+                    nativeAction('search', 'Уточнить поиск', head.find('.filter--search > div').text());
+                    items.push({ title: 'Сбросить фильтры', action: 'reset' });
+                    menu('Настройки источников', items, function (item) {
+                        if (item.action === 'reset') { apply(null); return; }
+                        if (item.action !== 'voice') { head.find('.filter--' + item.action).trigger('hover:enter'); return; }
+                        var options = ['','dubbing','polyphonic','two','amateur'].map(function (suffix) {
+                            var value = suffix ? Lampa.Lang.translate('torrent_parser_voice_' + suffix) : '';
+                            return { title: value || 'Любой перевод', value: value, selected: value ? (data.voice || []).indexOf(value) !== -1 : !(data.voice || []).length };
+                        });
+                        menu('Тип перевода', options, function (option) { apply('voice', option.value); }, more);
+                    }, more);
+                });
+                line.append(language).append(more);
+                head.addClass('lc-compact-filters');
+            }
             head.append(line);
         }
         function refresh() {
