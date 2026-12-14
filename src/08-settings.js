@@ -57,7 +57,7 @@
         function editList(key, title, source, getId, parent) {
             var editor = $('<div class="lc-editor-layer"><div class="lc-editor-panel"><div class="lc-editor-head"><div class="lc-editor-title">' + safe(title) + '</div><div class="lc-editor-hint">Стрелки меняют порядок, галочка управляет видимостью. Изменения сохраняются сразу.</div></div><div class="lc-editor-scroll"></div></div></div>');
             var editorScroll = new Lampa.Scroll({ mask: false, over: true, nopadding: true, step: 200 });
-            var rows = [], selectedRow = 0, selectedControl = 0, closed = false;
+            var rows = [], selectedRow = 0, selectedControl = 1, closed = false;
             editor.find('.lc-editor-scroll').append(editorScroll.render());
             $('body').append(editor);
             function closeEditor(returnToMenu) {
@@ -92,6 +92,7 @@
                         { action: 'visibility', label: visible ? 'Скрыть' : 'Показывать', icon: '<rect x="4" y="4" width="16" height="16" rx="3"/>' + (visible ? '<path d="m8 12 3 3 5-6"/>' : '') }
                     ].forEach(function (control, column) {
                         var item = $('<div class="lc-editor-control selector' + (control.disabled ? ' is-disabled' : '') + '" aria-label="' + safe(control.label + ': ' + entry.title) + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + control.icon + '</svg></div>');
+                        if (control.disabled) item.attr('aria-disabled', 'true');
                         controls.push(item);
                         item.on('hover:focus', function () { selectedRow = index; selectedControl = column; editorScroll.update(item, true); });
                         item.on('hover:enter', function () { update(id, control.action); });
@@ -100,13 +101,31 @@
                     rows.push(controls); editorScroll.append(row);
                 });
             }
+            function availableColumn(index, column) {
+                if (rows.length === 1) return 2;
+                if (index === 0 && column === 0) return 1;
+                if (index === rows.length - 1 && column === 1) return 0;
+                return column;
+            }
+            function moveEditor(index, column, step) {
+                if (!rows[index]) return;
+                if (step) {
+                    while (column >= 0 && column <= 2 && availableColumn(index, column) !== column) column += step;
+                } else column = availableColumn(index, column);
+                if (rows[index][column]) Navigator.focus(rows[index][column][0]);
+            }
             draw();
             Lampa.Controller.add('lc_layout_editor', {
-                toggle: function () { Lampa.Controller.collectionSet(editor); if (rows[selectedRow] && rows[selectedRow][selectedControl]) Lampa.Controller.collectionFocus(rows[selectedRow][selectedControl], editor); },
-                up: function () { if (selectedRow > 0) Navigator.focus(rows[selectedRow - 1][selectedControl][0]); },
-                down: function () { if (selectedRow + 1 < rows.length) Navigator.focus(rows[selectedRow + 1][selectedControl][0]); },
-                left: function () { if (selectedControl > 0) Navigator.focus(rows[selectedRow][selectedControl - 1][0]); },
-                right: function () { if (selectedControl < 2) Navigator.focus(rows[selectedRow][selectedControl + 1][0]); },
+                toggle: function () {
+                    Lampa.Controller.collectionSet(editor);
+                    if (!rows[selectedRow]) return;
+                    selectedControl = availableColumn(selectedRow, selectedControl);
+                    Lampa.Controller.collectionFocus(rows[selectedRow][selectedControl], editor);
+                },
+                up: function () { moveEditor(selectedRow - 1, selectedControl); },
+                down: function () { moveEditor(selectedRow + 1, selectedControl); },
+                left: function () { moveEditor(selectedRow, selectedControl - 1, -1); },
+                right: function () { moveEditor(selectedRow, selectedControl + 1, 1); },
                 back: function () { closeEditor(true); }
             });
             editor.on('click', function (event) { if (event.target === editor[0]) closeEditor(true); });

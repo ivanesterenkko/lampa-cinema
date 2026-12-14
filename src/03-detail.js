@@ -117,7 +117,7 @@
             var backButton = $('<button type="button" class="lc-detail-back selector" aria-label="Назад" title="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7M8 12h12"/></svg></button>');
             backButton.on('hover:focus', function () { if (link && link.items && link.items[0]) link.items[0].last = backButton[0]; });
             backButton.on('hover:enter', function () { Lampa.Activity.backward(); });
-            startBlock.find('.full-start-new__left').prepend(backButton);
+            startBlock.find('.full-start-new__left').addClass('lc-with-back').prepend(backButton);
             var startItem = link && link.items && link.items[0];
             var playButton = body.find('.full-start-new__buttons .button--play');
             if (startItem && playButton.length) startItem.last = playButton[0];

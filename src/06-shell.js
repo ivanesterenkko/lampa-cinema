@@ -65,7 +65,7 @@
         html.find('.lc-nav__item').each(function (index) {
             var item = $(this);
             item.removeClass('is-current');
-            if (item.attr('data-page') === (page === 'browse' ? 'categories' : page === 'personal_list' ? 'favorite' : page)) { item.addClass('is-current'); navIndex = index; }
+            if (item.attr('data-page') === (page === 'browse' ? 'categories' : page === 'personal_list' ? 'favorite' : page === 'recommendations' ? 'settings' : page)) { item.addClass('is-current'); navIndex = index; }
         });
         if (page !== 'home') { html.addClass('lc-inner'); html.find('.lc-hero').addClass('lc-hidden'); }
 

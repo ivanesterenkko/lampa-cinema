@@ -1,7 +1,11 @@
         function addGrid(cards, type, target, onOpen, columns, onLong, onPick, tastes) {
             var grid = $('<div class="lc-grid"></div>');
             var row;
-            columns = columns || 5;
+            var width = window.innerWidth;
+            if (width && width <= 600) columns = 2;
+            else if (!columns) columns = width && width <= 800 ? 3 : 5;
+            // Keep the visual grid and remote-control rows in sync.
+            grid.css('grid-template-columns', 'repeat(' + columns + ',minmax(0,1fr))');
             cards.forEach(function (card, index) {
                 if (!card || !card.id || !(card.title || card.name) || card.media_type === 'person') return;
                 if (!tastes) tastes = tasteIndex();
@@ -58,7 +62,7 @@
             card._lc_reason = liked ? '✓ Нравится' : 'Нажмите OK, если нравится';
             if (item) item.find('.lc-rec-reason').text(card._lc_reason);
             if (item) item.find('.lc-taste-badge').toggleClass('is-selected', liked).attr('aria-label', liked ? 'Нравится' : 'Не отмечено как понравившееся');
-            if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(liked ? 'Добавлено в интересы' : 'Убрано из интересов');
+            if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(liked ? 'Добавлено в «Нравится»' : 'Убрано из «Нравится»');
         }
         function recommendationSettings() {
             var enabled = setting('lc_recommend_personal');
@@ -74,9 +78,9 @@
         function showTaste() {
             var token = ++recommendRun, feedback = recommendationFeedback(), selected = {};
             content.empty().addClass('lc-recommendations'); navigationRows = []; last = false;
-            content.append('<div class="lc-page-title">Настроить рекомендации</div><div class="lc-subtitle">Отметьте то, что вам нравится. Повторное нажатие убирает отметку. Для подбора также используются история и списки Lampa; идентификаторы выбранных произведений передаются TMDB.</div>');
+            content.append('<div class="lc-page-title">Настроить рекомендации</div><div class="lc-subtitle">Нажмите OK, чтобы поставить или снять отметку «Нравится». Для подбора Cinema учитывает историю и списки Lampa и передаёт в TMDB идентификаторы выбранных фильмов и сериалов.</div>');
             addControls([{ title: 'Найти фильм или сериал', action: function () { Lampa.Activity.push({ component: ID, title: 'Выбрать интересы', cinema_page: 'search', cinema_taste: true, page: 1 }); } }, { title: 'Настройки данных', action: recommendationSettings }]);
-            var area = $('<div class="lc-rec-results"><div class="lc-subtitle">Загружаем произведения…</div></div>'); content.append(area);
+            var area = $('<div class="lc-rec-results"><div class="lc-subtitle">Загружаем фильмы и сериалы…</div></div>'); content.append(area);
             var cards = likedCards().slice(), pending = 2, failures = 0;
             function complete(type, data) {
                 if (destroyed || token !== recommendRun) return;
@@ -91,8 +95,8 @@
                     if (existing) { if (!existing.poster_path && card.poster_path) existing.poster_path = card.poster_path; if (!existing.backdrop_path && card.backdrop_path) existing.backdrop_path = card.backdrop_path; return; }
                     unique[key] = card; card._lc_reason = selected[key] ? '✓ Нравится' : 'Нажмите OK, если нравится'; visible.push(card);
                 });
-                if (visible.length) addGrid(visible, 'movie', area, null, window.innerWidth && window.innerWidth <= 600 ? 2 : 3, null, toggleTaste, selected);
-                else area.append('<div class="lc-message">' + (failures ? 'Не удалось загрузить произведения. Попробуйте поиск.' : 'Найдите фильм или сериал, чтобы отметить его.') + '</div>');
+                if (visible.length) addGrid(visible, 'movie', area, null, null, null, toggleTaste, selected);
+                else area.append('<div class="lc-message">' + (failures ? 'Не удалось загрузить подборку. Попробуйте поиск.' : 'Найдите фильм или сериал, чтобы отметить его.') + '</div>');
                 if (self.activity && self.activity.loader) self.activity.loader(false);
                 if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();
             }

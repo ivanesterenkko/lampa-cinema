@@ -251,13 +251,13 @@
         }
         function showPersonal() {
             content.empty(); navigationRows = [];
-            content.append('<div class="lc-page-title">Моё</div><div class="lc-subtitle">Ваши списки Lampa</div>');
+            content.append('<div class="lc-page-title">Моё</div><div class="lc-subtitle">История и сохранённые фильмы и сериалы</div>');
             addContinue();
             var lists = [{ title: 'История', type: 'history' }, { title: 'Избранное', type: 'book' }, { title: 'Буду смотреть', type: 'wath' }, { title: 'Нравится', type: 'like' }];
             lists.forEach(function (list) {
                 try { addRow(list.title, list.type === 'like' ? likedCards() : (Lampa.Favorite && Lampa.Favorite.get ? Lampa.Favorite.get({ type: list.type }) || [] : []), 'movie', { personal: list.type }); } catch (ignore) {}
             });
-            if (!navigationRows.length) content.append('<div class="lc-message">Здесь появятся ваши фильмы и сериалы из списков Lampa.</div>');
+            if (!navigationRows.length) content.append('<div class="lc-message">Здесь появятся фильмы и сериалы, которые вы смотрите или сохраняете.</div>');
             if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();
         }
         function showPersonalList() {
