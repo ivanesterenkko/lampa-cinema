@@ -145,7 +145,22 @@
             if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();
         }
 
-        function finish(alreadyReleased) {
+        var homeWait, homeWaitTimer;
+        function hideHomeWait() {
+            clearTimeout(homeWaitTimer);
+            if (homeWait) { homeWait.remove(); homeWait = null; }
+        }
+        function showHomeWait() {
+            clearTimeout(homeWaitTimer);
+            homeWaitTimer = setTimeout(function () {
+                if (!loading || destroyed || paused || !ownsActive() || homeWait) return;
+                homeWait = $('<div class="lc-home-wait" role="status">Загружаем главную…</div>');
+                $('body').append(homeWait);
+            }, 250);
+        }
+
+        function finish() {
+            hideHomeWait();
             loading = false;
             homeLoadedAt = Date.now();
             if (!rowCount && !failedRows) {
@@ -161,8 +176,8 @@
                 content.append('<div class="lc-message">Некоторые подборки пока недоступны. <span class="lc-retry selector">Обновить</span></div>');
                 html.find('.lc-retry').on('hover:focus', function () { rowIndex = navigationRows.length; markFocus($(this)); scroll.update(wideHome() ? html : last, false); }).on('hover:enter', load);
             }
-            if (!alreadyReleased && self.activity && self.activity.loader) self.activity.loader(false);
-            if (!alreadyReleased && self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
+            if (self.activity && self.activity.loader) self.activity.loader(false);
+            if (self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
         }
 
         function load() {
@@ -234,7 +249,9 @@
                 return true;
             }
             var pending = homeRows.length;
-            var results = [], ready = [], nextHomeItem = 0, released = false;
+            var results = [];
+            showHomeWait();
+            if (self.activity && self.activity.loader) self.activity.loader(true);
             rowCount = 0;
             failedRows = 0;
             current = null;
@@ -248,12 +265,9 @@
             positionHome();
             columnIndex = 0;
             content.empty();
-            function flushReady() {
-                var previousRows = navigationRows.length, wasDirty = homeNavigationDirty;
-                while (nextHomeItem < homeItems.length) {
-                    var item = homeItems[nextHomeItem], index = homeRows.indexOf(item);
-                    if (index >= 0 && !ready[index]) break;
-                    nextHomeItem++;
+            function renderHome() {
+                for (var i = 0; i < homeItems.length; i++) {
+                    var item = homeItems[i], index = homeRows.indexOf(item);
                     if (item.path === '__continue') { addContinue(homeIndex); continue; }
                     if (item.path === '__mood') { addMood(); moodPictures(); continue; }
                     var result = results[index];
@@ -271,22 +285,10 @@
                     addRow(result && result.title || item.title, entries, item.type, { wide: item.wide || item.masterpieces, ranked: item.ranked, upcoming: item.upcoming,
                         personalRow: item.path.indexOf('__') === 0 && item.path !== '__recommend', row: item.path.indexOf('__') === 0 ? null : item });
                 }
-                if (navigationRows.length > previousRows) {
-                    homeNavigationDirty = true;
-                    if (!wasDirty && started && !paused && ownsActive() && Lampa.Controller.enabled && Lampa.Controller.enabled().name === 'content' && Lampa.Controller.collectionAppend) {
-                        var added = [];
-                        navigationRows.slice(previousRows).forEach(function (row) { row.forEach(function (element) { if (element && element[0]) added.push(element[0]); }); });
-                        if (added.length) { Lampa.Controller.collectionAppend(added); homeNavigationDirty = false; }
-                    }
-                }
-                if (!released && rowCount) {
-                    released = true;
-                    if (self.activity && self.activity.loader) self.activity.loader(false);
-                    if (self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
-                }
+                homeNavigationDirty = true;
+                finish();
             }
-            flushReady();
-            if (!pending) { finish(released); return; }
+            if (!pending) { renderHome(); return; }
 
             function loadRow(row, index) {
                 var settled = false;
@@ -295,10 +297,8 @@
                     settled = true;
                     clearTimeout(timer);
                     results[index] = data;
-                    ready[index] = true;
                     pending--;
-                    flushReady();
-                    if (!pending) finish(released);
+                    if (!pending) renderHome();
                 }
                 var timer = setTimeout(function () { complete(null); }, 12000);
                 try {
@@ -315,7 +315,7 @@
                     if (row.masterpieces) parameters.filter = { 'vote_average.gte': '8.5', 'vote_count.gte': '200', sort_by: 'vote_average.desc' };
                     if (row.discover) parameters.filter = row.discover;
                     Lampa.Api.sources.tmdb.get(row.discover ? 'discover/movie' : row.path, parameters, function (data) {
-                        if (run !== runId || destroyed) return;
+                        if (settled || run !== runId || destroyed) return;
                         (data && data.results || []).forEach(function (card) {
                             if (!card || !card.backdrop_path || !Array.isArray(card.genre_ids)) return;
                             card.genre_ids.some(function (id) {
@@ -323,7 +323,6 @@
                                 moodArt[id] = card.backdrop_path; return true;
                             });
                         });
-                        moodPictures();
                         complete(data);
                     }, function () {
                         complete(null);

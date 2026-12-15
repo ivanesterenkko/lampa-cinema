@@ -1093,3 +1093,16 @@ body.lc-theme-active .empty__footer .simple-button.focus,.lc .lc-card.focus .lc-
 .lc .lc-tool,.lc .lc-retry{border-radius:999px}
 @media (prefers-reduced-motion:reduce){body.lc-theme-active .noty{transition:none}}
 .lc .lc-search-head .lc-search-mic:active,.lc .lc-search-head .lc-search-mic.lc-key-pressed,.lc .lc-search-keyboard .lc-search-key:active,.lc .lc-search-keyboard .lc-search-key.lc-key-pressed{box-shadow:inset 0 0 .75em #d9f2ffaa,0 0 1em #a7deffcf}
+
+.lc-home-wait {
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 30% 0%, #163457, transparent 70%), #090e1b;
+    color: #eef6ff; font-size: 1.5vw; pointer-events: none;
+}
+.lc-home-wait:before {
+    content: ""; width: 1.7em; height: 1.7em; margin-bottom: 1em;
+    border: .12em solid rgba(195,225,255,.2); border-top-color: #dbf1ff;
+    border-radius: 50%; animation: lc-home-spin 1s linear infinite;
+}
+@keyframes lc-home-spin { to { transform: rotate(360deg); } }
