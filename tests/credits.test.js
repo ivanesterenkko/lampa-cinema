@@ -60,9 +60,9 @@ cinemaActive = false;
 start({ card: 'movie_1' }, markers); frame(5700, 6000);
 assert.equal(saved.lc_completed_credits_file_view_1, undefined, 'playback outside Cinema is not changed');
 cinemaActive = true;
-start({ card: 'movie_1' }); frame(5699, 6000);
+start({ card: 'movie_1' }); frame(5399, 6000);
 assert.equal(saved.lc_completed_credits_file_view_1, undefined, 'no marker means credits are not guessed');
-start({ card: 'movie_1' }, markers); frame(5700, 6200);
+start({ card: 'movie_1' }, markers); frame(5700, 6500);
 assert.equal(saved.lc_completed_credits_file_view_1, undefined, 'mismatched video duration does not use another release’s marker');
 start({ card: 'movie_1' }, markers); frame(5699, 6000);
 assert.equal(saved.lc_completed_credits_file_view_1, undefined, 'movie stays active before credits');
@@ -103,10 +103,10 @@ profile = 'file_view_2';
 assert.equal(context.continueIsComplete(movie, { progress: 0 }, Lampa.Storage.get('lc_completed_credits_' + profile, {})), false, 'completion belongs to the current profile');
 
 
-start({card:'movie_9'}); frame(5700,6000);
+start({card:'movie_9'}); frame(5400,6000);
 assert.ok(!context.creditsCompleted().movie_9);
 playerEvents.destroy();
-assert.ok(context.creditsCompleted().movie_9, '95 percent completes only on exit');
+assert.ok(context.creditsCompleted().movie_9, '90 percent completes only on exit');
 assert.equal(context.watchInfo(movie,{progress:1,time:40,duration:6000},{},{}),null);
 assert.equal(context.watchInfo(movie,{progress:20,time:1200},{movie_1:{hidden:true}},{}),null);
 var seasonInfo = {season:1,episode:2,progress:100};
@@ -168,3 +168,12 @@ assert.equal(context.continueCaption(movieResult(2700)), 'Осталось 45 м
 assert.equal(context.continueCaption(movieResult(4800)), 'Осталось 10 мин');
 assert.equal(movieResult(5200), null, 'credits override cached 45 minutes');
 assert.equal(changes,3);
+assert.ok(movieResult(4859));
+assert.equal(movieResult(4860), null);
+saved[profile] = {first:{card:'tv_2',season:1,episode:1},second:{card:'tv_2',season:1,episode:2}};
+var manualResult;
+Lampa.Timeline.update = function (v) { manualResult = v; };
+assert.ok(context.markWatched({id:2,name:"Ongoing"},{season:1,episode:2,duration:1800}));
+assert.equal(manualResult.hash,'second');
+assert.equal(manualResult.percent,100);
+assert.ok(!context.creditsCompleted().tv_2);

@@ -1,3 +1,33 @@
+    var WATCHED_RATIO = 0.90;
+    function reachedEnd(time, duration, percent) {
+        return +duration > 0 && +time > 0 ? +time >= +duration * WATCHED_RATIO : +percent >= 90;
+    }
+    function markWatched(card, watch) {
+        var t = Lampa.Timeline, series = kind(card, 'movie') === 'tv';
+        if (!t || !t.link || !watch || (series && !(+watch.episode > 0))) return false;
+        var link = t.link(card, watch.season, watch.episode);
+        if (!link || !link.card) return false;
+        var record = {season:watch.season, episode:watch.episode, done:true, at:Date.now()};
+        var entries = t.filename && Lampa.Storage.get(t.filename(), {}), hash, latest = -1;
+        Object.keys(entries || {}).forEach(function (key) {
+            var item = entries[key];
+            if (!item || item.card !== link.card || (series && (+item.episode !== +watch.episode || +item.season !== +watch.season))) return;
+            if ((+item.updated || 0) > latest) { hash = key; latest = +item.updated || 0; }
+        });
+        if (t.update) {
+            var view = hash ? entries[hash] : series ? t.watchedEpisode && t.watchedEpisode(card, watch.season, watch.episode, true) : t.watched && t.watched(card, true);
+            if (view && (hash || view.hash)) {
+                var duration = +view.duration || +watch.duration || 0;
+                var value = {hash:hash || view.hash, card:link.card, percent:100, time:duration, duration:duration, updated:record.at};
+                if (series) { value.season = watch.season; value.episode = watch.episode; }
+                if (view.profile != null) value.profile = view.profile;
+                t.update(value);
+            }
+        }
+        saveWatch(link.card, record);
+        setCreditsCompleted(link.card, !series || isFinalSeriesEpisode(card, watch.season, watch.episode));
+        return true;
+    }
     function continueTimelineIndex() {
         var timeline = Lampa.Timeline;
         if (!timeline || !timeline.filename || !timeline.link || !Lampa.Storage || !Lampa.Storage.get) return null;
@@ -266,7 +296,7 @@
             dismiss();
             if (s && !s.duration && !s.meta.time && s.profile === watchKey() && !watchState()[s.key]) saveWatch(s.key, {brief: true});
             if (!s || !s.duration || s.profile !== watchKey() || s.meta.stop_recording) return;
-            if (!s.tail && s.current >= s.duration * 0.95) complete(s);
+            if (s.current >= s.duration * WATCHED_RATIO) complete(s);
             if (!s.done && s.current < 60 && !watchState()[s.key]) saveWatch(s.key, {brief: true});
             if (s.done && s.meta.handler) {
                 s.meta.percent = 100; s.meta.time = s.duration;
@@ -312,7 +342,7 @@
                 if (!x || !r || x.profile !== watchKey() || (r.card && r.card !== x.key)) return;
                 var m = x.entries['h' + e.hash];
                 if (!m || (r.episode != null && +r.episode !== +m.episode) || (r.season != null && +r.season !== +m.season)) return;
-                var done = +r.percent >= 100 || (+r.duration > 0 && +r.time >= .95 * r.duration) || (!(+r.duration > 0) && +r.percent >= 95);
+                var done = +r.percent >= 100 || reachedEnd(r.time, r.duration, r.percent);
                 if (!done && !(+r.time > 0 && +r.duration > 0)) return;
                 var series = +m.episode > 0;
                 var record = { season:m.season, episode:m.episode, done:done, at:Date.now() };
@@ -346,9 +376,8 @@
                 var linked = card && Lampa.Timeline.link(card, s.season, s.episode);
                 if (linked && linked.card === s.key) s.card = card;
             }
-            if (meta.time > 10 && meta.percent < 95 && Lampa.Storage.field && Lampa.Storage.field('player_timecode') !== 'again') {
+            if (meta.time > 10 && meta.percent < 90 && Lampa.Storage.field && Lampa.Storage.field('player_timecode') !== 'again') {
                 meta.time = Math.max(0, meta.time - 5);
-                if (meta.percent >= 90) meta.percent = 89;
             }
         });
         player.listener.follow('destroy', function () { restoreSegments(); finish(); });
@@ -365,14 +394,14 @@
                 if (creditsCompleted()[s.key]) setCreditsCompleted(s.key, false);
             }
             var seg = s.segments;
-            if (s.type === 'tv' && !s.offered && !s.done && !s.tail && current >= duration * .95 &&
+            if (s.type === 'tv' && !s.offered && !s.done && !s.tail && current >= duration * WATCHED_RATIO &&
                 !(seg && Array.isArray(seg.skip) && Math.abs(seg.duration_ms / 1000 - duration) <= 2 && seg.skip.some(function (entry) { return watchMarker(entry, duration) === 'tail'; }))) {
                 var manual = nextInPlaylist(s);
                 if (manual && prompt(s, 'Следующая серия', function () {
                     if (nextInPlaylist(s) === manual) { complete(s); Lampa.PlayerPlaylist.next(); }
                 })) s.offered = true;
             }
-            if (s.offered && current < duration * .95) dismiss();
+            if (s.offered && current < duration * WATCHED_RATIO) dismiss();
             if (!seg || !Array.isArray(seg.skip) || Math.abs(Number(seg.duration_ms) / 1000 - duration) > 2 || !(seg.duration_ms > 0)) return;
             var intro;
             seg.skip.forEach(function (m) {
@@ -435,6 +464,7 @@
         if (record && record.done && (!info.updated || info.updated <= record.at + 2000)) {
             info.season = record.season; info.episode = record.episode; info.progress = 100;
         } else record = null;
+        if (reachedEnd(info.time, info.duration, info.progress)) info.progress = 100;
         if (info.progress < 100 && info.time < 60 && (info.time || info.duration || info.updated)) return null;
         if (continueIsComplete(card, info, completed)) return null;
         if (!series || info.progress < 100) return info;

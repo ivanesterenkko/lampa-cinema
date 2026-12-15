@@ -206,6 +206,9 @@
                 { title: 'Похожие', action: 'similar' },
                 { title: 'Не интересно', action: 'hide' }
             ];
+            if (watch && (kind(card, type) !== 'tv' || +watch.episode > 0)) {
+                options.splice(2, 0, {title: +watch.episode > 0 ? 'Отметить серию просмотренной · С' + Number(watch.season) + ' Э' + Number(watch.episode) : 'Отметить просмотренным', action:'watched'});
+            }
             if (watch) options.push({ title: 'Убрать из «Продолжить просмотр»', action: 'forget' });
             function back() { Lampa.Controller.toggle('content'); }
             function rebuild() {
@@ -234,6 +237,12 @@
                     feedback.hidden = feedback.hidden.slice(0, 200);
                     Lampa.Storage.set('lc_recommend_feedback', feedback); changedTaste();
                     if (page === 'home') rebuild();
+                }
+                if (act === 'watched') {
+                    var ok = false;
+                    try { ok = markWatched(card, watch); } catch (ignore) {}
+                    if (ok) rebuild();
+                    if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show(ok ? (+watch.episode > 0 ? 'Серия просмотрена' : 'Фильм просмотрен') : 'Не удалось сохранить отметку');
                 }
                 if (act === 'forget') {
                     var link = Lampa.Timeline && Lampa.Timeline.link(card, 0, 0);

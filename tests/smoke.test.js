@@ -372,6 +372,14 @@ assert.ok(historyCards[0].markup.indexOf('Осталось 40 мин') >= 0, 're
 assert.ok(historyCards[0].markup.indexOf('width:50%') >= 0, 'series progress is displayed');
 assert.equal(historyCards[0].find('.lc-continue-art').attr('src'), 'https://images.example//episode.jpg', 'episode artwork is used when available');
 assert.ok(historyCards[0].markup.indexOf('lc-taste-badge') < 0 && historyCards[0].markup.indexOf('lc-kind') < 0 && historyCards[0].markup.indexOf('lc-rating') < 0, 'continue cards have no decorative badges');
+var watchDialog;
+Lampa.Select = {show:function (options) { watchDialog = options; }};
+historyCards[0].trigger('hover:long');
+assert.ok(watchDialog.items.some(function (item) {return item.action === 'watched' && item.title.includes('С3 Э4');}));
+historyCards[1].trigger('hover:long');
+assert.ok(watchDialog.items.some(function (item) {return item.title === 'Отметить просмотренным';}));
+assert.ok(watchDialog.items.some(function (item) {return item.action === 'forget';}));
+delete Lampa.Select;
 personal.destroy();
 Lampa.Api.sources.tmdb.get = originalGet;
 delete Lampa.Favorite;
