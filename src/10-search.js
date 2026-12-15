@@ -250,6 +250,7 @@
             if (self.activity && self.activity.loader) self.activity.loader(false);
         }
         function showPersonal() {
+            renderedRevision = externalRevision;
             content.empty(); navigationRows = [];
             content.append('<div class="lc-page-title">Моё</div><div class="lc-subtitle">История и сохранённые фильмы и сериалы</div>');
             addContinue();

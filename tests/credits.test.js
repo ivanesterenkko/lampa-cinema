@@ -156,3 +156,15 @@ assert.equal(context.watchState().tv_2.done,false);
 profile='file_view_4';
 returned('ext',1000);
 assert.equal(context.watchState().tv_2,undefined);
+var changes = 0;
+context.onExternalProgress = function () { changes++; };
+playerEvents.external({timeline:{card:'movie_1',hash:'resume45'}});
+playerEvents.destroy();
+function movieResult(seconds) {
+    externalUpdate({data:{hash:'resume45',road:{card:'movie_1',time:seconds,duration:5400,percent:seconds/54}}});
+    return context.watchInfo(movie,{time:2700, duration:5400, progress:50, updated:1},context.watchState(),context.creditsCompleted());
+}
+assert.equal(context.continueCaption(movieResult(2700)), 'Осталось 45 мин');
+assert.equal(context.continueCaption(movieResult(4800)), 'Осталось 10 мин');
+assert.equal(movieResult(5200), null, 'credits override cached 45 minutes');
+assert.equal(changes,3);

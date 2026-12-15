@@ -211,6 +211,7 @@
             e.menu.unshift({ title: 'Начать заново', onSelect: function () { mark(false, true); } });
         });
     }
+    var externalRevision = 0, onExternalProgress;
     function setupCreditsTracking() {
         var player = Lampa.Player, video = Lampa.PlayerVideo, session, popup, pending, ctl = Lampa.Controller;
         if (!player || !player.listener || !player.listener.follow || !video || !video.listener || !video.listener.follow) return;
@@ -311,10 +312,11 @@
                 if (!x || !r || x.profile !== watchKey() || (r.card && r.card !== x.key)) return;
                 var m = x.entries['h' + e.hash];
                 if (!m || (r.episode != null && +r.episode !== +m.episode) || (r.season != null && +r.season !== +m.season)) return;
-                var done = +r.percent >= 100 || (+r.duration > 0 && +r.time >= .95 * r.duration);
+                var done = +r.percent >= 100 || (+r.duration > 0 && +r.time >= .95 * r.duration) || (!(+r.duration > 0) && +r.percent >= 95);
                 if (!done && !(+r.time > 0 && +r.duration > 0)) return;
                 var series = +m.episode > 0;
                 var record = { season:m.season, episode:m.episode, done:done, at:Date.now() };
+                if (!done) record.resume = {time:+r.time, duration:+r.duration};
                 if (done && series) Object.keys(x.entries).some(function (key) {
                     var n = x.entries[key];
                     if (+n.season === +m.season && +n.episode === +m.episode + 1) {
@@ -324,6 +326,8 @@
                 });
                 saveWatch(x.key, record);
                 setCreditsCompleted(x.key, done && (!series || isFinalSeriesEpisode(x.card, m.season, m.episode)));
+                externalRevision++;
+                if (onExternalProgress) onExternalProgress();
             });
         }
         player.listener.follow('ready', restoreSegments);
@@ -418,6 +422,12 @@
         var link = Lampa.Timeline && Lampa.Timeline.link && Lampa.Timeline.link(card, 0, 0);
         var id = link && link.card, record = records[id], series = kind(card, 'movie') === 'tv';
         if (record && (record.hidden || (record.brief && !info.time && !info.progress))) return null;
+        if (record && record.resume && (!info.updated || info.updated <= record.at)) {
+            info.time = record.resume.time;
+            info.duration = record.resume.duration;
+            info.progress = Math.min(100, 100 * info.time / info.duration);
+            if (series) { info.season = record.season; info.episode = record.episode; }
+        }
         if (record && record.done && record.next && info.time < 60 && info.progress < 100 &&
             +record.next.season === +info.season && +record.next.episode === +info.episode) {
             return { season: info.season, episode: info.episode, progress: 0, time: 0, duration: 0, next: true };

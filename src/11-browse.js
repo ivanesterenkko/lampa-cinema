@@ -167,6 +167,7 @@
 
         function load() {
             if (loading) return;
+            renderedRevision = externalRevision;
             loading = true;
             runId++;
             var run = runId;

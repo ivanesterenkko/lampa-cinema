@@ -64,6 +64,20 @@
             else if (nextColumn >= 0 && nextColumn < navigationRows[rowIndex].length) focusNavigation(navigationRows[rowIndex][nextColumn][0]);
         }
 
+        var renderedRevision = externalRevision, progressTimer;
+        function queueProgressRefresh() {
+            if (destroyed || paused || renderedRevision === externalRevision) return;
+            clearTimeout(progressTimer);
+            progressTimer = setTimeout(function () {
+                if (destroyed || paused || !ownsActive() || renderedRevision === externalRevision) return;
+                var ctl = Lampa.Controller.enabled && Lampa.Controller.enabled();
+                if (ctl && ctl.name !== 'content') return;
+                renderedRevision = externalRevision;
+                last = false; rowIndex = -1; columnIndex = 0;
+                if (page === 'home') { personalizedFeatured = false; loading = false; load(); }
+                else showPersonal();
+            }, 180);
+        }
         this.create = function () {
             scroll.minus();
             scroll.append(html);
@@ -79,6 +93,7 @@
         this.start = function () {
             if (Lampa.Activity.active && !ownsActive()) return;
             visibleFocusPending = true;
+            if (page === 'home' || page === 'favorite') onExternalProgress = queueProgressRefresh;
             var wasPaused = paused;
             paused = false;
             var revision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
@@ -95,7 +110,7 @@
                 }
             } else if (started && wasPaused && page === 'home') {
                 var currentSnapshot = homeSnapshot();
-                if (!homePauseSnapshot || !currentSnapshot || homePauseSnapshot !== currentSnapshot || failedRows || (!loading && (!homeLoadedAt || Date.now() - homeLoadedAt > 300000))) {
+                if (renderedRevision !== externalRevision || !homePauseSnapshot || !currentSnapshot || homePauseSnapshot !== currentSnapshot || failedRows || (!loading && (!homeLoadedAt || Date.now() - homeLoadedAt > 300000))) {
                     personalizedFeatured = false; loading = false; load();
                 }
                 homePauseSnapshot = null;
@@ -105,7 +120,7 @@
             started = true;
             if (page === 'home' && !featuredTimer) featuredTimer = setInterval(function () { if (!destroyed && !paused && ownsActive() && rowIndex === -1 && heroIndex === 0 && !previewLive && featured.length > 1 && !document.hidden) showFeatured(featuredIndex + 1, 1); }, 8000);
             Lampa.Controller.add('content', {
-                toggle: function () { Lampa.Controller.collectionSet(scroll.render()); homeNavigationDirty = false; Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render()); },
+                toggle: function () { if (onExternalProgress === queueProgressRefresh) queueProgressRefresh(); Lampa.Controller.collectionSet(scroll.render()); homeNavigationDirty = false; Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render()); },
                 up: function () { moveRow(-1); },
                 down: function () { moveRow(1); },
                 left: function () { moveColumn(-1); },
@@ -127,6 +142,6 @@
         this.pause = function () { stopTrailer(); resumeRun++; if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
-        this.destroy = function () { stopTrailer(); resumeRun++; destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
+        this.destroy = function () { clearTimeout(progressTimer); if (onExternalProgress === queueProgressRefresh) onExternalProgress = null; stopTrailer(); resumeRun++; destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
     }
 
