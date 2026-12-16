@@ -7,12 +7,12 @@
             var historyBlock = content.find('.lc-search-history'), status = content.find('.lc-search-status'), results = content.find('.lc-search-results');
             var layouts = [ ['абвгдеё', 'жзийклм', 'нопрсту', 'фхцчшщъ', 'ыьэюя.,'], ['abcdefg', 'hijklmn', 'opqrstu', "vwxyz-'", '.,!?&+#'], ['1234567', '890-/:;', '()&@".,', "?!'+=_%", '*#<>[]/'] ];
             var language = 0, lastLanguage = 0, letterKeys = [], languageKey, resultStart = 0;
-            var history = Lampa.Storage ? Lampa.Storage.get('lc_search_history', []) : [];
+            var history = setting('lc_save_search') && Lampa.Storage ? Lampa.Storage.get('lc_search_history', []) : [];
             if (!Array.isArray(history)) history = [];
             history = history.filter(function (entry) { return typeof entry === 'string' && entry.length; }).slice(0, 8);
             function saveHistory(value) {
                 value = String(value || '').trim().slice(0, 100);
-                if (!value || !Lampa.Storage) return;
+                if (!value || !Lampa.Storage || !setting('lc_save_search')) return;
                 history = history.filter(function (item) { return item.toLowerCase() !== value.toLowerCase(); });
                 history.unshift(value); history = history.slice(0, 8);
                 Lampa.Storage.set('lc_search_history', history);
@@ -46,7 +46,7 @@
             function setQuery(value) {
                 query = String(value || '').slice(0, 100);
                 if (input.val() !== query) input.val(query);
-                searchRun++; clearTimeout(searchTimer);
+                searchRun++; cancelBrowse(); clearTimeout(searchTimer);
                 if (rowIndex >= resultStart && navigationRows[1] && navigationRows[1][0]) { last = navigationRows[1][0]; rowIndex = 1; columnIndex = 0; }
                 navigationRows.splice(resultStart); results.empty();
                 if (!query.trim()) { status.text('Введите название фильма или сериала.'); refreshFocus(); return; }
@@ -55,7 +55,7 @@
                 function requestPage(number, previousFocus) {
                     if (destroyed || token !== searchRun) return;
                     try {
-                        Lampa.Api.sources.tmdb.get('search/multi', { page: number, query: encodeURIComponent(requested) }, function (data) {
+                        browseRequest('search/multi', { page: number, query: encodeURIComponent(requested) }, function (data) {
                             if (destroyed || token !== searchRun) return;
                             var cards = (data && data.results || []).filter(function (card) { return card && card.id && (card.media_type === 'movie' || card.media_type === 'tv'); });
                             status.text(cards.length || number > 1 ? 'Результаты поиска' : 'Ничего не найдено. Попробуйте другое название.');

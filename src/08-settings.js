@@ -8,6 +8,156 @@
             $('body').toggleClass('lc-glass-low', active && opacity === 'low').toggleClass('lc-glass-high', active && opacity === 'high');
             if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update();
         }
+        var dashboardGroup = 0, dashboardRow = 0;
+        var defaults = {
+            lc_auto_start: true, lc_hide_header: true, lc_glass_blur: true, lc_glass_opacity: 'medium',
+            lc_glass_motion: true, lc_hero_trailers: true, lc_preview_delay: 7, lc_rotation: 8,
+            lc_finished_percent: 90, lc_min_seconds: 60, lc_next_delay: 10,
+            lc_recommend_personal: true, lc_save_search: true
+        };
+        function resetCinema() {
+            Object.keys(defaults).forEach(function (key) { Lampa.Storage.set(key, defaults[key]); });
+            Lampa.Storage.set('lc_layout', {});
+            layoutDirty = true;
+            changedTaste(); updateShell(true); restartCarousel();
+        }
+        function openDashboard() {
+            if (editorClose || destroyed) return;
+            stopTrailer();
+            var pane = $('<div class="lc-editor-layer lc-dash"><div class="lc-dash-sheet"><div class="lc-dash-side"><strong>Cinema Glass</strong><div class="lc-dash-menu"></div><small>Версия ' + VERSION + '</small></div><div class="lc-dash-main"><div class="lc-dash-heading"></div><div class="lc-dash-list"></div><div class="lc-dash-tip"></div></div></div></div>');
+            var menu = pane.find('.lc-dash-menu'), list = pane.find('.lc-dash-list'), tip = pane.find('.lc-dash-tip');
+            var tabs = [], rows = [], inside = false, closed = false;
+            var groups = [
+                ['Основные', [
+                    ['Запускать Cinema', 'При следующем запуске Lampa откроется Cinema.', 'lc_auto_start'],
+                    ['Скрывать верхнюю панель', 'Оставить на экране только навигацию Cinema.', 'lc_hide_header'],
+                    ['История поиска', 'Сохранять последние восемь запросов. При отключении список скрывается.', 'lc_save_search'],
+                    ['Вкладки и подборки', 'Порядок, видимость и число категорий в ряду.', 'layout'],
+                    ['Быстрое меню', 'Прежнее меню Cinema, настройки Lampa и переход в обычную Lampa.', 'quick']
+                ]],
+                ['Оформление', [
+                    ['Размытие стекла', 'Отключите размытие, если телевизор замедляется при прокрутке.', 'lc_glass_blur'],
+                    ['Прозрачность', 'Изменяет прозрачность стеклянных поверхностей.', 'lc_glass_opacity', ['low','medium','high'], ['Меньше','Средняя','Больше']],
+                    ['Анимация стекла', 'Отключите для более спокойных переходов.', 'lc_glass_motion']
+                ]],
+                ['Главная', [
+                    ['Смена баннера', 'Интервал автоматической смены фильмов. Вручную можно листать в любом режиме.', 'lc_rotation', [0,8,12,20], ['Вручную','8 с','12 с','20 с']],
+                    ['Трейлеры в баннере', 'Воспроизводить доступный трейлер при фокусе на кнопке просмотра.', 'lc_hero_trailers'],
+                    ['Задержка трейлера', 'Отсчёт начинается при выборе фильма в баннере.', 'lc_preview_delay', [3,5,7,10]],
+                    ['Персонализация', 'Использовать историю, отметки и списки для подбора фильмов.', 'lc_recommend_personal'],
+                    ['Настроить рекомендации', 'Выберите любимые фильмы и сериалы.', 'taste']
+                ]],
+                ['Просмотр', [
+                    ['Считать просмотренным', 'Порог по позиции плеера. Реальные метки титров и ручная отметка учитываются отдельно.', 'lc_finished_percent', [85,90,95,100]],
+                    ['Добавить в продолжение', 'Минимальное время просмотра при известной позиции. Для ViMu нужен ответ плеера.', 'lc_min_seconds', [15,30,60,120]],
+                    ['До следующей серии', 'Обратный отсчёт во встроенном плеере при наличии метки титров и следующей серии.', 'lc_next_delay', [5,10,15,20]]
+                ]],
+                ['Система', [
+                    ['Диагностика', 'Время последней загрузки главной, число рядов и ошибки на этом экране.', 'info'],
+                    ['Настройки Lampa', 'Выбор плеера, источников и другие системные параметры.', 'nativeSettings'],
+                    ['Обычная Lampa', 'Перейти на стандартную главную страницу Lampa.', 'nativeHome'],
+                    ['Сбросить настройки', 'Вернуть исходное оформление и параметры Cinema. История и списки сохранятся.', 'reset']
+                ]]
+            ];
+            function close(returnFocus) {
+                if (closed) return;
+                closed = true; editorClose = null; pane.remove();
+                if (returnFocus && ownsActive() && !destroyed) {
+                    if (layoutDirty) Lampa.Activity.replace({}, false);
+                    else Lampa.Controller.toggle('content');
+                }
+            }
+            function resume() { if (!destroyed && ownsActive()) openDashboard(); }
+            function activate(def) {
+                if (closed) return;
+                var key = def[2], values = def[3];
+                if (defaults.hasOwnProperty(key)) {
+                    var value = values ? values[(values.indexOf(Lampa.Storage.get(key, defaults[key])) + 1) % values.length] : !setting(key);
+                    Lampa.Storage.set(key, value);
+                    if (key === 'lc_rotation') restartCarousel();
+                    if (key === 'lc_recommend_personal') { changedTaste(); layoutDirty = true; }
+                    if (key === 'lc_save_search' && page === 'search') layoutDirty = true;
+                    if ((key === 'lc_finished_percent' || key === 'lc_min_seconds') && (page === 'home' || page === 'favorite')) layoutDirty = true;
+                    updateShell(true);
+                    paint(rows[dashboardRow], def);
+                    return;
+                }
+                close(false);
+                Lampa.Controller.toggle('content');
+                if (key === 'layout') openLayoutMenu();
+                else if (key === 'quick') openSettings();
+                else if (key === 'nativeSettings') Lampa.Controller.toggle('settings');
+                else if (key === 'nativeHome') Lampa.Activity.push({ component: 'main', title: 'Lampa', source: Lampa.Storage.field('source'), cinema_native: true, page: 1 });
+                else if (key === 'taste') Lampa.Activity.push({component: ID, title:'Рекомендации', cinema_page:'recommendations', page:1});
+                else if (key === 'reset') settingDialog('Сбросить настройки Cinema?', [{title:'Отмена'}, {title:'Сбросить', value:true}], function (choice) {
+                    if (choice.value) { resetCinema(); leaveLayout(); } else resume();
+                }, resume);
+                else if (key === 'info') settingDialog('Cinema Glass · ' + VERSION, [
+                    {title: page === 'home' ? (loading ? 'Главная загружается…' : 'Загрузка главной · ' + homeDuration + ' мс') : 'Замеры доступны на главной'},
+                    {title: page === 'home' ? 'Подборок на экране · ' + rowCount + '   /   Ошибок · ' + failedRows : 'Откройте настройки с главной страницы'},
+                    {title: 'Назад'}
+                ], resume, resume);
+            }
+            function paint(item, def) {
+                var key = def[2], values = def[3], label = '›';
+                if (values) {
+                    var value = Lampa.Storage.get(key, defaults[key]);
+                    if (values.indexOf(value) < 0) value = defaults[key];
+                    label = def[4] ? def[4][values.indexOf(value)] : value + (key === 'lc_finished_percent' ? '%' : ' с');
+                } else if (defaults.hasOwnProperty(key)) {
+                    label = setting(key) ? 'Вкл.' : 'Выкл.';
+                    item.toggleClass('is-on', setting(key));
+                }
+                item.find('.lc-dash-value').text(label);
+                item.attr('aria-label', def[0] + ' ' + label);
+            }
+            function draw() {
+                rows = []; list.empty();
+                tabs.forEach(function (tab, i) { tab.toggleClass('is-current', i === dashboardGroup); });
+                var group = groups[dashboardGroup];
+                pane.find('.lc-dash-heading').text(group[0]);
+                tip.text('Вправо или OK — открыть раздел');
+                group[1].forEach(function (def, index) {
+                    var item = $('<div class="lc-dash-option selector"><span>' + safe(def[0]) + '</span><strong class="lc-dash-value"></strong></div>');
+                    paint(item, def);
+                    item.on('hover:focus', function () { inside = true; dashboardRow = index; tip.text(def[1]); reveal(item, list); });
+                    item.on('hover:enter', function () { dashboardRow = index; activate(def); });
+                    rows.push(item); list.append(item);
+                });
+                Lampa.Controller.collectionSet(pane);
+            }
+            function reveal(item, box) {
+                var y = item[0].offsetTop, el = box[0];
+                if (y < el.scrollTop) el.scrollTop = y;
+                else if (y + item[0].offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = y + item[0].offsetHeight - el.clientHeight;
+            }
+            function move(target) { if (target && !closed) Navigator.focus(target[0]); }
+            function back() { if (inside) move(tabs[dashboardGroup]); else close(true); }
+            groups.forEach(function (group, index) {
+                var tab = $('<div class="lc-dash-tab selector">' + group[0] + '</div>');
+                tab.on('hover:focus', function () {
+                    inside = false; reveal(tab, menu);
+                    if (dashboardGroup !== index) { dashboardGroup = index; dashboardRow = 0; draw(); }
+                    else tip.text('Вправо или OK — открыть раздел');
+                });
+                tab.on('hover:enter', function () {
+                    if (index !== dashboardGroup) { dashboardGroup = index; dashboardRow = 0; draw(); }
+                    move(rows[dashboardRow]);
+                });
+                menu.append(tab); tabs.push(tab);
+            });
+            $('body').append(pane); editorClose = close;
+            pane.on('click', function (e) { if (e.target === pane[0]) close(true); });
+            Lampa.Controller.add('lc_dashboard', {
+                toggle: function () { draw(); Lampa.Controller.collectionFocus(tabs[dashboardGroup], pane); },
+                up: function () { move(inside ? rows[dashboardRow - 1] : tabs[dashboardGroup - 1]); },
+                down: function () { move(inside ? rows[dashboardRow + 1] : tabs[dashboardGroup + 1]); },
+                right: function () { if (!inside) move(rows[dashboardRow]); },
+                left: function () { if (inside) move(tabs[dashboardGroup]); },
+                back: back
+            });
+            Lampa.Controller.toggle('lc_dashboard');
+        }
         function openSettings() {
             stopTrailer();
             var items = [
@@ -150,7 +300,7 @@
                 else if (item.action === 'columns') settingDialog('Категорий в ряду', [3, 4, 5, 6].map(function (value) { return { title: String(value), value: value }; }), function (choice) { var c = layout(); c.category_columns = choice.value; Lampa.Storage.set('lc_layout', c); layoutDirty = true; openLayoutMenu(); }, openLayoutMenu);
                 else if (item.action === 'opacity') settingDialog('Прозрачность', [{ title: 'Меньше', value: 'low' }, { title: 'Средняя', value: 'medium' }, { title: 'Больше', value: 'high' }], function (choice) { Lampa.Storage.set('lc_glass_opacity', choice.value); updateShell(true); openLayoutMenu(); }, openLayoutMenu);
                 else if (item.action === 'reset') settingDialog('Сбросить настройки Cinema?', [{ title: 'Сбросить', value: true }, { title: 'Отмена', value: false }], function (choice) {
-                    if (choice.value) { Lampa.Storage.set('lc_layout', {}); Lampa.Storage.set('lc_glass_opacity', 'medium'); Lampa.Storage.set('lc_glass_blur', true); Lampa.Storage.set('lc_auto_start', true); Lampa.Storage.set('lc_hide_header', true); layoutDirty = true; updateShell(true); }
+                    if (choice.value) resetCinema();
                     openLayoutMenu();
                 }, openLayoutMenu);
             }, leaveLayout);

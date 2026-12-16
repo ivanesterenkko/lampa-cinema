@@ -50,14 +50,14 @@
                 function saved(key, fallback) { return storage && storage.get ? storage.get(key, fallback) : fallback; }
                 function list(type) { return favorite && favorite.get ? favorite.get({ type: type }) : []; }
                 function continues(type) { return favorite && favorite.continues ? favorite.continues(type) : []; }
-                return JSON.stringify({
-                    layout: saved('lc_layout', {}), feedback: saved('lc_recommend_feedback', {}),
+                return { catalog: JSON.stringify({
+                    profile: watchKey(), layout: saved('lc_layout', {}), feedback: saved('lc_recommend_feedback', {}),
                     personalized: saved('lc_recommend_personal', true), history: list('history'),
-                    likes: list('like'), bookmarks: list('book'), later: list('wath'),
+                    likes: list('like'), bookmarks: list('book'), later: list('wath') }), progress: JSON.stringify({
                     movie: continues('movie'), tv: continues('tv'), anime: continues('anime'),
                     timeline: timeline && timeline.filename ? saved(timeline.filename(), {}) : {},
                     watch: saved(watchKey(), {}), online: saved('online_watched_last', {}), completed: saved(creditsStorageKey(), {})
-                });
+                }) };
             } catch (ignore) { return null; }
         }
         html.find('.lc-hero__logo').on('error', function () { html.find('.lc-hero__logo').addClass('lc-hidden'); html.find('.lc-title').removeClass('lc-hidden'); });

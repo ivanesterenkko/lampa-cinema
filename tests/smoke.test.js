@@ -355,8 +355,8 @@ Lampa.Favorite = {
 var timelineReads = 0;
 Lampa.Storage = { get: function (name, fallback) { if (name === 'test_timeline') { timelineReads++; return { a: { card: 'tv_22', season: 2, episode: 3, percent: 40, time: 600, duration: 3600, updated: 10 }, b: { card: 'tv_22', season: 3, episode: 4, percent: 50, time: 1200, duration: 3600, updated: 20 }, c: { card: 'movie_23', percent: 100, time: 6000, duration: 6000, updated: 30 } }; } return fallback; } };
 Lampa.Timeline = { watched: function () { return 42; }, filename: function () { return 'test_timeline'; }, link: function (card) { return { card: (card.original_name ? 'tv_' : 'movie_') + card.id }; } };
-var originalGet = Lampa.Api.sources.tmdb.get;
-Lampa.Api.sources.tmdb.get = function (url, params, success) { if (url === 'tv/22/season/3/episode/4') success({ still_path: '/episode.jpg' }); else originalGet(url, params, success); };
+var stillRequests = 0, originalGet = Lampa.Api.sources.tmdb.get;
+Lampa.Api.sources.tmdb.get = function (url, params, success) { if (url === 'tv/22/season/3/episode/4') { stillRequests++; success({ still_path: '/episode.jpg' }); } else originalGet(url, params, success); };
 var personal = new components.lampa_cinema_home();
 active = personal.activity = { loader: function () {}, toggle: function () {} };
 personal.create();
@@ -379,6 +379,60 @@ assert.ok(watchDialog.items.some(function (item) {return item.action === 'watche
 historyCards[1].trigger('hover:long');
 assert.ok(watchDialog.items.some(function (item) {return item.title === 'Отметить просмотренным';}));
 assert.ok(watchDialog.items.some(function (item) {return item.action === 'forget';}));
+personal.start();
+historyCards[1].trigger('hover:focus');
+var historyParent = personal.render().children[0].find('.lc-content');
+var untouchedRow = historyParent.children[1], priorCalls = requests.length;
+function bindHistoryRow(row) {
+    if (!row.markup) return;
+    row.before = function (other) {
+        historyParent.children.splice(historyParent.children.indexOf(other), 1);
+        historyParent.children.splice(historyParent.children.indexOf(row), 0, other);
+    };
+    row.remove = function () { historyParent.children.splice(historyParent.children.indexOf(row), 1); };
+}
+var appendSection = historyParent.append;
+historyParent.append = function (row) { bindHistoryRow(row); return appendSection.call(this, row); };
+historyParent.children.forEach(bindHistoryRow);
+personal.pause();
+var storageRead = Lampa.Storage.get;
+Lampa.Storage.get = function (key, fallback) {
+    var data = storageRead(key, fallback);
+    if (key === 'test_timeline') data.film = {card:'movie_21',time:480,duration:600,percent:80,updated:200};
+    return data;
+};
+personal.start(); controls.toggle();
+var refreshedCards = historyParent.children[0].find('.lc-strip').children;
+assert.equal(requests.length, priorCalls, 'progress-only resume makes no catalogue requests');
+assert.equal(stillRequests, 1, 'episode art survives a progress refresh');
+assert.strictEqual(untouchedRow, historyParent.children[1], 'unrelated rows keep their DOM');
+assert.ok(refreshedCards[1].markup.indexOf('width:80%') >= 0);
+assert.strictEqual(lastCollectionFocus, refreshedCards[1], 'restore focus to the same film');
+var moviePercent = 80, episodePercent = 50;
+Lampa.Storage.get = function (key, fallback) {
+    var data = storageRead(key, fallback);
+    if (key === 'test_timeline') {
+        data.film = {card:'movie_21',time:moviePercent * 6,duration:600,percent:moviePercent,updated:201};
+        data.b.percent = episodePercent; data.b.time = episodePercent * 36;
+    }
+    return data;
+};
+personal.pause(); moviePercent = 100; episodePercent = 100; personal.start();
+assert.strictEqual(historyParent.children[0], untouchedRow, 'last completed title removes the row');
+controls.toggle();
+assert.strictEqual(lastCollectionFocus, untouchedRow.find('.lc-strip').children[1], 'focus falls back to the next visible row');
+personal.pause(); moviePercent = 45; personal.start();
+assert.ok(historyParent.children[0].markup.indexOf('Продолжить просмотр') >= 0);
+assert.strictEqual(historyParent.children[1], untouchedRow, 'returning row keeps its slot');
+assert.equal(requests.slice(priorCalls).filter(function (url) { return url !== 'tv/22'; }).length, 0);
+seriesHistory.last_episode_to_air = { season_number:3, episode_number:5 };
+personal.pause(); episodePercent = 99; personal.start();
+assert.ok(historyParent.children[0].find('.lc-strip').children[0].markup.indexOf('Сезон 3 · Серия 5') >= 0);
+assert.ok(historyParent.children.some(function (el) {return el.markup && el.markup.indexOf('Новые серии') >= 0;}));
+personal.pause(); episodePercent = 70; personal.start();
+assert.ok(!historyParent.children.some(function (el) {return el.markup && el.markup.indexOf('Новые серии') >= 0;}));
+delete seriesHistory.last_episode_to_air;
+Lampa.Storage.get = storageRead;
 delete Lampa.Select;
 personal.destroy();
 Lampa.Api.sources.tmdb.get = originalGet;
@@ -520,6 +574,24 @@ filterControls().children[0].trigger('hover:focus');
 filterControls().children[0].trigger('hover:enter');
 assert.equal(filterDialog.title, 'Год');
 assert.ok(filterDialog.items.every(function (item) { return item.value === '' || /^\d{4}$/.test(item.value); }), 'year menu contains only individual years');
+var catalogGet = Lampa.Api.sources.tmdb.get, slowFilters = [];
+Lampa.Api.sources.tmdb.get = function (url, params, success, failure) {
+    slowFilters.push({ params:params, success:success, failure:failure });
+};
+filterDialog.onSelect({ value: '2021' });
+filterControls().children[0].trigger('hover:enter');
+filterDialog.onSelect({ value: '2022' });
+assert.equal(slowFilters.length, 2, 'last selection starts a new request immediately');
+slowFilters[1].success({results:[{id:2222,title:'Latest result'}]});
+slowFilters[0].success({results:[{id:1111,title:'Stale result'}]});
+slowFilters[0].failure();
+var filterContent = filtered.render().children[0].find('.lc-content');
+var filterGrids = filterContent.children.filter(function (el) { return el.markup && el.markup.indexOf('lc-grid') >= 0; });
+assert.equal(filterGrids.length, 1, 'stale responses cannot append a grid');
+assert.ok(filterGrids[0].children[0].markup.indexOf('Latest result') >= 0);
+assert.ok(filterControls().children[0].markup.indexOf('2022') >= 0);
+Lampa.Api.sources.tmdb.get = catalogGet;
+filterControls().children[0].trigger('hover:enter');
 filterDialog.onSelect({ value: '2020' });
 assert.equal(browseRequests[browseRequests.length - 1].params.filter.primary_release_year, '2020');
 assert.ok(filterControls().children[0].markup.indexOf('2020') >= 0, 'selected year is visible');
@@ -902,7 +974,32 @@ var editorScreen = new components.lampa_cinema_home({ cinema_page: 'categories' 
 active = editorScreen.activity = { loader: function () {}, toggle: function () {} };
 editorScreen.create(); editorScreen.start();
 var settingsNav = editorScreen.render().children[0].find('.lc-nav__item').items[6];
-settingsNav.trigger('hover:enter');
+function dashboard() {
+    settingsNav.trigger('hover:enter');
+    assert.equal(toggles[toggles.length - 1], 'lc_dashboard');
+    controls.toggle();
+    return body.children[body.children.length - 1];
+}
+function legacyMenu() {
+    var panel = dashboard();
+    panel.find('.lc-dash-menu').children[0].trigger('hover:focus');
+    panel.find('.lc-dash-list').children[4].trigger('hover:enter');
+}
+var dash = dashboard(), dashTabs = dash.find('.lc-dash-menu'), optionsList = dash.find('.lc-dash-list');
+assert.strictEqual(lastCollectionFocus, dashTabs.children[0]);
+controls.right();
+assert.strictEqual(lastNavigationFocus, optionsList.children[0][0]);
+dashTabs.children[3].trigger('hover:focus');
+optionsList.children[0].trigger('hover:focus');
+optionsList.children[0].trigger('hover:enter');
+assert.equal(preferences.lc_finished_percent, 95);
+assert.equal(optionsList.children[0].find('.lc-dash-value').value, '95%');
+controls.back();
+assert.strictEqual(lastNavigationFocus, dashTabs.children[3][0]);
+dashTabs.children[0].trigger('hover:focus');
+controls.back();
+assert.equal(toggles[toggles.length - 1], 'content');
+legacyMenu();
 assert.ok(lastSelect.items.some(function (item) { return item.action === 'motion'; }), 'glass motion can be disabled');
 lastSelect.onSelect({ action: 'motion' });
 assert.equal(preferences.lc_glass_motion, false, 'motion preference is saved');
@@ -915,11 +1012,11 @@ assert.equal(lastSelect.title, 'О плагине Cinema');
 assert.equal(lastSelect.items[0].title, 'Версия ' + Lampa.Manifest.plugins.version);
 lastSelect.onBack();
 assert.equal(lastSelect.title, 'Меню Cinema', 'back returns from version information');
-settingsNav.trigger('hover:enter');
+legacyMenu();
 assert.ok(lastSelect.items.some(function (item) { return item.action === 'recommendations'; }), 'recommendations are available in the Cinema menu');
 lastSelect.onSelect({ action: 'recommendations' });
 assert.equal(pushed[pushed.length - 1].cinema_page, 'recommendations', 'menu opens recommendations');
-settingsNav.trigger('hover:enter');
+legacyMenu();
 lastSelect.onSelect({ action: 'layout' });
 lastSelect.onSelect({ action: 'rows' });
 var editor = body.children.filter(function (child) { return child.markup && child.markup.indexOf('lc-editor-layer') >= 0; }).pop();
@@ -941,6 +1038,15 @@ editorRows.children[0].children[2].trigger('hover:enter');
 assert.ok(preferences.lc_layout.rows_hidden.indexOf('movie/popular') < 0, 'visibility can be restored');
 controls.back();
 assert.equal(lastSelect.title, 'Настроить Cinema', 'back returns to the layout menu');
+preferences.lc_hero_trailers = false;
+preferences.lc_glass_motion = false;
+preferences.lc_search_history = ['keep'];
+lastSelect.onSelect({action:'reset'});
+lastSelect.onSelect({value:true});
+assert.equal(preferences.lc_finished_percent, 90);
+assert.equal(preferences.lc_hero_trailers, true);
+assert.equal(preferences.lc_glass_motion, true);
+assert.deepEqual(preferences.lc_search_history, ['keep']);
 editorScreen.destroy();
 
 var recCalls = [], favoriteReads = [];
@@ -971,6 +1077,22 @@ assert.equal(recHtml.find('.lc-title').value, 'Найденный сериал',
 recCalls.filter(function (call) { return !/\/recommendations$|\/images$/.test(call.url); }).forEach(function (call) { call.success({ results: [{ id: 99, title: 'Популярное', poster_path: '/99.jpg', backdrop_path: '/99-wide.jpg' }] }); });
 assert.notEqual(recHtml.find('.lc-title').value, 'Популярное', 'late popular results do not replace personalized banners');
 recScreen.destroy();
+recCalls = [];
+var partial = new components.lampa_cinema_home(), partialTimers = [];
+active = partial.activity = {loader:function () {}, toggle:function () {}};
+context.setTimeout = function (fn, delay) { if (delay === 12000) partialTimers.push(fn); else return originalTimeout(fn, delay); };
+partial.create();
+context.setTimeout = originalTimeout;
+recCalls.slice().forEach(function (call) {
+    if (call.url === 'movie/11/recommendations') call.success({results:[{id:91,title:'Surviving pick',poster_path:'/p',backdrop_path:'/b'}]});
+    else if (!/recommendations$/.test(call.url)) call.success({results:[]});
+});
+partialTimers.forEach(function (fn) { fn(); });
+var partialRows = partial.render().children[0].find('.lc-content').children;
+assert.ok(partialRows.some(function (el) {return el.markup && el.markup.indexOf('Рекомендуем вам') >= 0 &&
+    el.find('.lc-strip').children[0].markup.indexOf('Surviving pick') >= 0;}), 'keep successful recommendations after another request times out');
+partial.destroy();
+
 
 recCalls = []; favoriteReads = [];
 var genericRec = new components.lampa_cinema_home({ cinema_page: 'recommendations' });

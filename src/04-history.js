@@ -1,6 +1,11 @@
-    var WATCHED_RATIO = 0.90;
+    function cinemaNumber(name, fallback, allowed) {
+        var value = Number(Lampa.Storage && Lampa.Storage.get ? Lampa.Storage.get(name, fallback) : fallback);
+        return allowed.indexOf(value) >= 0 ? value : fallback;
+    }
+    function watchedPercent() { return cinemaNumber('lc_finished_percent', 90, [85, 90, 95, 100]); }
+    function minimumWatch() { return cinemaNumber('lc_min_seconds', 60, [15, 30, 60, 120]); }
     function reachedEnd(time, duration, percent) {
-        return +duration > 0 && +time > 0 ? +time >= +duration * WATCHED_RATIO : +percent >= 90;
+        return +duration > 0 && +time > 0 ? +time >= +duration * watchedPercent() / 100 : +percent >= watchedPercent();
     }
     function markWatched(card, watch) {
         var t = Lampa.Timeline, series = kind(card, 'movie') === 'tv';
@@ -209,9 +214,9 @@
             if (!t || !t.hash) return;
             function paint() {
                 row.find('.lc-watch-mark').remove();
-                var done = t.percent >= 100, left = Math.ceil((t.duration - t.time) / 60);
+                var done = t.percent >= 100 || reachedEnd(t.time, t.duration, t.percent), left = Math.ceil((t.duration - t.time) / 60);
                 row.toggleClass('lc-viewed', done);
-                if (done || (left > 0 && t.time >= 60)) {
+                if (done || (left > 0 && t.time >= minimumWatch())) {
                     var label = $('<div class="lc-watch-mark"></div>').text(done ? '✓ Просмотрено' : 'Продолжить · ' + left + ' мин');
                     var title = row.find('.torrent-serial__body,.torrent-file__title').first();
                     title.append(label);
@@ -263,7 +268,7 @@
                 var art = next.thumbnail || next.img;
                 if (art && !/img_broken/.test(art)) popup.append($('<img alt="">').attr('src', art));
                 popup.append($('<small></small>').text(caption)).append($('<strong></strong>').text(next.fname || next.title || 'Следующая серия'));
-                popup.append('<div class="lc-watch-count">Следующая серия через 10 с</div>');
+                popup.append('<div class="lc-watch-count">Следующая серия через ' + s.delay + ' с</div>');
                 accept.prepend('<svg class="lc-watch-ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9155" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="100 100"/></svg>');
             }
             function cancel() { s.cancelled = true; dismiss(); }
@@ -296,8 +301,8 @@
             dismiss();
             if (s && !s.duration && !s.meta.time && s.profile === watchKey() && !watchState()[s.key]) saveWatch(s.key, {brief: true});
             if (!s || !s.duration || s.profile !== watchKey() || s.meta.stop_recording) return;
-            if (s.current >= s.duration * WATCHED_RATIO) complete(s);
-            if (!s.done && s.current < 60 && !watchState()[s.key]) saveWatch(s.key, {brief: true});
+            if (s.current >= s.duration * s.threshold / 100) complete(s);
+            if (!s.done && s.current < minimumWatch() && !watchState()[s.key]) saveWatch(s.key, {brief: true});
             if (s.done && s.meta.handler) {
                 s.meta.percent = 100; s.meta.time = s.duration;
                 s.meta.handler(100, s.duration, s.duration);
@@ -369,14 +374,14 @@
             var meta = data.timeline, match = String(meta.card).match(/(?:^|_)(movie|tv)_\d+$/);
             if (!match) return;
             var segments = pending && pending.data === data ? pending.segments : data.segments;
-            var s = session = { key: meta.card, profile: watchKey(), type: match[1], meta: meta, card: data.card, season: meta.season, episode: meta.episode, segments: segments, seen: [] };
+            var s = session = { threshold: watchedPercent(), minimum: minimumWatch(), delay: cinemaNumber('lc_next_delay', 10, [5, 10, 15, 20]), key: meta.card, profile: watchKey(), type: match[1], meta: meta, card: data.card, season: meta.season, episode: meta.episode, segments: segments, seen: [] };
             var stack = Lampa.Activity && Lampa.Activity.all ? Lampa.Activity.all() : [];
             for (var i = stack.length - 1; i >= 0 && !s.card; i--) {
                 var card = stack[i] && (stack[i].card || stack[i].movie);
                 var linked = card && Lampa.Timeline.link(card, s.season, s.episode);
                 if (linked && linked.card === s.key) s.card = card;
             }
-            if (meta.time > 10 && meta.percent < 90 && Lampa.Storage.field && Lampa.Storage.field('player_timecode') !== 'again') {
+            if (meta.time > 10 && meta.percent < watchedPercent() && Lampa.Storage.field && Lampa.Storage.field('player_timecode') !== 'again') {
                 meta.time = Math.max(0, meta.time - 5);
             }
         });
@@ -388,20 +393,20 @@
             var media = typeof video.video === 'function' && video.video();
             if (media && (media.seeking || Math.abs(media.currentTime - current) > 2)) return;
             s.current = current; s.duration = duration;
-            if (!s.started && current >= 60 && !s.done) {
+            if (!s.started && current >= s.minimum && !s.done) {
                 s.started = true;
                 saveWatch(s.key, null);
                 if (creditsCompleted()[s.key]) setCreditsCompleted(s.key, false);
             }
             var seg = s.segments;
-            if (s.type === 'tv' && !s.offered && !s.done && !s.tail && current >= duration * WATCHED_RATIO &&
+            if (s.type === 'tv' && !s.offered && !s.done && !s.tail && current >= duration * s.threshold / 100 &&
                 !(seg && Array.isArray(seg.skip) && Math.abs(seg.duration_ms / 1000 - duration) <= 2 && seg.skip.some(function (entry) { return watchMarker(entry, duration) === 'tail'; }))) {
                 var manual = nextInPlaylist(s);
                 if (manual && prompt(s, 'Следующая серия', function () {
                     if (nextInPlaylist(s) === manual) { complete(s); Lampa.PlayerPlaylist.next(); }
                 })) s.offered = true;
             }
-            if (s.offered && current < duration * WATCHED_RATIO) dismiss();
+            if (s.offered && current < duration * s.threshold / 100) dismiss();
             if (!seg || !Array.isArray(seg.skip) || Math.abs(Number(seg.duration_ms) / 1000 - duration) > 2 || !(seg.duration_ms > 0)) return;
             var intro;
             seg.skip.forEach(function (m) {
@@ -434,9 +439,9 @@
                 s.counting = true; s.since = current; s.target = next;
             }
             if (!popup || s.target !== next || active() !== 'lc_watch') { dismiss(); s.cancelled = true; return; }
-            var left = Math.min(10, Math.max(0, 10 - (current - s.since)));
+            var left = Math.min(s.delay, Math.max(0, s.delay - (current - s.since)));
             popup.find('.lc-watch-count').text('Следующая серия через ' + Math.ceil(left) + ' с');
-            popup.find('.lc-watch-ring circle').attr('stroke-dasharray', left * 10 + ' 100');
+            popup.find('.lc-watch-ring circle').attr('stroke-dasharray', left * 100 / s.delay + ' 100');
             if (!left) setTimeout(advance, 0);
         });
     }
@@ -457,7 +462,7 @@
             info.progress = Math.min(100, 100 * info.time / info.duration);
             if (series) { info.season = record.season; info.episode = record.episode; }
         }
-        if (record && record.done && record.next && info.time < 60 && info.progress < 100 &&
+        if (record && record.done && record.next && info.time < minimumWatch() && info.progress < 100 &&
             +record.next.season === +info.season && +record.next.episode === +info.episode) {
             return { season: info.season, episode: info.episode, progress: 0, time: 0, duration: 0, next: true };
         }
@@ -465,7 +470,7 @@
             info.season = record.season; info.episode = record.episode; info.progress = 100;
         } else record = null;
         if (reachedEnd(info.time, info.duration, info.progress)) info.progress = 100;
-        if (info.progress < 100 && info.time < 60 && (info.time || info.duration || info.updated)) return null;
+        if (info.progress < 100 && info.time < minimumWatch() && (info.time || info.duration || info.updated)) return null;
         if (continueIsComplete(card, info, completed)) return null;
         if (!series || info.progress < 100) return info;
         var next = record && record.next || episodeAfter(showCache[id] && showCache[id].data || card, info);
