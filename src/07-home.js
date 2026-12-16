@@ -1,4 +1,4 @@
-        var warmTimer, warmImage, previewCardTimer, alignedStrip;
+        var warmTimer, warmImage, previewCardTimer, alignedStrip, lastCardAt;
         var tvScreen = tvDetailLayout();
         var navBar = html.find('.lc-nav'), navIndicator = html.find('.lc-nav__indicator');
         if (tvScreen) html.addClass('lc-tv-scroll');
@@ -13,11 +13,14 @@
             backdropRun++;
             pendingSlide = null;
             var run = runId;
+            var now = Date.now();
+            var repeating = lastCardAt !== undefined && now - lastCardAt <= 220;
+            lastCardAt = now;
             previewCardTimer = setTimeout(function () {
                 previewCardTimer = null;
                 if (destroyed || paused || run !== runId || last !== element || rowIndex < 0 || !ownsActive()) return;
                 setHero(card, type);
-            }, tvScreen ? 190 : 140);
+            }, tvScreen ? (repeating ? 160 : 70) : 140);
         }
         function warmNext() {
             clearTimeout(warmTimer);
@@ -422,7 +425,10 @@
             }
             if (wide && strip) alignedStrip = strip;
             if (card && page === 'home') queueCardPreview(element, card, type);
-            if (strip && strip[0] && element[0]) {
+            if (tvScreen && wide && strip && strip[0] && columnIndex === 0) {
+                // Vertical navigation always lands on the first card. No geometry reads needed.
+                strip[0].scrollLeft = 0;
+            } else if (strip && strip[0] && element[0]) {
                 var target = element[0];
                 var box = strip[0];
                 var left = target.offsetLeft - box.offsetLeft;

@@ -429,18 +429,36 @@ screen.destroy();
     var items = panel.children[0].find('.lc-strip').children;
     context.window.innerWidth = 1920; context.window.innerHeight = 1080;
     context.window.Image = function () {images.push(this);};
-    context.setTimeout = function (fn, delay) {timers.push({fn:fn,delay:delay}); return timers.length;};
+    context.setTimeout = function (fn, delay) {timers.push({fn:fn,delay:delay,due:now + delay}); return timers.length;};
     context.clearTimeout = function (id) {if (timers[id-1]) timers[id-1].cancelled = true;};
     Scroll.prototype.update = function () {updates++;};
     var section = {parentNode:panel[0],offsetTop:280};
     logos = [];
+    var previousDate = context.Date, now = 1000;
+    context.Date = {now:function () {return now;}};
+    var stripNode = panel.children[0].find('.lc-strip')[0];
+    stripNode.scrollLeft = 320;
     for (var i = 0; i < 10; i++) {
+        now += 60;
+        flush(now);
         items[i][0].parentNode = section;
         items[i].trigger('hover:focus');
         assert.equal(items[i].classes.focus,true);
+        assert.equal(timers[timers.length - 1].delay,i ? 160 : 70);
+        if (!i) assert.equal(stripNode.scrollLeft,0);
         if (i) assert.equal(items[i-1].classes.focus,false);
     }
-    function flush() {var pending = timers.slice(); pending.forEach(function (t) {if (!t.cancelled && !t.done && t.delay < 500) {t.done=true; t.fn();}});}
+    function flush(until) {
+        timers.slice().forEach(function (t) {
+            if (!t.cancelled && !t.done && t.delay < 500 && (until === undefined || t.due <= until)) {
+                t.done = true;
+                t.fn();
+            }
+        });
+    }
+    flush(now + 159);
+    assert.equal(images.length,0);
+    assert.equal(logos.length,0);
     flush();
     console.log('10 rapid moves: backdrops=' + images.length + ', logo requests=' + logos.length + ', outer updates=' + updates);
     assert.equal(images.length,1);
@@ -449,12 +467,17 @@ screen.destroy();
     assert.equal(updates,1);
     assert.equal(root.find('.lc-title').value,'Title 10');
     assert.ok(root.hasClass('lc-tv-scroll'));
+    var css = fs.readFileSync(path.join(__dirname, '../src/styles.css'), 'utf8');
+    assert.ok(css.indexOf('.lc.lc-tv-scroll:not(.lc-inner) .lc-content{scroll-behavior:auto}') > css.indexOf('scroll-behavior:smooth'));
     var other = panel.children.filter(function (section) {return section.markup.indexOf('lc-mood') >= 0;})[0].find('.lc-strip').children[0];
     other[0].parentNode = {parentNode:panel[0],offsetTop:620};
     other.trigger('hover:focus');
     assert.equal(panel[0].scrollTop,620,'changing rows still scrolls the inner panel');
     assert.equal(updates,1,'vertical moves do not reset outer scroll');
+    now += 500;
     items[2].trigger('hover:focus');
+    assert.equal(timers[timers.length - 1].delay,70,'single move after a pause');
+    if (previousDate) context.Date = previousDate; else delete context.Date;
     assert.equal(panel[0].scrollTop,280);
     items[2].trigger('hover:enter');
     assert.equal(pushed.pop().id,3,'OK opens the focused card before the preview delay');

@@ -1151,4 +1151,5 @@ body.lc-theme-active .empty__footer .simple-button.focus,.lc .lc-card.focus .lc-
 .lc-works{display:inline-flex;margin:.5em 0 1.5em}
 .lc.lc-tv-scroll .lc-card .lc-kind,.lc.lc-tv-scroll .lc-card .lc-rating,.lc.lc-tv-scroll .lc-card .lc-taste-badge{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .lc.lc-tv-scroll .lc-card.focus .lc-poster:after{animation:none!important;opacity:0!important}
-.lc.lc-tv-scroll .lc-strip .lc-card,.lc.lc-tv-scroll .lc-grid .lc-card{transition:none!important}
+.lc.lc-tv-scroll:not(.lc-inner) .lc-content{scroll-behavior:auto}
+.lc.lc-tv-scroll .lc-mood-card,.lc.lc-tv-scroll .lc-strip .lc-card,.lc.lc-tv-scroll .lc-grid .lc-card{transition:none!important}

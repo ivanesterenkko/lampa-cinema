@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.21.1';
+    var VERSION = '4.21.2';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -2066,7 +2066,8 @@
             ".lc-works{display:inline-flex;margin:.5em 0 1.5em}" +
             ".lc.lc-tv-scroll .lc-card .lc-kind,.lc.lc-tv-scroll .lc-card .lc-rating,.lc.lc-tv-scroll .lc-card .lc-taste-badge{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}" +
             ".lc.lc-tv-scroll .lc-card.focus .lc-poster:after{animation:none!important;opacity:0!important}" +
-            ".lc.lc-tv-scroll .lc-strip .lc-card,.lc.lc-tv-scroll .lc-grid .lc-card{transition:none!important}";
+            ".lc.lc-tv-scroll:not(.lc-inner) .lc-content{scroll-behavior:auto}" +
+            ".lc.lc-tv-scroll .lc-mood-card,.lc.lc-tv-scroll .lc-strip .lc-card,.lc.lc-tv-scroll .lc-grid .lc-card{transition:none!important}";
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -2484,7 +2485,7 @@
         });
         if (page !== 'home') { html.addClass('lc-inner'); html.find('.lc-hero').addClass('lc-hidden'); }
 
-        var warmTimer, warmImage, previewCardTimer, alignedStrip;
+        var warmTimer, warmImage, previewCardTimer, alignedStrip, lastCardAt;
         var tvScreen = tvDetailLayout();
         var navBar = html.find('.lc-nav'), navIndicator = html.find('.lc-nav__indicator');
         if (tvScreen) html.addClass('lc-tv-scroll');
@@ -2499,11 +2500,14 @@
             backdropRun++;
             pendingSlide = null;
             var run = runId;
+            var now = Date.now();
+            var repeating = lastCardAt !== undefined && now - lastCardAt <= 220;
+            lastCardAt = now;
             previewCardTimer = setTimeout(function () {
                 previewCardTimer = null;
                 if (destroyed || paused || run !== runId || last !== element || rowIndex < 0 || !ownsActive()) return;
                 setHero(card, type);
-            }, tvScreen ? 190 : 140);
+            }, tvScreen ? (repeating ? 160 : 70) : 140);
         }
         function warmNext() {
             clearTimeout(warmTimer);
@@ -2908,7 +2912,10 @@
             }
             if (wide && strip) alignedStrip = strip;
             if (card && page === 'home') queueCardPreview(element, card, type);
-            if (strip && strip[0] && element[0]) {
+            if (tvScreen && wide && strip && strip[0] && columnIndex === 0) {
+                // Vertical navigation always lands on the first card. No geometry reads needed.
+                strip[0].scrollLeft = 0;
+            } else if (strip && strip[0] && element[0]) {
                 var target = element[0];
                 var box = strip[0];
                 var left = target.offsetLeft - box.offsetLeft;
