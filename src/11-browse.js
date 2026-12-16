@@ -26,7 +26,7 @@
             browseTimers.forEach(function (timer) { clearTimeout(timer); });
             browseTimers = [];
         }
-        function browseRequest(path, params, success, failure) {
+        function browseRequest(path, params, success, failure, validate) {
             var run = browseRun, done = false;
             var timer = setTimeout(function () { complete(null); }, 12000);
             browseTimers.push(timer);
@@ -34,7 +34,7 @@
                 if (done || destroyed || run !== browseRun) return;
                 done = true;
                 clearTimeout(timer);
-                if (data && Array.isArray(data.results)) success(data);
+                if (data && (validate ? validate(data) : Array.isArray(data.results))) success(data);
                 else failure();
             }
             try { Lampa.Api.sources.tmdb.get(path, params, complete, function () { complete(null); }); }
@@ -175,7 +175,7 @@
             }, 250);
         }
 
-        var homeStartedAt, homeDuration;
+        var homeStartedAt, homeDuration, cacheHits = 0, catalogueCalls = 0;
         function finish() {
             hideHomeWait();
             loading = false;
@@ -221,6 +221,8 @@
             runId++;
             recommendRun++;
             homeStartedAt = Date.now();
+            cacheHits = catalogueCalls = 0;
+            var scope = setting('lc_cache') ? catalogueContext() : '', generation = cacheGeneration;
             progressSlots = [];
             var run = runId;
             var homeItems = ordered([{ title: 'Продолжить просмотр', path: '__continue' }].concat(ROWS), 'rows', rowId).filter(function (row) { return visibleIn('rows', rowId(row)); });
@@ -345,7 +347,9 @@
                     var parameters = { page: 1 };
                     if (row.masterpieces) parameters.filter = { 'vote_average.gte': '8.5', 'vote_count.gte': '200', sort_by: 'vote_average.desc' };
                     if (row.discover) parameters.filter = row.discover;
-                    Lampa.Api.sources.tmdb.get(row.discover ? 'discover/movie' : row.path, parameters, function (data) {
+                    var slot = catalogueSlot(row.path);
+                    var cached = scope && readCatalogue(slot, scope);
+                    var render = function (data) {
                         if (settled || run !== runId || destroyed) return;
                         (data && data.results || []).forEach(function (card) {
                             if (!card || !card.backdrop_path || !Array.isArray(card.genre_ids)) return;
@@ -355,9 +359,15 @@
                             });
                         });
                         complete(data);
-                    }, function () {
-                        complete(null);
-                    });
+                    };
+                    if (cached) { cacheHits++; render(cached); return; }
+                    catalogueCalls++;
+                    Lampa.Api.sources.tmdb.get(row.discover ? 'discover/movie' : row.path, parameters, function (data) {
+                        if (settled || run !== runId || destroyed) return;
+                        if (!data || !Array.isArray(data.results)) { complete(null); return; }
+                        if (scope && generation === cacheGeneration) saveCatalogue(slot, scope, data);
+                        render(data);
+                    }, function () { complete(null); });
                 } catch (error) {
                     if (settled) throw error;
                     if (row.path === '__recommend') {
@@ -383,7 +393,7 @@
             });
         });
         button.on('hover:enter', heroSources);
-        heroKeys[1].on('hover:enter', function () { openCard(current, currentType); });
+        heroKeys[1].on('hover:enter', function () { openSelection(current, currentType); });
         heroKeys[2].on('hover:enter', function () {
             toggleWatchlist(current);
         });

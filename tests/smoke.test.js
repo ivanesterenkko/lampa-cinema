@@ -290,7 +290,12 @@ assert.equal(html.find('.lc-title').value, 'Second film', 'right moves the featu
 controls.left();
 assert.equal(html.find('.lc-title').value, 'Test film', 'left returns to the previous featured title');
 heroTimers.shift()();
-var heroLoads = [];
+var heroLoads = [], warmLoads = [];
+var originalHeroTimer = context.setTimeout;
+context.setTimeout = function (fn, delay) {
+    if (delay === 1400) { warmLoads.push(fn); return 42; }
+    return originalHeroTimer(fn, delay);
+};
 context.window.Image = function () { heroLoads.push(this); };
 html.find('.lc-hero-save').trigger('hover:focus'); controls.right(); html.find('.lc-hero-play').trigger('hover:focus');
 assert.equal(html.find('.lc-title').value, 'Test film', 'keep the visible title until its replacement has loaded');
@@ -311,11 +316,101 @@ heroTimers.shift()();
 assert.ok(/backdrop.jpg/.test(html.find('.lc-hero__image').styles['background-image']));
 assert.equal(html.find('.lc-hero__next').hasClass('is-visible'), false);
 assert.equal(html.find('.lc-title').value, 'Test film');
+assert.ok(warmLoads.length);
+warmLoads.pop()();
+assert.ok(/backdrop2.jpg/.test(heroLoads.pop().src), 'only the next banner is prefetched');
 delete context.window.Image;
 context.setTimeout = originalTimeout;
 assert.equal(typeof controls.down, 'function');
 assert.equal(typeof controls.back, 'function');
 screen.destroy();
+(function testCatalogueAndGuide() {
+    var stored = {}, profile = 'one', clock = 1234567, oldSelect = Lampa.Select, dialog, reqs = [];
+    context.window.localStorage = {
+        setItem:function (key,value) { stored[key] = value; }, getItem:function (key) { return stored[key]; },
+        removeItem:function (key) { delete stored[key]; }
+    };
+    context.Date = {now:function () {return clock;}};
+    Lampa.Storage = { get:function (key,value) {return value;}, field:function () {return '';} };
+    Lampa.Timeline = {filename:function () {return profile;}};
+    function launch(opts) {
+        var c = new components.lampa_cinema_home(opts);
+        active = c.activity = {loader:function () {}, toggle:function () {}};
+        c.create(); c.start();
+        return c;
+    }
+    function visit(count) {
+        var previous = requests.length, home = launch();
+        assert.equal(requests.length - previous, count, 'public catalogue calls');
+        var rows = home.render().children[0].find('.lc-content').children;
+        assert.equal(rows.length,10);
+        var mood = rows.filter(function (row) {return row.markup.indexOf('lc-mood') >= 0;})[0];
+        var surprise = mood.find('.lc-strip').children[6];
+        surprise.trigger('hover:enter');
+        var first = pushed.pop();
+        assert.equal(first.cinema_page,'guide');
+        surprise.trigger('hover:enter');
+        assert.notEqual(pushed.pop().cinema_card.id,first.cinema_card.id);
+        home.destroy();
+    }
+    visit(9); visit(0);
+    assert.equal(Object.keys(stored).length,9);
+    stored[Object.keys(stored)[0]] = 'broken';
+    visit(1);
+    clock += 300001; visit(9);
+    profile = 'two'; visit(9);
+    context.window.localStorage.setItem = function () {throw new Error('full');};
+    clock += 300001; visit(9);
+    delete context.window.localStorage; delete context.Date;
+    var oldApi = Lampa.Api.sources.tmdb.get;
+    Lampa.Api.sources.tmdb.get = function (path, params, ok, fail) {reqs.push({path:path,params:params,ok:ok,fail:fail});};
+    Lampa.Select = {show:function (d) {dialog = d;}};
+    var guide = launch({cinema_page:'guide',cinema_type:'tv',cinema_card:{id:123,name:'Guide'}});
+    var page = guide.render().children[0].find('.lc-content');
+    assert.equal(reqs[0].path,'tv/123');
+    reqs[0].ok({id:123,name:'Guide',overview:'<TV>',seasons:[{season_number:1},{season_number:2}]});
+    assert.ok(page.children[0].markup.indexOf('&lt;TV&gt;') >= 0);
+    assert.equal(reqs[1].path,'tv/123/season/1');
+    page.children[1].children[0].trigger('hover:enter');
+    dialog.onSelect({value:2});
+    assert.equal(reqs[2].path,'tv/123/season/2');
+    reqs[2].ok({season_number:2,episodes:[{episode_number:1,name:'Correct season'}]});
+    reqs[1].ok({season_number:1,episodes:[{episode_number:1,name:'Stale season'}]});
+    assert.ok(page.children[2].children[0].markup.indexOf('Correct season') >= 0);
+    page.children[2].children[0].trigger('hover:enter');
+    dialog.onSelect({action:'full'});
+    assert.equal(pushed.pop().component,'full');
+    guide.destroy();
+    var film = launch({cinema_page:'guide',cinema_type:'movie',cinema_card:{id:25,title:'Film'}});
+    reqs.pop().fail();
+    film.render().children[0].find('.lc-content').children[1].children[0].trigger('hover:enter');
+    reqs.pop().ok({id:25,title:'Film',runtime:99,credits:{cast:[{name:'One'}]}});
+    assert.ok(film.render().children[0].find('.lc-content').children[0].markup.indexOf('99 мин') >= 0);
+    film.destroy();
+    reqs = [];
+    var find = launch({cinema_page:'search',cinema_query:'bynthcntkkfh'});
+    reqs[0].ok({results:[]});
+    assert.equal(decodeURIComponent(reqs[1].params.query),'интерстеллар');
+    reqs[1].ok({results:[]});
+    assert.equal(reqs.length,2,'only one layout correction');
+    var panel = find.render().children[0].find('.lc-content');
+    panel.find('.lc-search-input').val('Nolan').trigger('input');
+    reqs[2].ok({results:[{name:'Nolan',media_type:'person',known_for:[{id:1,title:'Film',media_type:'movie'}]}]});
+    assert.ok(panel.find('.lc-search-results').children[0].children[0].markup.indexOf('Film') >= 0);
+    panel.find('.lc-search-input').val('Director').trigger('input');
+    reqs[3].ok({results:[{id:7,name:'Director',media_type:'person',known_for:[]}]});
+    panel.find('.lc-search-results').children[0].trigger('hover:enter');
+    var people = launch(pushed.pop());
+    assert.equal(reqs[4].path, 'person/7/combined_credits');
+    var work = {id:5,media_type:'movie',title:'Directed',job:'Director'};
+    reqs[4].ok({cast:[work],crew:[work,{id:6,media_type:'movie',title:'Other',job:'Producer'}]});
+    var personGrid = people.render().children[0].find('.lc-content').children[1];
+    assert.equal(personGrid.children.length, 1, 'filmography removes duplicates and unrelated jobs');
+    people.destroy(); find.destroy();
+    Lampa.Api.sources.tmdb.get = oldApi;
+    Lampa.Select = oldSelect;
+    delete Lampa.Storage; delete Lampa.Timeline;
+})();
 var snapshotHistory = [];
 var snapshotClock = 1000000;
 context.Date = { now: function () { return snapshotClock; } };
@@ -987,6 +1082,19 @@ function legacyMenu() {
 }
 var dash = dashboard(), dashTabs = dash.find('.lc-dash-menu'), optionsList = dash.find('.lc-dash-list');
 assert.strictEqual(lastCollectionFocus, dashTabs.children[0]);
+dashTabs.children[4].trigger('hover:focus');
+optionsList.children[2].trigger('hover:enter');
+assert.equal(preferences.lc_warm,false);
+assert.equal(preferences.lc_glass_blur,false);
+assert.equal(preferences.lc_cache,true);
+optionsList.children[3].trigger('hover:enter');
+assert.equal(preferences.lc_warm,true);
+dashTabs.children[1].trigger('hover:focus');
+optionsList.children[3].trigger('hover:enter');
+assert.equal(preferences.lc_guide,true);
+optionsList.children[4].trigger('hover:enter');
+assert.equal(preferences.lc_adaptive_light,true);
+dashTabs.children[0].trigger('hover:focus');
 controls.right();
 assert.strictEqual(lastNavigationFocus, optionsList.children[0][0]);
 dashTabs.children[3].trigger('hover:focus');

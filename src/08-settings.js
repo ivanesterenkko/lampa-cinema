@@ -6,6 +6,7 @@
             $('body').toggleClass('lc-motion-off', !!active && !setting('lc_glass_motion'));
             var opacity = Lampa.Storage.get('lc_glass_opacity', 'medium');
             $('body').toggleClass('lc-glass-low', active && opacity === 'low').toggleClass('lc-glass-high', active && opacity === 'high');
+            html.toggleClass('lc-light', !!active && setting('lc_glass_blur') && Lampa.Storage.get('lc_adaptive_light', false) === true);
             if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update();
         }
         var dashboardGroup = 0, dashboardRow = 0;
@@ -13,7 +14,7 @@
             lc_auto_start: true, lc_hide_header: true, lc_glass_blur: true, lc_glass_opacity: 'medium',
             lc_glass_motion: true, lc_hero_trailers: true, lc_preview_delay: 7, lc_rotation: 8,
             lc_finished_percent: 90, lc_min_seconds: 60, lc_next_delay: 10,
-            lc_recommend_personal: true, lc_save_search: true
+            lc_recommend_personal: true, lc_save_search: true, lc_cache: true, lc_warm: true, lc_adaptive_light: false, lc_guide: false
         };
         function resetCinema() {
             Object.keys(defaults).forEach(function (key) { Lampa.Storage.set(key, defaults[key]); });
@@ -38,7 +39,9 @@
                 ['Оформление', [
                     ['Размытие стекла', 'Отключите размытие, если телевизор замедляется при прокрутке.', 'lc_glass_blur'],
                     ['Прозрачность', 'Изменяет прозрачность стеклянных поверхностей.', 'lc_glass_opacity', ['low','medium','high'], ['Меньше','Средняя','Больше']],
-                    ['Анимация стекла', 'Отключите для более спокойных переходов.', 'lc_glass_motion']
+                    ['Анимация стекла', 'Отключите для более спокойных переходов.', 'lc_glass_motion'],
+                    ['Открывать киногид', 'OK на фильме или сериале откроет киногид. Карточка Lampa останется доступна внутри.', 'lc_guide'],
+                    ['Свет от баннера', 'Добавляет мягкий отблеск фонового изображения. Работает с размытием стекла.', 'lc_adaptive_light']
                 ]],
                 ['Главная', [
                     ['Смена баннера', 'Интервал автоматической смены фильмов. Вручную можно листать в любом режиме.', 'lc_rotation', [0,8,12,20], ['Вручную','8 с','12 с','20 с']],
@@ -51,6 +54,13 @@
                     ['Считать просмотренным', 'Порог по позиции плеера. Реальные метки титров и ручная отметка учитываются отдельно.', 'lc_finished_percent', [85,90,95,100]],
                     ['Добавить в продолжение', 'Минимальное время просмотра при известной позиции. Для ViMu нужен ответ плеера.', 'lc_min_seconds', [15,30,60,120]],
                     ['До следующей серии', 'Обратный отсчёт во встроенном плеере при наличии метки титров и следующей серии.', 'lc_next_delay', [5,10,15,20]]
+                ]],
+                ['Скорость', [
+                    ['Кеш каталога', 'Хранить общие подборки пять минут. История и списки загружаются отдельно.', 'lc_cache'],
+                    ['Следующий баннер', 'Заранее загрузить один следующий фон при автоматической смене.', 'lc_warm'],
+                    ['Быстрый режим', 'Отключить размытие, анимацию, свет, трейлеры и предзагрузку. Включить кеш.', 'fast'],
+                    ['Обычный режим', 'Вернуть стандартные параметры эффектов и загрузки.', 'normal'],
+                    ['Очистить кеш', 'Удалить сохранённые подборки Cinema. Списки и история сохранятся.', 'clearCache']
                 ]],
                 ['Система', [
                     ['Диагностика', 'Время последней загрузки главной, число рядов и ошибки на этом экране.', 'info'],
@@ -71,10 +81,25 @@
             function activate(def) {
                 if (closed) return;
                 var key = def[2], values = def[3];
+                if (key === 'fast' || key === 'normal' || key === 'clearCache') {
+                    if (key === 'clearCache') {
+                        clearCatalogue();
+                        tip.text('Кеш каталога очищен.');
+                    } else {
+                        ['lc_glass_blur','lc_glass_motion','lc_hero_trailers','lc_adaptive_light','lc_warm','lc_cache'].forEach(function (name) {
+                            Lampa.Storage.set(name, key === 'fast' ? name === 'lc_cache' : defaults[name]);
+                        });
+                        updateShell(true);
+                        rows.forEach(function (node, i) { paint(node, groups[dashboardGroup][1][i]); });
+                        tip.text('Режим применён.');
+                    }
+                    return;
+                }
                 if (defaults.hasOwnProperty(key)) {
-                    var value = values ? values[(values.indexOf(Lampa.Storage.get(key, defaults[key])) + 1) % values.length] : !setting(key);
+                    var value = values ? values[(values.indexOf(Lampa.Storage.get(key, defaults[key])) + 1) % values.length] : !Lampa.Storage.get(key, defaults[key]);
                     Lampa.Storage.set(key, value);
                     if (key === 'lc_rotation') restartCarousel();
+                    if (key === 'lc_cache' && !value) clearCatalogue();
                     if (key === 'lc_recommend_personal') { changedTaste(); layoutDirty = true; }
                     if (key === 'lc_save_search' && page === 'search') layoutDirty = true;
                     if ((key === 'lc_finished_percent' || key === 'lc_min_seconds') && (page === 'home' || page === 'favorite')) layoutDirty = true;
@@ -95,6 +120,7 @@
                 else if (key === 'info') settingDialog('Cinema Glass · ' + VERSION, [
                     {title: page === 'home' ? (loading ? 'Главная загружается…' : 'Загрузка главной · ' + homeDuration + ' мс') : 'Замеры доступны на главной'},
                     {title: page === 'home' ? 'Подборок на экране · ' + rowCount + '   /   Ошибок · ' + failedRows : 'Откройте настройки с главной страницы'},
+                    {title: page === 'home' ? 'Кеш · ' + cacheHits + '   /   Запросы общих подборок · ' + catalogueCalls : 'Кеш общих подборок · ' + (setting('lc_cache') ? 'вкл.' : 'выкл.')},
                     {title: 'Назад'}
                 ], resume, resume);
             }
@@ -105,8 +131,9 @@
                     if (values.indexOf(value) < 0) value = defaults[key];
                     label = def[4] ? def[4][values.indexOf(value)] : value + (key === 'lc_finished_percent' ? '%' : ' с');
                 } else if (defaults.hasOwnProperty(key)) {
-                    label = setting(key) ? 'Вкл.' : 'Выкл.';
-                    item.toggleClass('is-on', setting(key));
+                    var enabled = Lampa.Storage.get(key, defaults[key]) === true;
+                    label = enabled ? 'Вкл.' : 'Выкл.';
+                    item.toggleClass('is-on', enabled);
                 }
                 item.find('.lc-dash-value').text(label);
                 item.attr('aria-label', def[0] + ' ' + label);

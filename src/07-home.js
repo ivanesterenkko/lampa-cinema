@@ -1,3 +1,18 @@
+        var warmTimer, warmImage;
+        function warmNext() {
+            clearTimeout(warmTimer);
+            if (!window.Image || !setting('lc_warm') || featured.length < 2 || rowIndex !== -1 ||
+                !cinemaNumber('lc_rotation', 8, [0,8,12,20])) return;
+            warmTimer = setTimeout(function () {
+                if (destroyed || paused || editorClose || document.hidden || !setting('lc_warm') || !ownsActive() || rowIndex !== -1 || featured.length < 2) return;
+                var path = featured[(featuredIndex + 1) % featured.length].backdrop_path;
+                if (!path) return;
+                var url = image(path, 'w1280');
+                if (warmImage && warmImage.src === url) return;
+                warmImage = new window.Image();
+                warmImage.src = url;
+            }, 1400);
+        }
         function setHero(card, type, direction) {
             stopTrailer();
             var backdrop = image(card.backdrop_path || card.background_image || card.poster_path || card.img, 'w1280');
@@ -22,6 +37,7 @@
                 var animate = currentBackdrop && setting('lc_glass_motion') &&
                     !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
                 currentBackdrop = backdrop;
+                if (html[0].style && html[0].style.setProperty) html[0].style.setProperty('--lc-light-image', url);
                 if (finishSlide) {
                     clearTimeout(backdropTimer);
                     finishSlide();
@@ -206,6 +222,9 @@
                 { title: 'Похожие', action: 'similar' },
                 { title: 'Не интересно', action: 'hide' }
             ];
+            if (/^\d+$/.test(String(card.id)) && /^(tmdb|cub)$/.test(card.source || 'tmdb')) {
+                options.splice(2, 0, {title:kind(card, type) === 'tv' ? 'Киногид · сезоны и серии' : 'Киногид · о фильме', action:'guide'});
+            }
             if (watch && (kind(card, type) !== 'tv' || +watch.episode > 0)) {
                 options.splice(2, 0, {title: +watch.episode > 0 ? 'Отметить серию просмотренной · С' + Number(watch.season) + ' Э' + Number(watch.episode) : 'Отметить просмотренным', action:'watched'});
             }
@@ -222,6 +241,7 @@
                 if (destroyed || paused) return;
                 var medium = kind(card, type), act = choice.action;
                 if (act === 'play') return watch ? resumeCard(card, watch) : openSources(card, medium);
+                if (act === 'guide') return openGuide(card, medium, watch);
                 if (act === 'details') return openCard(card, medium);
                 if (act === 'similar') return openCollection({title:'Похожие на «' + (card.title || card.name) + '»', path:medium + '/' + card.id + '/similar', type:medium});
                 if (act === 'later' && fav) {
@@ -316,6 +336,7 @@
         function showFeatured(index, direction) {
             if (!featured.length) return;
             featuredIndex = (index + featured.length) % featured.length;
+            warmNext();
             setHero(featured[featuredIndex], 'movie', direction);
             var dots = '<span>‹ &nbsp;</span>';
             var i;
@@ -377,7 +398,7 @@
                 else if (left + target.offsetWidth > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = left + target.offsetWidth - box.clientWidth + 35;
             }
             if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && rowIndex !== searchHistoryRow && rowIndex !== searchHistoryClearRow && window.innerWidth > 600) scroll.update(html, false);
-            else if (wideHome()) scroll.update(html, false);
+            else if (wideHome() || (page === 'guide' && rowIndex === 0)) scroll.update(html, false);
             else scroll.update(element, true);
         }
 
@@ -431,6 +452,7 @@
                 var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
                 var item = $(markup);
                 item.cinemaKey = recommendationKey(card);
+                if (page === 'home' && !watch && !options.upcoming) item.cinemaPick = card;
                 if (watch && watch.next) item.find('.lc-poster').append('<span class="lc-episode-tag">Следующая серия</span>');
                 if (watch && watch.season != null && watch.episode != null && /^\d+$/.test(String(card.id)) && (!card.source || card.source === 'tmdb' || card.source === 'cub')) {
                     episodeArtwork(item, 'tv/' + card.id + '/season/' + watch.season + '/episode/' + watch.episode);
@@ -442,7 +464,7 @@
                 bindQuick(item, card, type, watch);
                 navigationRow.push(item);
                 item.on('hover:focus', function () { rowIndex = navigationRows.indexOf(navigationRow); columnIndex = column; focus(item, card, type, strip); });
-                item.on('hover:enter', function () { if (watch) resumeCard(card, watch); else openCard(card, type); });
+                item.on('hover:enter', function () { if (watch) resumeCard(card, watch); else openSelection(card, type); });
                 strip.append(item);
             });
             if (options.row || options.personal) {
@@ -460,6 +482,29 @@
             if (!current) setHero(valid[0], type);
         }
 
+        var lastPick;
+        function surprise() {
+            var pool = [], used = {}, hidden = recommendationFeedback().hidden;
+            if (setting('lc_recommend_personal') && Lampa.Favorite && Lampa.Favorite.get) {
+                try { (Lampa.Favorite.get({type:'history'}) || []).forEach(function (c) { if (c) used[recommendationKey(c)] = true; }); }
+                catch (ignore) {}
+            }
+            navigationRows.forEach(function (row) {
+                row.forEach(function (node) {
+                    var c = node.cinemaPick, key = node.cinemaKey;
+                    if (!c || used[key] || hidden.indexOf(key) >= 0 || !/^\d+$/.test(String(c.id)) || !/^(tmdb|cub)$/.test(c.source || 'tmdb')) return;
+                    used[key] = true; pool.push(c);
+                });
+            });
+            if (pool.length > 1) pool = pool.filter(function (c) { return recommendationKey(c) !== lastPick; });
+            if (!pool.length) {
+                if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Нет новых вариантов в подборках');
+                return;
+            }
+            var pick = pool[Math.floor(Math.random() * pool.length)];
+            lastPick = recommendationKey(pick);
+            openGuide(pick, kind(pick,'movie'));
+        }
         function addMood() {
             var moods = ['Комедии', 'Приключения', 'Мелодрамы', 'Фантастика', 'Детективы', 'Ужасы'];
             var section = $('<section class="lc-row lc-mood"><div class="lc-row__title">Выберите настроение</div><div class="lc-strip"></div></section>');
@@ -475,6 +520,10 @@
                 item.on('hover:enter', function () { Lampa.Activity.push({ component: ID, title: genre.title, cinema_page: 'browse', cinema_mixed: true, cinema_genre_movie: genre.movie || '', cinema_genre_tv: genre.tv || '', page: 1 }); });
                 strip.append(item);
             });
+            var random = $('<div class="lc-mood-card selector" style="--lc-mood-color:111,117,208"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg><span>Удиви меня</span></div>');
+            random.on('hover:focus', function () { rowIndex = navigationRows.indexOf(row); columnIndex = row.length - 1; focus(random,null,'movie',strip); });
+            random.on('hover:enter', surprise);
+            row.push(random); strip.append(random);
             content.append(section);
         }
 

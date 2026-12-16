@@ -1,3 +1,12 @@
+        function alternateKeys(text) {
+            var a = "qwertyuiop[]asdfghjkl;'zxcvbnm,.", b = 'йцукенгшщзхъфывапролджэячсмитьбю';
+            if (text.length < 4 || !/^[a-zа-яё\s]+$/i.test(text) || (/[а-яё]/i.test(text) && /[a-z]/i.test(text))) return '';
+            var from = /[a-z]/i.test(text) ? a : b, to = from === a ? b : a;
+            return text.toLowerCase().split('').map(function (letter) {
+                var i = from.indexOf(letter);
+                return i < 0 ? letter : to.charAt(i);
+            }).join('');
+        }
         function showSearch() {
             if (cancelVoice) cancelVoice(true);
             content.empty(); navigationRows = []; last = false;
@@ -12,10 +21,10 @@
             history = history.filter(function (entry) { return typeof entry === 'string' && entry.length; }).slice(0, 8);
             function saveHistory(value) {
                 value = String(value || '').trim().slice(0, 100);
-                if (!value || !Lampa.Storage || !setting('lc_save_search')) return;
+                if (!value || !Lampa.Storage || !Lampa.Storage.set || !setting('lc_save_search')) return;
                 history = history.filter(function (item) { return item.toLowerCase() !== value.toLowerCase(); });
                 history.unshift(value); history = history.slice(0, 8);
-                Lampa.Storage.set('lc_search_history', history);
+                try { Lampa.Storage.set('lc_search_history', history); } catch (ignore) { /* Opening results still works if storage is full. */ }
             }
             function refreshFocus() {
                 if (!ownsActive() || !Lampa.Controller || !Lampa.Controller.collectionSet) return;
@@ -51,16 +60,43 @@
                 navigationRows.splice(resultStart); results.empty();
                 if (!query.trim()) { status.text('Введите название фильма или сериала.'); refreshFocus(); return; }
                 status.text('Ищем…');
-                var token = searchRun, requested = query.trim();
+                var token = searchRun, requested = query.trim(), corrected = false;
                 function requestPage(number, previousFocus) {
                     if (destroyed || token !== searchRun) return;
                     try {
                         browseRequest('search/multi', { page: number, query: encodeURIComponent(requested) }, function (data) {
                             if (destroyed || token !== searchRun) return;
                             var cards = (data && data.results || []).filter(function (card) { return card && card.id && (card.media_type === 'movie' || card.media_type === 'tv'); });
-                            status.text(cards.length || number > 1 ? 'Результаты поиска' : 'Ничего не найдено. Попробуйте другое название.');
+                            var person = (data.results || []).filter(function (p) {
+                                return p && p.media_type === 'person' && p.name && (p.id || (Array.isArray(p.known_for) && p.known_for.length));
+                            })[0];
+                            var personFirst = person && (data.results[0] === person || !cards.length);
+                            if (personFirst) {
+                                var ids = {};
+                                cards = (Array.isArray(person.known_for) ? person.known_for : []).concat(cards).filter(function (film) {
+                                    if (!film || !film.id || !/^(movie|tv)$/.test(film.media_type)) return false;
+                                    var id = recommendationKey(film);
+                                    if (ids[id]) return false;
+                                    ids[id] = true; return true;
+                                });
+                            }
+                            if (!cards.length && !personFirst && number === 1 && !corrected) {
+                                var alternative = alternateKeys(requested);
+                                if (alternative && alternative !== requested) {
+                                    corrected = true; requested = alternative; requestPage(1); return;
+                                }
+                            }
+                            var label = personFirst ? 'Известные работы · ' + person.name : 'Результаты поиска';
+                            status.text(cards.length || personFirst || number > 1 ? (corrected ? 'Другая раскладка · ' + requested : label) : 'Ничего не найдено. Попробуйте другое название.');
                             var tastes = object.cinema_taste && cards.length ? tasteIndex() : null;
                             if (object.cinema_taste) cards.forEach(function (card) { card._lc_reason = tasteMarked(card, tastes) ? '✓ Нравится' : 'Нажмите OK, если нравится'; });
+                            if (number === 1 && personFirst && person.id && !object.cinema_taste) {
+                                var works = $('<div class="lc-tool selector lc-works">' + safe(person.name) + ' · Фильмография</div>');
+                                var worksRow = navigationRows.length;
+                                navigationRows.push([works]); results.append(works);
+                                works.on('hover:focus', function () { rowIndex = worksRow; columnIndex = 0; focus(works); });
+                                works.on('hover:enter', function () { saveHistory(requested); personPage(person); });
+                            }
                             var firstNewRow = navigationRows.length;
                             if (cards.length) addGrid(cards, 'movie', results, function () { saveHistory(requested); }, 3, null, object.cinema_taste ? toggleTaste : null, tastes);
                             if (previousFocus && last === previousFocus && navigationRows[firstNewRow] && navigationRows[firstNewRow][0]) last = navigationRows[firstNewRow][0];

@@ -18,7 +18,7 @@
                 var item = $('<div class="lc-card selector"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes) + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(String(date).slice(0, 4)) + '</div>' + (card._lc_reason ? '<div class="lc-rec-reason">' + safe(card._lc_reason) + '</div>' : '') + '</div>');
                 row.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item); });
-                item.on('hover:enter', function () { if (onOpen) onOpen(); if (onPick) onPick(card, item); else openCard(card, type); });
+                item.on('hover:enter', function () { if (onOpen) onOpen(); if (onPick) onPick(card, item); else openSelection(card, type); });
                 if (!onLong && !onPick) bindQuick(item, card, type);
                 if (onLong) {
                     item.on('hover:long', function () { onLong(card); });
@@ -135,6 +135,13 @@
                 seeds = marked.length && watched.length ? marked.slice(0, 2).concat(watched.slice(0, 2)) : seeds.slice(0, 4);
             }
             feedback.hidden.forEach(function (id) { if (typeof id === 'string') seen[id] = true; });
+            var interests = {};
+            Object.keys(seedMap).forEach(function (key) {
+                var seed = seedMap[key], genres = seed.card.genre_ids;
+                if (Array.isArray(genres)) genres.forEach(function (id) {
+                    if (/^\d+$/.test(id)) interests[id] = (interests[id] || 0) + seed.weight;
+                });
+            });
             function runJobs(jobs) {
                 var watchedSeed = jobs.filter(function (job) { return job.description === 'Вы смотрели'; })[0], related = [];
                 var pending = jobs.length, failures = 0, pool = {};
@@ -151,6 +158,11 @@
                             if (seen[key]) return;
                             if (job === watchedSeed) related.push(card);
                             var score = job.weight * (1 - index / 30) + Math.min(Number(card.vote_average) || 0, 10) * .03;
+                            if (Array.isArray(card.genre_ids)) {
+                                var affinity = 0;
+                                card.genre_ids.forEach(function (id) { affinity = Math.max(affinity, interests[id] || 0); });
+                                score += Math.min(affinity / 50, 0.6);
+                            }
                             if (!pool[key]) pool[key] = { card: card, score: 0, reasonScore: -1, reason: '' };
                             pool[key].score += score;
                             if (score > pool[key].reasonScore) {
@@ -172,4 +184,193 @@
             }
             if (seeds.length) runJobs(seeds.map(function (seed) { seed.path = seed.type + '/' + seed.card.id + '/recommendations'; return seed; }));
             else if (callback) callback([]);
+        }
+
+        function openSelection(card, type) {
+            if (card && page !== 'guide' && Lampa.Storage && Lampa.Storage.get('lc_guide', false) === true &&
+                /^\d+$/.test(String(card.id)) && /^(tmdb|cub)$/.test(card.source || 'tmdb')) openGuide(card, kind(card,type));
+            else openCard(card,type);
+        }
+        function openGuide(card, medium, watch) {
+            Lampa.Activity.push({component:ID, cinema_page:'guide', title:card.title || card.name,
+                cinema_type:medium, cinema_card:card, cinema_watch:watch || null, page:1});
+        }
+        var guideSeason = 0, guideData, guideEpisodes;
+        function guideReady() {
+            if (self.activity && self.activity.loader) self.activity.loader(false);
+            if (!paused && ownsActive() && self.activity && self.activity.toggle &&
+                (!started || !Lampa.Controller.enabled || Lampa.Controller.enabled().name === 'content')) self.activity.toggle();
+        }
+        function guideWatch() {
+            var card = object.cinema_card;
+            if (Lampa.Timeline) {
+                var progress = continueDetails(card, continueTimelineIndex());
+                if (progress.time || progress.progress || progress.updated) return watchInfo(guideData || card,progress,watchState(),creditsCompleted());
+            }
+            return object.cinema_watch;
+        }
+        function showGuide() {
+            var card = object.cinema_card, tv = browseType === 'tv';
+            if (!card || !/^\d+$/.test(String(card.id))) { guideReady(); return; }
+            cancelBrowse();
+            content.empty(); navigationRows = []; last = false;
+            content.append('<div class="lc-message">Открываем киногид…</div>');
+            browseRequest((tv ? 'tv/' : 'movie/') + card.id, {append_to_response:'credits,similar'}, function (data) {
+                guideData = data;
+                var watch = guideWatch();
+                var seasons = (Array.isArray(data.seasons) ? data.seasons : []).filter(function (season) { return season && +season.season_number > 0; });
+                guideSeason = seasons.length ? +seasons[0].season_number : 0;
+                if (watch && seasons.some(function (s) { return +s.season_number === +watch.season; })) guideSeason = +watch.season;
+                data.seasons = seasons;
+                drawGuide();
+                if (tv && guideSeason) fetchEpisodes();
+            }, function () {
+                content.empty();
+                content.append('<div class="lc-message">Не удалось загрузить киногид</div>');
+                addControls([{title:'Повторить', action:showGuide}, {title:'Карточка Lampa', action:function () { openCard(card, browseType); }}]);
+                last = navigationRows[0][0]; guideReady();
+            }, function (data) { return String(data.id) === String(card.id); });
+        }
+        function fetchEpisodes() {
+            cancelBrowse();
+            browseRequest('tv/' + guideData.id + '/season/' + guideSeason, {}, function (data) {
+                guideEpisodes = data.episodes.filter(function (e) { return e && +e.episode_number > 0; });
+                drawGuide();
+            }, function () { guideEpisodes = false; drawGuide(); }, function (data) {
+                return Array.isArray(data.episodes) && (data.season_number == null || +data.season_number === guideSeason);
+            });
+        }
+        function drawGuide() {
+            var card = object.cinema_card, tv = browseType === 'tv', data = guideData, watch = guideWatch();
+            var oldRow = rowIndex, oldColumn = columnIndex, preserve = !!last;
+            content.empty(); navigationRows = []; last = false;
+            var art = data.backdrop_path || card.backdrop_path || data.poster_path;
+            var year = String(data.release_date || data.first_air_date || '').slice(0,4);
+            var meta = [tv ? 'Сериал' : 'Фильм', year, data.runtime ? Number(data.runtime) + ' мин' : '',
+                (Array.isArray(data.genres) ? data.genres : []).slice(0,3).map(function (g) { return g && g.name; }).join(' · ')].filter(Boolean);
+            var top = $('<div class="lc-guide"><div class="lc-guide-info"><div class="lc-guide-meta">' + safe(meta.join('　·　')) +
+                '</div><div class="lc-guide-title">' + safe(data.name || data.title || object.title) + '</div><div class="lc-guide-story">' +
+                safe(data.overview || card.overview || '') + '</div><div class="lc-guide-foot">' + ratingBadge(data) +
+                safe(watch ? continueCaption(watch) : data.tagline || '') + '</div></div></div>');
+            if (art) top.css('background-image', 'url("' + image(art,'w1280').replace(/["\\\n\r]/g,'') + '")');
+            content.append(top);
+            var actions = [
+                {title:watch ? 'Продолжить' : 'Смотреть', action:function () { if (watch) resumeCard(card, watch); else openSources(card,browseType); }},
+                {title:'Карточка Lampa', action:function () { openCard(card,browseType); }},
+                {title:inWatchlist(card) ? 'Убрать из списка' : 'Буду смотреть', action:function () { toggleWatchlist(card, drawGuide); }}
+            ];
+            if (tv && guideSeason) actions.unshift({title:'Сезон ' + guideSeason + '  ⌄', action:function () {
+                settingDialog('Сезоны', data.seasons.map(function (s) {
+                    return {title:s.name || 'Сезон ' + s.season_number, value:+s.season_number, selected:+s.season_number === guideSeason};
+                }), function (choice) {
+                    if (destroyed || paused) return;
+                    guideSeason = choice.value; guideEpisodes = undefined; rowIndex = columnIndex = 0;
+                    drawGuide(); fetchEpisodes();
+                }, function () {});
+            }});
+            if (data.overview) actions.push({title:'Описание', action:function () {
+                var text = content.find('.lc-guide-story');
+                text.toggleClass('is-expanded', !text.hasClass('is-expanded'));
+            }});
+            addControls(actions);
+            if (tv && data.next_episode_to_air && data.next_episode_to_air.air_date) {
+                content.append('<div class="lc-subtitle">Следующая серия · ' + safe(String(data.next_episode_to_air.air_date).split('-').reverse().join('.')) + '</div>');
+            }
+            if (tv && guideSeason) {
+                if (guideEpisodes === false) addControls([{title:'Повторить загрузку серий', action:fetchEpisodes}]);
+                else if (!guideEpisodes || !guideEpisodes.length) content.append('<div class="lc-message">' + (guideEpisodes ? 'Нет доступных серий' : 'Загружаем серии…') + '</div>');
+                else drawEpisodes(card);
+            }
+            var cast = data.credits && data.credits.cast;
+            if (Array.isArray(cast) && cast.length && (!tv || !guideSeason || guideEpisodes !== undefined)) {
+                var people = $('<div class="lc-guide-people"></div>');
+                var perRow = window.innerWidth <= 800 ? 3 : 6;
+                cast.filter(function (p) {return p && p.name && /^\d+$/.test(String(p.id));}).slice(0,6).forEach(function (person,i) {
+                    if (i % perRow === 0) navigationRows.push([]);
+                    var r = navigationRows.length - 1;
+                    var actor = $('<div class="selector">' + (person.profile_path ? '<img loading="lazy" alt="" src="' + safe(image(person.profile_path,'w185')) + '">' : '') +
+                        '<strong>' + safe(person.name) + '</strong><small>' + safe(person.character) + '</small></div>');
+                    actor.on('hover:focus', function () {rowIndex = r; columnIndex = i % perRow; focus(actor);});
+                    actor.on('hover:enter', function () {personPage(person);});
+                    navigationRows[r].push(actor); people.append(actor);
+                });
+                content.append(people);
+            }
+            if ((!tv || !guideSeason || guideEpisodes !== undefined) && data.similar && Array.isArray(data.similar.results)) addRow('Похожие', data.similar.results, browseType, {wide:true});
+            rowIndex = preserve && navigationRows[oldRow] ? oldRow : 0;
+            columnIndex = preserve && navigationRows[rowIndex][oldColumn] ? oldColumn : 0;
+            last = navigationRows[rowIndex][columnIndex];
+            guideReady();
+        }
+        function drawEpisodes(card) {
+            var entries = {}, link = Lampa.Timeline && Lampa.Timeline.link && Lampa.Timeline.link(card,0,0);
+            if (link && Lampa.Timeline.filename) {
+                var all = Lampa.Storage.get(Lampa.Timeline.filename(), {}) || {};
+                Object.keys(all).forEach(function (key) {
+                    var v = all[key];
+                    if (!v || v.card !== link.card || +v.season !== guideSeason) return;
+                    if (!entries[v.episode] || (+entries[v.episode].updated || 0) < (+v.updated || 0)) entries[v.episode] = v;
+                });
+            }
+            var grid = $('<div class="lc-episodes"></div>'), columns = window.innerWidth <= 620 ? 1 : window.innerWidth <= 960 ? 2 : 3;
+            grid.css('grid-template-columns','repeat(' + columns + ',minmax(0,1fr))');
+            guideEpisodes.forEach(function (ep, index) {
+                if (index % columns === 0) navigationRows.push([]);
+                var r = navigationRows.length - 1, col = index % columns, n = +ep.episode_number, v = entries[n] || {};
+                var percent = reachedEnd(v.time,v.duration,v.percent) ? 100 : Math.min(100,Math.max(0,+v.percent || 0));
+                var tile = $('<div class="lc-episode selector"><div class="lc-episode-art">' +
+                    (ep.still_path ? '<img loading="lazy" alt="" src="' + safe(image(ep.still_path,'w500')) + '">' : '') +
+                    '<span>' + (percent === 100 ? '✓ ' : '') + 'Серия ' + n + (ep.runtime ? ' · ' + Number(ep.runtime) + ' мин' : '') + '</span>' +
+                    '<i style="width:' + percent + '%"></i></div><strong>' + safe(ep.name || 'Серия ' + n) + '</strong><p>' + safe(ep.overview || ep.air_date || '') + '</p></div>');
+                tile.on('hover:focus', function () { rowIndex = r; columnIndex = col; focus(tile); });
+                tile.on('hover:enter', function () {
+                    var info = {season:guideSeason,episode:n};
+                    settingDialog('Серия ' + n + ' · ' + (ep.name || ''), [
+                        {title:savedFile(card, info) ? 'Продолжить из файла' : 'Выбрать источник и серию', action:'play'},
+                        {title:'Карточка Lampa', action:'full'}
+                    ], function (item) { if (item.action === 'play') resumeCard(card,info); else openCard(card,'tv'); }, function () {});
+                });
+                navigationRows[r].push(tile); grid.append(tile);
+            });
+            content.append(grid);
+        }
+
+        function personPage(person) {
+            Lampa.Activity.push({ component:ID, cinema_page:'person', cinema_person:person.id, title:person.name, page:1 });
+        }
+        function showFilmography() {
+            cancelBrowse(); content.empty(); navigationRows = []; last = false;
+            content.append('<div class="lc-page-title">' + safe(object.title) + '</div>');
+            browseRequest('person/' + Number(object.cinema_person) + '/combined_credits', {}, function (data) {
+                var seen = {}, cards = [];
+                function collect(list) {
+                    if (!Array.isArray(list)) return;
+                    list.forEach(function (c) {
+                        if (!c || !c.id || !/^(movie|tv)$/.test(c.media_type) || !(c.name || c.title) || c.adult) return;
+                        var key = recommendationKey(c);
+                        if (!seen[key]) { seen[key] = true; cards.push(c); }
+                    });
+                }
+                collect(data.cast);
+                collect((Array.isArray(data.crew) ? data.crew : []).filter(function (c) {return c && c.job === 'Director';}));
+                cards.sort(function (a,b) { return (+b.popularity || 0) - (+a.popularity || 0); });
+                var cursor = 0;
+                function more() {
+                    var first = navigationRows.length;
+                    addGrid(cards.slice(cursor,cursor+30),'movie');
+                    cursor += 30;
+                    if (cursor < cards.length) {
+                        addControls([{title:'Ещё работы', action:function () {
+                            content.find('.lc-tools').remove(); navigationRows.pop(); more();
+                        }}]);
+                    }
+                    if (navigationRows[first]) { last = navigationRows[first][0]; rowIndex = first; columnIndex = 0; }
+                    guideReady();
+                }
+                if (!cards.length) content.append('<div class="lc-message">Нет доступных работ</div>');
+                more();
+            }, function () {
+                addControls([{title:'Повторить загрузку',action:showFilmography}]);
+                last = navigationRows[0][0]; guideReady();
+            }, function (data) { return Array.isArray(data.cast) || Array.isArray(data.crew); });
         }

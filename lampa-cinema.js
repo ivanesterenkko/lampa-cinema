@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.20.0';
+    var VERSION = '4.21.0';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -161,6 +161,36 @@
         return '<span class="lc-rating lc-rating--' + grade + '" aria-label="Оценка ' + formatted + ' из 10">' + (grade === 'gold' ? '<span class="lc-rating__star" aria-hidden="true">★</span>' : '') + formatted + '</span>';
     }
 
+
+    // Persistent slots hold only public catalogue pages. Per-user lists are rebuilt on every visit.
+    var cacheGeneration = 0;
+    function catalogueSlot(path) { return 'lc_catalogue_v1_' + path; }
+    function clearCatalogue() {
+        cacheGeneration++;
+        ROWS.forEach(function (row) {
+            try { window.localStorage.removeItem(catalogueSlot(row.path)); } catch (ignore) {}
+        });
+    }
+    function catalogueContext() {
+        function field(key) { return Lampa.Storage && Lampa.Storage.field && Lampa.Storage.field(key) || ''; }
+        return JSON.stringify([VERSION, watchKey(), field('language'), field('tmdb_lang'), field('region'), field('source'), field('adult')]);
+    }
+    function readCatalogue(slot, scope) {
+        try {
+            var raw = window.localStorage.getItem(slot);
+            if (!raw || raw.length > 56000) return;
+            var entry = JSON.parse(raw), age = Date.now() - entry.at;
+            if (entry.scope === scope && age >= 0 && age < 300000 && Array.isArray(entry.results) &&
+                entry.results.length && entry.results.every(function (card) { return card && card.id && (card.name || card.title); })) return entry;
+        } catch (ignore) { /* Network fallback also covers private browsing. */ }
+    }
+    function saveCatalogue(slot, scope, data) {
+        if (!data || !Array.isArray(data.results) || !data.results.length) return;
+        try {
+            var raw = JSON.stringify({scope:scope, at:Date.now(), results:data.results.slice(0,20)});
+            if (raw.length <= 56000) window.localStorage.setItem(slot, raw);
+        } catch (ignore) { /* Quota errors must not block rendering. */ }
+    }
     function decorateDetailCards(event) {
         var line = event.item;
         if (!line || event.name !== 'cards' || !line.items || !line.use) return;
@@ -2008,7 +2038,32 @@
             ".lc-dash .selector.focus{background:#eff7ff;color:#0d1e35;border-color:#fff;box-shadow:0 0 0 .14em #82bbff}" +
             ".lc-dash .selector.focus .lc-dash-value{color:#164673}" +
             "@media(max-height:650px){.lc-dash .lc-dash-sheet{height:92vh;font-size:.86em}.lc-dash-side,.lc-dash-main{padding:1.15em}.lc-dash-tab,.lc-dash-option{padding:.65em .8em}}" +
-            "@media(max-width:720px){.lc-dash .lc-dash-sheet{width:96vw;font-size:.8em}.lc-dash-side,.lc-dash-main{padding:.8em}.lc-dash-side{width:37%}.lc-dash-main{width:63%}.lc-dash-tab,.lc-dash-option{padding:.8em .5em;flex-wrap:wrap;overflow-wrap:anywhere}.lc-dash-value{margin-left:0}}";
+            "@media(max-width:720px){.lc-dash .lc-dash-sheet{width:96vw;font-size:.8em}.lc-dash-side,.lc-dash-main{padding:.8em}.lc-dash-side{width:37%}.lc-dash-main{width:63%}.lc-dash-tab,.lc-dash-option{padding:.8em .5em;flex-wrap:wrap;overflow-wrap:anywhere}.lc-dash-value{margin-left:0}}" +
+            ".lc.lc-light:not(.lc-inner) .lc-hero__shade:after{content:\"\";position:absolute;left:2%;bottom:8%;width:48%;height:39%;background:var(--lc-light-image) center right/cover no-repeat;opacity:.22;filter:blur(4em) saturate(1.7);-webkit-filter:blur(4em) saturate(1.7);pointer-events:none}" +
+            ".lc-guide{position:relative;overflow:hidden;background:#142134 center 28%/cover;border-radius:1.55em;border:1px solid rgba(208,227,255,.25);margin:.5em 3.5vw 1.25em 0;isolation:isolate}" +
+            ".lc-guide:before{content:\"\";position:absolute;inset:0;top:0;bottom:0;left:0;right:0;background:linear-gradient(90deg,rgba(6,13,26,.98),rgba(8,15,29,.83) 38%,rgba(9,14,25,.03) 91%),linear-gradient(0deg,#09101dc4,transparent 58%)}" +
+            ".lc-guide-info{position:relative;width:61%;padding:2.1em 2.4em;min-height:17em;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box}" +
+            ".lc-guide-meta,.lc-guide-foot{color:#c6dcf8;font-size:.95em;line-height:1.5}" +
+            ".lc-guide-title{font-size:2.65em;font-weight:750;line-height:1.09;letter-spacing:-.03em;margin:.28em 0;color:#fff;overflow-wrap:anywhere}" +
+            ".lc-guide-story,.lc-episode p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-height:1.45;overflow:hidden;color:#e1e9f4}" +
+            ".lc-guide-foot{display:flex;align-items:center;margin-top:1em}" +
+            ".lc-guide-foot .lc-rating{position:static;display:inline-flex;flex-shrink:0;margin-right:1em}" +
+            ".lc-guide-people,.lc-episodes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1em;margin:1.65em 3.5vw 2em 0}" +
+            ".lc-guide-people>div,.lc-episode{background:linear-gradient(145deg,rgba(162,186,219,.16),rgba(88,108,140,.09));border:1px solid #d5e6ff30;border-radius:1em;overflow:hidden}" +
+            ".lc-guide-people img{width:100%;height:10em;object-fit:cover;object-position:center 25%}" +
+            ".lc-guide-people strong,.lc-guide-people small,.lc-episode strong{display:block;margin:.7em .8em;line-height:1.25}" +
+            ".lc-guide-people small,.lc-episode p{color:#c4d2e7}" +
+            ".lc-episode-art{position:relative;padding-top:50%;background:linear-gradient(145deg,#29466b,#0d1828)}" +
+            ".lc-episode-art img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}" +
+            ".lc-episode-art span{position:absolute;bottom:.9em;left:.85em;background:#07101de8;border-radius:.65em;padding:.35em .65em;font-size:.88em;color:white}" +
+            ".lc-episode-art i{position:absolute;height:.24em;bottom:0;left:0;background:#89d7ff}" +
+            ".lc-episode p{margin:0 1em 1em;font-size:.86em;-webkit-line-clamp:3}" +
+            ".lc-episode.focus{box-shadow:0 0 0 .19em white,0 0 1.3em #79baffb5;background:rgba(95,135,192,.35)}" +
+            "@media(max-width:800px){.lc-guide-info{width:92%;padding:1.3em}.lc-guide-title{font-size:2em}.lc-guide-people{grid-template-columns:repeat(3,minmax(0,1fr))}}" +
+            ".lc-guide-story.is-expanded{display:block;-webkit-line-clamp:unset}" +
+            ".lc-guide-people .selector.focus,.lc-works.focus{background:#edf6ff;color:#0a1a2e;box-shadow:0 0 0 .16em #86c3ff}" +
+            ".lc-guide-people .selector.focus small{color:#2d4966}" +
+            ".lc-works{display:inline-flex;margin:.5em 0 1.5em}";
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -2426,6 +2481,21 @@
         });
         if (page !== 'home') { html.addClass('lc-inner'); html.find('.lc-hero').addClass('lc-hidden'); }
 
+        var warmTimer, warmImage;
+        function warmNext() {
+            clearTimeout(warmTimer);
+            if (!window.Image || !setting('lc_warm') || featured.length < 2 || rowIndex !== -1 ||
+                !cinemaNumber('lc_rotation', 8, [0,8,12,20])) return;
+            warmTimer = setTimeout(function () {
+                if (destroyed || paused || editorClose || document.hidden || !setting('lc_warm') || !ownsActive() || rowIndex !== -1 || featured.length < 2) return;
+                var path = featured[(featuredIndex + 1) % featured.length].backdrop_path;
+                if (!path) return;
+                var url = image(path, 'w1280');
+                if (warmImage && warmImage.src === url) return;
+                warmImage = new window.Image();
+                warmImage.src = url;
+            }, 1400);
+        }
         function setHero(card, type, direction) {
             stopTrailer();
             var backdrop = image(card.backdrop_path || card.background_image || card.poster_path || card.img, 'w1280');
@@ -2450,6 +2520,7 @@
                 var animate = currentBackdrop && setting('lc_glass_motion') &&
                     !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
                 currentBackdrop = backdrop;
+                if (html[0].style && html[0].style.setProperty) html[0].style.setProperty('--lc-light-image', url);
                 if (finishSlide) {
                     clearTimeout(backdropTimer);
                     finishSlide();
@@ -2634,6 +2705,9 @@
                 { title: 'Похожие', action: 'similar' },
                 { title: 'Не интересно', action: 'hide' }
             ];
+            if (/^\d+$/.test(String(card.id)) && /^(tmdb|cub)$/.test(card.source || 'tmdb')) {
+                options.splice(2, 0, {title:kind(card, type) === 'tv' ? 'Киногид · сезоны и серии' : 'Киногид · о фильме', action:'guide'});
+            }
             if (watch && (kind(card, type) !== 'tv' || +watch.episode > 0)) {
                 options.splice(2, 0, {title: +watch.episode > 0 ? 'Отметить серию просмотренной · С' + Number(watch.season) + ' Э' + Number(watch.episode) : 'Отметить просмотренным', action:'watched'});
             }
@@ -2650,6 +2724,7 @@
                 if (destroyed || paused) return;
                 var medium = kind(card, type), act = choice.action;
                 if (act === 'play') return watch ? resumeCard(card, watch) : openSources(card, medium);
+                if (act === 'guide') return openGuide(card, medium, watch);
                 if (act === 'details') return openCard(card, medium);
                 if (act === 'similar') return openCollection({title:'Похожие на «' + (card.title || card.name) + '»', path:medium + '/' + card.id + '/similar', type:medium});
                 if (act === 'later' && fav) {
@@ -2744,6 +2819,7 @@
         function showFeatured(index, direction) {
             if (!featured.length) return;
             featuredIndex = (index + featured.length) % featured.length;
+            warmNext();
             setHero(featured[featuredIndex], 'movie', direction);
             var dots = '<span>‹ &nbsp;</span>';
             var i;
@@ -2805,7 +2881,7 @@
                 else if (left + target.offsetWidth > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = left + target.offsetWidth - box.clientWidth + 35;
             }
             if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && rowIndex !== searchHistoryRow && rowIndex !== searchHistoryClearRow && window.innerWidth > 600) scroll.update(html, false);
-            else if (wideHome()) scroll.update(html, false);
+            else if (wideHome() || (page === 'guide' && rowIndex === 0)) scroll.update(html, false);
             else scroll.update(element, true);
         }
 
@@ -2859,6 +2935,7 @@
                 var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
                 var item = $(markup);
                 item.cinemaKey = recommendationKey(card);
+                if (page === 'home' && !watch && !options.upcoming) item.cinemaPick = card;
                 if (watch && watch.next) item.find('.lc-poster').append('<span class="lc-episode-tag">Следующая серия</span>');
                 if (watch && watch.season != null && watch.episode != null && /^\d+$/.test(String(card.id)) && (!card.source || card.source === 'tmdb' || card.source === 'cub')) {
                     episodeArtwork(item, 'tv/' + card.id + '/season/' + watch.season + '/episode/' + watch.episode);
@@ -2870,7 +2947,7 @@
                 bindQuick(item, card, type, watch);
                 navigationRow.push(item);
                 item.on('hover:focus', function () { rowIndex = navigationRows.indexOf(navigationRow); columnIndex = column; focus(item, card, type, strip); });
-                item.on('hover:enter', function () { if (watch) resumeCard(card, watch); else openCard(card, type); });
+                item.on('hover:enter', function () { if (watch) resumeCard(card, watch); else openSelection(card, type); });
                 strip.append(item);
             });
             if (options.row || options.personal) {
@@ -2888,6 +2965,29 @@
             if (!current) setHero(valid[0], type);
         }
 
+        var lastPick;
+        function surprise() {
+            var pool = [], used = {}, hidden = recommendationFeedback().hidden;
+            if (setting('lc_recommend_personal') && Lampa.Favorite && Lampa.Favorite.get) {
+                try { (Lampa.Favorite.get({type:'history'}) || []).forEach(function (c) { if (c) used[recommendationKey(c)] = true; }); }
+                catch (ignore) {}
+            }
+            navigationRows.forEach(function (row) {
+                row.forEach(function (node) {
+                    var c = node.cinemaPick, key = node.cinemaKey;
+                    if (!c || used[key] || hidden.indexOf(key) >= 0 || !/^\d+$/.test(String(c.id)) || !/^(tmdb|cub)$/.test(c.source || 'tmdb')) return;
+                    used[key] = true; pool.push(c);
+                });
+            });
+            if (pool.length > 1) pool = pool.filter(function (c) { return recommendationKey(c) !== lastPick; });
+            if (!pool.length) {
+                if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Нет новых вариантов в подборках');
+                return;
+            }
+            var pick = pool[Math.floor(Math.random() * pool.length)];
+            lastPick = recommendationKey(pick);
+            openGuide(pick, kind(pick,'movie'));
+        }
         function addMood() {
             var moods = ['Комедии', 'Приключения', 'Мелодрамы', 'Фантастика', 'Детективы', 'Ужасы'];
             var section = $('<section class="lc-row lc-mood"><div class="lc-row__title">Выберите настроение</div><div class="lc-strip"></div></section>');
@@ -2903,6 +3003,10 @@
                 item.on('hover:enter', function () { Lampa.Activity.push({ component: ID, title: genre.title, cinema_page: 'browse', cinema_mixed: true, cinema_genre_movie: genre.movie || '', cinema_genre_tv: genre.tv || '', page: 1 }); });
                 strip.append(item);
             });
+            var random = $('<div class="lc-mood-card selector" style="--lc-mood-color:111,117,208"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/></svg><span>Удиви меня</span></div>');
+            random.on('hover:focus', function () { rowIndex = navigationRows.indexOf(row); columnIndex = row.length - 1; focus(random,null,'movie',strip); });
+            random.on('hover:enter', surprise);
+            row.push(random); strip.append(random);
             content.append(section);
         }
 
@@ -3023,6 +3127,7 @@
             $('body').toggleClass('lc-motion-off', !!active && !setting('lc_glass_motion'));
             var opacity = Lampa.Storage.get('lc_glass_opacity', 'medium');
             $('body').toggleClass('lc-glass-low', active && opacity === 'low').toggleClass('lc-glass-high', active && opacity === 'high');
+            html.toggleClass('lc-light', !!active && setting('lc_glass_blur') && Lampa.Storage.get('lc_adaptive_light', false) === true);
             if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update();
         }
         var dashboardGroup = 0, dashboardRow = 0;
@@ -3030,7 +3135,7 @@
             lc_auto_start: true, lc_hide_header: true, lc_glass_blur: true, lc_glass_opacity: 'medium',
             lc_glass_motion: true, lc_hero_trailers: true, lc_preview_delay: 7, lc_rotation: 8,
             lc_finished_percent: 90, lc_min_seconds: 60, lc_next_delay: 10,
-            lc_recommend_personal: true, lc_save_search: true
+            lc_recommend_personal: true, lc_save_search: true, lc_cache: true, lc_warm: true, lc_adaptive_light: false, lc_guide: false
         };
         function resetCinema() {
             Object.keys(defaults).forEach(function (key) { Lampa.Storage.set(key, defaults[key]); });
@@ -3055,7 +3160,9 @@
                 ['Оформление', [
                     ['Размытие стекла', 'Отключите размытие, если телевизор замедляется при прокрутке.', 'lc_glass_blur'],
                     ['Прозрачность', 'Изменяет прозрачность стеклянных поверхностей.', 'lc_glass_opacity', ['low','medium','high'], ['Меньше','Средняя','Больше']],
-                    ['Анимация стекла', 'Отключите для более спокойных переходов.', 'lc_glass_motion']
+                    ['Анимация стекла', 'Отключите для более спокойных переходов.', 'lc_glass_motion'],
+                    ['Открывать киногид', 'OK на фильме или сериале откроет киногид. Карточка Lampa останется доступна внутри.', 'lc_guide'],
+                    ['Свет от баннера', 'Добавляет мягкий отблеск фонового изображения. Работает с размытием стекла.', 'lc_adaptive_light']
                 ]],
                 ['Главная', [
                     ['Смена баннера', 'Интервал автоматической смены фильмов. Вручную можно листать в любом режиме.', 'lc_rotation', [0,8,12,20], ['Вручную','8 с','12 с','20 с']],
@@ -3068,6 +3175,13 @@
                     ['Считать просмотренным', 'Порог по позиции плеера. Реальные метки титров и ручная отметка учитываются отдельно.', 'lc_finished_percent', [85,90,95,100]],
                     ['Добавить в продолжение', 'Минимальное время просмотра при известной позиции. Для ViMu нужен ответ плеера.', 'lc_min_seconds', [15,30,60,120]],
                     ['До следующей серии', 'Обратный отсчёт во встроенном плеере при наличии метки титров и следующей серии.', 'lc_next_delay', [5,10,15,20]]
+                ]],
+                ['Скорость', [
+                    ['Кеш каталога', 'Хранить общие подборки пять минут. История и списки загружаются отдельно.', 'lc_cache'],
+                    ['Следующий баннер', 'Заранее загрузить один следующий фон при автоматической смене.', 'lc_warm'],
+                    ['Быстрый режим', 'Отключить размытие, анимацию, свет, трейлеры и предзагрузку. Включить кеш.', 'fast'],
+                    ['Обычный режим', 'Вернуть стандартные параметры эффектов и загрузки.', 'normal'],
+                    ['Очистить кеш', 'Удалить сохранённые подборки Cinema. Списки и история сохранятся.', 'clearCache']
                 ]],
                 ['Система', [
                     ['Диагностика', 'Время последней загрузки главной, число рядов и ошибки на этом экране.', 'info'],
@@ -3088,10 +3202,25 @@
             function activate(def) {
                 if (closed) return;
                 var key = def[2], values = def[3];
+                if (key === 'fast' || key === 'normal' || key === 'clearCache') {
+                    if (key === 'clearCache') {
+                        clearCatalogue();
+                        tip.text('Кеш каталога очищен.');
+                    } else {
+                        ['lc_glass_blur','lc_glass_motion','lc_hero_trailers','lc_adaptive_light','lc_warm','lc_cache'].forEach(function (name) {
+                            Lampa.Storage.set(name, key === 'fast' ? name === 'lc_cache' : defaults[name]);
+                        });
+                        updateShell(true);
+                        rows.forEach(function (node, i) { paint(node, groups[dashboardGroup][1][i]); });
+                        tip.text('Режим применён.');
+                    }
+                    return;
+                }
                 if (defaults.hasOwnProperty(key)) {
-                    var value = values ? values[(values.indexOf(Lampa.Storage.get(key, defaults[key])) + 1) % values.length] : !setting(key);
+                    var value = values ? values[(values.indexOf(Lampa.Storage.get(key, defaults[key])) + 1) % values.length] : !Lampa.Storage.get(key, defaults[key]);
                     Lampa.Storage.set(key, value);
                     if (key === 'lc_rotation') restartCarousel();
+                    if (key === 'lc_cache' && !value) clearCatalogue();
                     if (key === 'lc_recommend_personal') { changedTaste(); layoutDirty = true; }
                     if (key === 'lc_save_search' && page === 'search') layoutDirty = true;
                     if ((key === 'lc_finished_percent' || key === 'lc_min_seconds') && (page === 'home' || page === 'favorite')) layoutDirty = true;
@@ -3112,6 +3241,7 @@
                 else if (key === 'info') settingDialog('Cinema Glass · ' + VERSION, [
                     {title: page === 'home' ? (loading ? 'Главная загружается…' : 'Загрузка главной · ' + homeDuration + ' мс') : 'Замеры доступны на главной'},
                     {title: page === 'home' ? 'Подборок на экране · ' + rowCount + '   /   Ошибок · ' + failedRows : 'Откройте настройки с главной страницы'},
+                    {title: page === 'home' ? 'Кеш · ' + cacheHits + '   /   Запросы общих подборок · ' + catalogueCalls : 'Кеш общих подборок · ' + (setting('lc_cache') ? 'вкл.' : 'выкл.')},
                     {title: 'Назад'}
                 ], resume, resume);
             }
@@ -3122,8 +3252,9 @@
                     if (values.indexOf(value) < 0) value = defaults[key];
                     label = def[4] ? def[4][values.indexOf(value)] : value + (key === 'lc_finished_percent' ? '%' : ' с');
                 } else if (defaults.hasOwnProperty(key)) {
-                    label = setting(key) ? 'Вкл.' : 'Выкл.';
-                    item.toggleClass('is-on', setting(key));
+                    var enabled = Lampa.Storage.get(key, defaults[key]) === true;
+                    label = enabled ? 'Вкл.' : 'Выкл.';
+                    item.toggleClass('is-on', enabled);
                 }
                 item.find('.lc-dash-value').text(label);
                 item.attr('aria-label', def[0] + ' ' + label);
@@ -3374,7 +3505,7 @@
                 var item = $('<div class="lc-card selector"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes) + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(String(date).slice(0, 4)) + '</div>' + (card._lc_reason ? '<div class="lc-rec-reason">' + safe(card._lc_reason) + '</div>' : '') + '</div>');
                 row.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item); });
-                item.on('hover:enter', function () { if (onOpen) onOpen(); if (onPick) onPick(card, item); else openCard(card, type); });
+                item.on('hover:enter', function () { if (onOpen) onOpen(); if (onPick) onPick(card, item); else openSelection(card, type); });
                 if (!onLong && !onPick) bindQuick(item, card, type);
                 if (onLong) {
                     item.on('hover:long', function () { onLong(card); });
@@ -3491,6 +3622,13 @@
                 seeds = marked.length && watched.length ? marked.slice(0, 2).concat(watched.slice(0, 2)) : seeds.slice(0, 4);
             }
             feedback.hidden.forEach(function (id) { if (typeof id === 'string') seen[id] = true; });
+            var interests = {};
+            Object.keys(seedMap).forEach(function (key) {
+                var seed = seedMap[key], genres = seed.card.genre_ids;
+                if (Array.isArray(genres)) genres.forEach(function (id) {
+                    if (/^\d+$/.test(id)) interests[id] = (interests[id] || 0) + seed.weight;
+                });
+            });
             function runJobs(jobs) {
                 var watchedSeed = jobs.filter(function (job) { return job.description === 'Вы смотрели'; })[0], related = [];
                 var pending = jobs.length, failures = 0, pool = {};
@@ -3507,6 +3645,11 @@
                             if (seen[key]) return;
                             if (job === watchedSeed) related.push(card);
                             var score = job.weight * (1 - index / 30) + Math.min(Number(card.vote_average) || 0, 10) * .03;
+                            if (Array.isArray(card.genre_ids)) {
+                                var affinity = 0;
+                                card.genre_ids.forEach(function (id) { affinity = Math.max(affinity, interests[id] || 0); });
+                                score += Math.min(affinity / 50, 0.6);
+                            }
                             if (!pool[key]) pool[key] = { card: card, score: 0, reasonScore: -1, reason: '' };
                             pool[key].score += score;
                             if (score > pool[key].reasonScore) {
@@ -3529,6 +3672,204 @@
             if (seeds.length) runJobs(seeds.map(function (seed) { seed.path = seed.type + '/' + seed.card.id + '/recommendations'; return seed; }));
             else if (callback) callback([]);
         }
+
+        function openSelection(card, type) {
+            if (card && page !== 'guide' && Lampa.Storage && Lampa.Storage.get('lc_guide', false) === true &&
+                /^\d+$/.test(String(card.id)) && /^(tmdb|cub)$/.test(card.source || 'tmdb')) openGuide(card, kind(card,type));
+            else openCard(card,type);
+        }
+        function openGuide(card, medium, watch) {
+            Lampa.Activity.push({component:ID, cinema_page:'guide', title:card.title || card.name,
+                cinema_type:medium, cinema_card:card, cinema_watch:watch || null, page:1});
+        }
+        var guideSeason = 0, guideData, guideEpisodes;
+        function guideReady() {
+            if (self.activity && self.activity.loader) self.activity.loader(false);
+            if (!paused && ownsActive() && self.activity && self.activity.toggle &&
+                (!started || !Lampa.Controller.enabled || Lampa.Controller.enabled().name === 'content')) self.activity.toggle();
+        }
+        function guideWatch() {
+            var card = object.cinema_card;
+            if (Lampa.Timeline) {
+                var progress = continueDetails(card, continueTimelineIndex());
+                if (progress.time || progress.progress || progress.updated) return watchInfo(guideData || card,progress,watchState(),creditsCompleted());
+            }
+            return object.cinema_watch;
+        }
+        function showGuide() {
+            var card = object.cinema_card, tv = browseType === 'tv';
+            if (!card || !/^\d+$/.test(String(card.id))) { guideReady(); return; }
+            cancelBrowse();
+            content.empty(); navigationRows = []; last = false;
+            content.append('<div class="lc-message">Открываем киногид…</div>');
+            browseRequest((tv ? 'tv/' : 'movie/') + card.id, {append_to_response:'credits,similar'}, function (data) {
+                guideData = data;
+                var watch = guideWatch();
+                var seasons = (Array.isArray(data.seasons) ? data.seasons : []).filter(function (season) { return season && +season.season_number > 0; });
+                guideSeason = seasons.length ? +seasons[0].season_number : 0;
+                if (watch && seasons.some(function (s) { return +s.season_number === +watch.season; })) guideSeason = +watch.season;
+                data.seasons = seasons;
+                drawGuide();
+                if (tv && guideSeason) fetchEpisodes();
+            }, function () {
+                content.empty();
+                content.append('<div class="lc-message">Не удалось загрузить киногид</div>');
+                addControls([{title:'Повторить', action:showGuide}, {title:'Карточка Lampa', action:function () { openCard(card, browseType); }}]);
+                last = navigationRows[0][0]; guideReady();
+            }, function (data) { return String(data.id) === String(card.id); });
+        }
+        function fetchEpisodes() {
+            cancelBrowse();
+            browseRequest('tv/' + guideData.id + '/season/' + guideSeason, {}, function (data) {
+                guideEpisodes = data.episodes.filter(function (e) { return e && +e.episode_number > 0; });
+                drawGuide();
+            }, function () { guideEpisodes = false; drawGuide(); }, function (data) {
+                return Array.isArray(data.episodes) && (data.season_number == null || +data.season_number === guideSeason);
+            });
+        }
+        function drawGuide() {
+            var card = object.cinema_card, tv = browseType === 'tv', data = guideData, watch = guideWatch();
+            var oldRow = rowIndex, oldColumn = columnIndex, preserve = !!last;
+            content.empty(); navigationRows = []; last = false;
+            var art = data.backdrop_path || card.backdrop_path || data.poster_path;
+            var year = String(data.release_date || data.first_air_date || '').slice(0,4);
+            var meta = [tv ? 'Сериал' : 'Фильм', year, data.runtime ? Number(data.runtime) + ' мин' : '',
+                (Array.isArray(data.genres) ? data.genres : []).slice(0,3).map(function (g) { return g && g.name; }).join(' · ')].filter(Boolean);
+            var top = $('<div class="lc-guide"><div class="lc-guide-info"><div class="lc-guide-meta">' + safe(meta.join('　·　')) +
+                '</div><div class="lc-guide-title">' + safe(data.name || data.title || object.title) + '</div><div class="lc-guide-story">' +
+                safe(data.overview || card.overview || '') + '</div><div class="lc-guide-foot">' + ratingBadge(data) +
+                safe(watch ? continueCaption(watch) : data.tagline || '') + '</div></div></div>');
+            if (art) top.css('background-image', 'url("' + image(art,'w1280').replace(/["\\\n\r]/g,'') + '")');
+            content.append(top);
+            var actions = [
+                {title:watch ? 'Продолжить' : 'Смотреть', action:function () { if (watch) resumeCard(card, watch); else openSources(card,browseType); }},
+                {title:'Карточка Lampa', action:function () { openCard(card,browseType); }},
+                {title:inWatchlist(card) ? 'Убрать из списка' : 'Буду смотреть', action:function () { toggleWatchlist(card, drawGuide); }}
+            ];
+            if (tv && guideSeason) actions.unshift({title:'Сезон ' + guideSeason + '  ⌄', action:function () {
+                settingDialog('Сезоны', data.seasons.map(function (s) {
+                    return {title:s.name || 'Сезон ' + s.season_number, value:+s.season_number, selected:+s.season_number === guideSeason};
+                }), function (choice) {
+                    if (destroyed || paused) return;
+                    guideSeason = choice.value; guideEpisodes = undefined; rowIndex = columnIndex = 0;
+                    drawGuide(); fetchEpisodes();
+                }, function () {});
+            }});
+            if (data.overview) actions.push({title:'Описание', action:function () {
+                var text = content.find('.lc-guide-story');
+                text.toggleClass('is-expanded', !text.hasClass('is-expanded'));
+            }});
+            addControls(actions);
+            if (tv && data.next_episode_to_air && data.next_episode_to_air.air_date) {
+                content.append('<div class="lc-subtitle">Следующая серия · ' + safe(String(data.next_episode_to_air.air_date).split('-').reverse().join('.')) + '</div>');
+            }
+            if (tv && guideSeason) {
+                if (guideEpisodes === false) addControls([{title:'Повторить загрузку серий', action:fetchEpisodes}]);
+                else if (!guideEpisodes || !guideEpisodes.length) content.append('<div class="lc-message">' + (guideEpisodes ? 'Нет доступных серий' : 'Загружаем серии…') + '</div>');
+                else drawEpisodes(card);
+            }
+            var cast = data.credits && data.credits.cast;
+            if (Array.isArray(cast) && cast.length && (!tv || !guideSeason || guideEpisodes !== undefined)) {
+                var people = $('<div class="lc-guide-people"></div>');
+                var perRow = window.innerWidth <= 800 ? 3 : 6;
+                cast.filter(function (p) {return p && p.name && /^\d+$/.test(String(p.id));}).slice(0,6).forEach(function (person,i) {
+                    if (i % perRow === 0) navigationRows.push([]);
+                    var r = navigationRows.length - 1;
+                    var actor = $('<div class="selector">' + (person.profile_path ? '<img loading="lazy" alt="" src="' + safe(image(person.profile_path,'w185')) + '">' : '') +
+                        '<strong>' + safe(person.name) + '</strong><small>' + safe(person.character) + '</small></div>');
+                    actor.on('hover:focus', function () {rowIndex = r; columnIndex = i % perRow; focus(actor);});
+                    actor.on('hover:enter', function () {personPage(person);});
+                    navigationRows[r].push(actor); people.append(actor);
+                });
+                content.append(people);
+            }
+            if ((!tv || !guideSeason || guideEpisodes !== undefined) && data.similar && Array.isArray(data.similar.results)) addRow('Похожие', data.similar.results, browseType, {wide:true});
+            rowIndex = preserve && navigationRows[oldRow] ? oldRow : 0;
+            columnIndex = preserve && navigationRows[rowIndex][oldColumn] ? oldColumn : 0;
+            last = navigationRows[rowIndex][columnIndex];
+            guideReady();
+        }
+        function drawEpisodes(card) {
+            var entries = {}, link = Lampa.Timeline && Lampa.Timeline.link && Lampa.Timeline.link(card,0,0);
+            if (link && Lampa.Timeline.filename) {
+                var all = Lampa.Storage.get(Lampa.Timeline.filename(), {}) || {};
+                Object.keys(all).forEach(function (key) {
+                    var v = all[key];
+                    if (!v || v.card !== link.card || +v.season !== guideSeason) return;
+                    if (!entries[v.episode] || (+entries[v.episode].updated || 0) < (+v.updated || 0)) entries[v.episode] = v;
+                });
+            }
+            var grid = $('<div class="lc-episodes"></div>'), columns = window.innerWidth <= 620 ? 1 : window.innerWidth <= 960 ? 2 : 3;
+            grid.css('grid-template-columns','repeat(' + columns + ',minmax(0,1fr))');
+            guideEpisodes.forEach(function (ep, index) {
+                if (index % columns === 0) navigationRows.push([]);
+                var r = navigationRows.length - 1, col = index % columns, n = +ep.episode_number, v = entries[n] || {};
+                var percent = reachedEnd(v.time,v.duration,v.percent) ? 100 : Math.min(100,Math.max(0,+v.percent || 0));
+                var tile = $('<div class="lc-episode selector"><div class="lc-episode-art">' +
+                    (ep.still_path ? '<img loading="lazy" alt="" src="' + safe(image(ep.still_path,'w500')) + '">' : '') +
+                    '<span>' + (percent === 100 ? '✓ ' : '') + 'Серия ' + n + (ep.runtime ? ' · ' + Number(ep.runtime) + ' мин' : '') + '</span>' +
+                    '<i style="width:' + percent + '%"></i></div><strong>' + safe(ep.name || 'Серия ' + n) + '</strong><p>' + safe(ep.overview || ep.air_date || '') + '</p></div>');
+                tile.on('hover:focus', function () { rowIndex = r; columnIndex = col; focus(tile); });
+                tile.on('hover:enter', function () {
+                    var info = {season:guideSeason,episode:n};
+                    settingDialog('Серия ' + n + ' · ' + (ep.name || ''), [
+                        {title:savedFile(card, info) ? 'Продолжить из файла' : 'Выбрать источник и серию', action:'play'},
+                        {title:'Карточка Lampa', action:'full'}
+                    ], function (item) { if (item.action === 'play') resumeCard(card,info); else openCard(card,'tv'); }, function () {});
+                });
+                navigationRows[r].push(tile); grid.append(tile);
+            });
+            content.append(grid);
+        }
+
+        function personPage(person) {
+            Lampa.Activity.push({ component:ID, cinema_page:'person', cinema_person:person.id, title:person.name, page:1 });
+        }
+        function showFilmography() {
+            cancelBrowse(); content.empty(); navigationRows = []; last = false;
+            content.append('<div class="lc-page-title">' + safe(object.title) + '</div>');
+            browseRequest('person/' + Number(object.cinema_person) + '/combined_credits', {}, function (data) {
+                var seen = {}, cards = [];
+                function collect(list) {
+                    if (!Array.isArray(list)) return;
+                    list.forEach(function (c) {
+                        if (!c || !c.id || !/^(movie|tv)$/.test(c.media_type) || !(c.name || c.title) || c.adult) return;
+                        var key = recommendationKey(c);
+                        if (!seen[key]) { seen[key] = true; cards.push(c); }
+                    });
+                }
+                collect(data.cast);
+                collect((Array.isArray(data.crew) ? data.crew : []).filter(function (c) {return c && c.job === 'Director';}));
+                cards.sort(function (a,b) { return (+b.popularity || 0) - (+a.popularity || 0); });
+                var cursor = 0;
+                function more() {
+                    var first = navigationRows.length;
+                    addGrid(cards.slice(cursor,cursor+30),'movie');
+                    cursor += 30;
+                    if (cursor < cards.length) {
+                        addControls([{title:'Ещё работы', action:function () {
+                            content.find('.lc-tools').remove(); navigationRows.pop(); more();
+                        }}]);
+                    }
+                    if (navigationRows[first]) { last = navigationRows[first][0]; rowIndex = first; columnIndex = 0; }
+                    guideReady();
+                }
+                if (!cards.length) content.append('<div class="lc-message">Нет доступных работ</div>');
+                more();
+            }, function () {
+                addControls([{title:'Повторить загрузку',action:showFilmography}]);
+                last = navigationRows[0][0]; guideReady();
+            }, function (data) { return Array.isArray(data.cast) || Array.isArray(data.crew); });
+        }
+        function alternateKeys(text) {
+            var a = "qwertyuiop[]asdfghjkl;'zxcvbnm,.", b = 'йцукенгшщзхъфывапролджэячсмитьбю';
+            if (text.length < 4 || !/^[a-zа-яё\s]+$/i.test(text) || (/[а-яё]/i.test(text) && /[a-z]/i.test(text))) return '';
+            var from = /[a-z]/i.test(text) ? a : b, to = from === a ? b : a;
+            return text.toLowerCase().split('').map(function (letter) {
+                var i = from.indexOf(letter);
+                return i < 0 ? letter : to.charAt(i);
+            }).join('');
+        }
         function showSearch() {
             if (cancelVoice) cancelVoice(true);
             content.empty(); navigationRows = []; last = false;
@@ -3543,10 +3884,10 @@
             history = history.filter(function (entry) { return typeof entry === 'string' && entry.length; }).slice(0, 8);
             function saveHistory(value) {
                 value = String(value || '').trim().slice(0, 100);
-                if (!value || !Lampa.Storage || !setting('lc_save_search')) return;
+                if (!value || !Lampa.Storage || !Lampa.Storage.set || !setting('lc_save_search')) return;
                 history = history.filter(function (item) { return item.toLowerCase() !== value.toLowerCase(); });
                 history.unshift(value); history = history.slice(0, 8);
-                Lampa.Storage.set('lc_search_history', history);
+                try { Lampa.Storage.set('lc_search_history', history); } catch (ignore) { /* Opening results still works if storage is full. */ }
             }
             function refreshFocus() {
                 if (!ownsActive() || !Lampa.Controller || !Lampa.Controller.collectionSet) return;
@@ -3582,16 +3923,43 @@
                 navigationRows.splice(resultStart); results.empty();
                 if (!query.trim()) { status.text('Введите название фильма или сериала.'); refreshFocus(); return; }
                 status.text('Ищем…');
-                var token = searchRun, requested = query.trim();
+                var token = searchRun, requested = query.trim(), corrected = false;
                 function requestPage(number, previousFocus) {
                     if (destroyed || token !== searchRun) return;
                     try {
                         browseRequest('search/multi', { page: number, query: encodeURIComponent(requested) }, function (data) {
                             if (destroyed || token !== searchRun) return;
                             var cards = (data && data.results || []).filter(function (card) { return card && card.id && (card.media_type === 'movie' || card.media_type === 'tv'); });
-                            status.text(cards.length || number > 1 ? 'Результаты поиска' : 'Ничего не найдено. Попробуйте другое название.');
+                            var person = (data.results || []).filter(function (p) {
+                                return p && p.media_type === 'person' && p.name && (p.id || (Array.isArray(p.known_for) && p.known_for.length));
+                            })[0];
+                            var personFirst = person && (data.results[0] === person || !cards.length);
+                            if (personFirst) {
+                                var ids = {};
+                                cards = (Array.isArray(person.known_for) ? person.known_for : []).concat(cards).filter(function (film) {
+                                    if (!film || !film.id || !/^(movie|tv)$/.test(film.media_type)) return false;
+                                    var id = recommendationKey(film);
+                                    if (ids[id]) return false;
+                                    ids[id] = true; return true;
+                                });
+                            }
+                            if (!cards.length && !personFirst && number === 1 && !corrected) {
+                                var alternative = alternateKeys(requested);
+                                if (alternative && alternative !== requested) {
+                                    corrected = true; requested = alternative; requestPage(1); return;
+                                }
+                            }
+                            var label = personFirst ? 'Известные работы · ' + person.name : 'Результаты поиска';
+                            status.text(cards.length || personFirst || number > 1 ? (corrected ? 'Другая раскладка · ' + requested : label) : 'Ничего не найдено. Попробуйте другое название.');
                             var tastes = object.cinema_taste && cards.length ? tasteIndex() : null;
                             if (object.cinema_taste) cards.forEach(function (card) { card._lc_reason = tasteMarked(card, tastes) ? '✓ Нравится' : 'Нажмите OK, если нравится'; });
+                            if (number === 1 && personFirst && person.id && !object.cinema_taste) {
+                                var works = $('<div class="lc-tool selector lc-works">' + safe(person.name) + ' · Фильмография</div>');
+                                var worksRow = navigationRows.length;
+                                navigationRows.push([works]); results.append(works);
+                                works.on('hover:focus', function () { rowIndex = worksRow; columnIndex = 0; focus(works); });
+                                works.on('hover:enter', function () { saveHistory(requested); personPage(person); });
+                            }
                             var firstNewRow = navigationRows.length;
                             if (cards.length) addGrid(cards, 'movie', results, function () { saveHistory(requested); }, 3, null, object.cinema_taste ? toggleTaste : null, tastes);
                             if (previousFocus && last === previousFocus && navigationRows[firstNewRow] && navigationRows[firstNewRow][0]) last = navigationRows[firstNewRow][0];
@@ -3829,7 +4197,7 @@
             browseTimers.forEach(function (timer) { clearTimeout(timer); });
             browseTimers = [];
         }
-        function browseRequest(path, params, success, failure) {
+        function browseRequest(path, params, success, failure, validate) {
             var run = browseRun, done = false;
             var timer = setTimeout(function () { complete(null); }, 12000);
             browseTimers.push(timer);
@@ -3837,7 +4205,7 @@
                 if (done || destroyed || run !== browseRun) return;
                 done = true;
                 clearTimeout(timer);
-                if (data && Array.isArray(data.results)) success(data);
+                if (data && (validate ? validate(data) : Array.isArray(data.results))) success(data);
                 else failure();
             }
             try { Lampa.Api.sources.tmdb.get(path, params, complete, function () { complete(null); }); }
@@ -3978,7 +4346,7 @@
             }, 250);
         }
 
-        var homeStartedAt, homeDuration;
+        var homeStartedAt, homeDuration, cacheHits = 0, catalogueCalls = 0;
         function finish() {
             hideHomeWait();
             loading = false;
@@ -4024,6 +4392,8 @@
             runId++;
             recommendRun++;
             homeStartedAt = Date.now();
+            cacheHits = catalogueCalls = 0;
+            var scope = setting('lc_cache') ? catalogueContext() : '', generation = cacheGeneration;
             progressSlots = [];
             var run = runId;
             var homeItems = ordered([{ title: 'Продолжить просмотр', path: '__continue' }].concat(ROWS), 'rows', rowId).filter(function (row) { return visibleIn('rows', rowId(row)); });
@@ -4148,7 +4518,9 @@
                     var parameters = { page: 1 };
                     if (row.masterpieces) parameters.filter = { 'vote_average.gte': '8.5', 'vote_count.gte': '200', sort_by: 'vote_average.desc' };
                     if (row.discover) parameters.filter = row.discover;
-                    Lampa.Api.sources.tmdb.get(row.discover ? 'discover/movie' : row.path, parameters, function (data) {
+                    var slot = catalogueSlot(row.path);
+                    var cached = scope && readCatalogue(slot, scope);
+                    var render = function (data) {
                         if (settled || run !== runId || destroyed) return;
                         (data && data.results || []).forEach(function (card) {
                             if (!card || !card.backdrop_path || !Array.isArray(card.genre_ids)) return;
@@ -4158,9 +4530,15 @@
                             });
                         });
                         complete(data);
-                    }, function () {
-                        complete(null);
-                    });
+                    };
+                    if (cached) { cacheHits++; render(cached); return; }
+                    catalogueCalls++;
+                    Lampa.Api.sources.tmdb.get(row.discover ? 'discover/movie' : row.path, parameters, function (data) {
+                        if (settled || run !== runId || destroyed) return;
+                        if (!data || !Array.isArray(data.results)) { complete(null); return; }
+                        if (scope && generation === cacheGeneration) saveCatalogue(slot, scope, data);
+                        render(data);
+                    }, function () { complete(null); });
                 } catch (error) {
                     if (settled) throw error;
                     if (row.path === '__recommend') {
@@ -4186,7 +4564,7 @@
             });
         });
         button.on('hover:enter', heroSources);
-        heroKeys[1].on('hover:enter', function () { openCard(current, currentType); });
+        heroKeys[1].on('hover:enter', function () { openSelection(current, currentType); });
         heroKeys[2].on('hover:enter', function () {
             toggleWatchlist(current);
         });
@@ -4276,6 +4654,8 @@
             scroll.minus();
             scroll.append(html);
             if (page === 'home') { load(); }
+            else if (page === 'guide') showGuide();
+            else if (page === 'person') showFilmography();
             else if (page === 'categories') { showCategories(); if (self.activity && self.activity.loader) self.activity.loader(false); }
             else if (page === 'recommendations') showTaste();
             else if (page === 'search') showSearch();
@@ -4304,6 +4684,7 @@
             if (revision !== tasteRevision || (started && wasPaused && page !== 'home' && page !== 'favorite' && page !== 'personal_list')) {
                 tasteRevision = revision;
                 if (page === 'home') { personalizedFeatured = false; loading = false; load(); }
+                else if (page === 'guide' && guideData) drawGuide();
                 else if (page === 'recommendations') showTaste();
                 else if (page === 'favorite') showPersonal();
                 else if (page === 'personal_list') showPersonalList();
@@ -4325,6 +4706,7 @@
             else if (started && wasPaused && page === 'personal_list') showPersonalList();
             if (page === 'home' && loading && wasPaused) showHomeWait();
             started = true;
+            if (Lampa.Storage && Lampa.Storage.get) html.toggleClass('lc-light', setting('lc_glass_blur') && Lampa.Storage.get('lc_adaptive_light', false) === true);
             if (!featuredTimer) restartCarousel();
             Lampa.Controller.add('content', {
                 toggle: function () { if (onExternalProgress === queueProgressRefresh) queueProgressRefresh(); Lampa.Controller.collectionSet(scroll.render()); homeNavigationDirty = false; Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render()); },
@@ -4346,10 +4728,10 @@
             Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render());
         };
         this.back = function () { Lampa.Activity.backward(); };
-        this.pause = function () { hideHomeWait(); stopTrailer(); resumeRun++; if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
+        this.pause = function () { clearTimeout(warmTimer); hideHomeWait(); stopTrailer(); resumeRun++; if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
-        this.destroy = function () { cancelBrowse(); hideHomeWait(); clearTimeout(progressTimer); if (onExternalProgress === queueProgressRefresh) onExternalProgress = null; stopTrailer(); resumeRun++; destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
+        this.destroy = function () { clearTimeout(warmTimer); warmImage = null; cancelBrowse(); hideHomeWait(); clearTimeout(progressTimer); if (onExternalProgress === queueProgressRefresh) onExternalProgress = null; stopTrailer(); resumeRun++; destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
     }
 
     function addMenu() {

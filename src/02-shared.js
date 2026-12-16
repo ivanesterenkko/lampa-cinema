@@ -104,3 +104,33 @@
         return '<span class="lc-rating lc-rating--' + grade + '" aria-label="Оценка ' + formatted + ' из 10">' + (grade === 'gold' ? '<span class="lc-rating__star" aria-hidden="true">★</span>' : '') + formatted + '</span>';
     }
 
+
+    // Persistent slots hold only public catalogue pages. Per-user lists are rebuilt on every visit.
+    var cacheGeneration = 0;
+    function catalogueSlot(path) { return 'lc_catalogue_v1_' + path; }
+    function clearCatalogue() {
+        cacheGeneration++;
+        ROWS.forEach(function (row) {
+            try { window.localStorage.removeItem(catalogueSlot(row.path)); } catch (ignore) {}
+        });
+    }
+    function catalogueContext() {
+        function field(key) { return Lampa.Storage && Lampa.Storage.field && Lampa.Storage.field(key) || ''; }
+        return JSON.stringify([VERSION, watchKey(), field('language'), field('tmdb_lang'), field('region'), field('source'), field('adult')]);
+    }
+    function readCatalogue(slot, scope) {
+        try {
+            var raw = window.localStorage.getItem(slot);
+            if (!raw || raw.length > 56000) return;
+            var entry = JSON.parse(raw), age = Date.now() - entry.at;
+            if (entry.scope === scope && age >= 0 && age < 300000 && Array.isArray(entry.results) &&
+                entry.results.length && entry.results.every(function (card) { return card && card.id && (card.name || card.title); })) return entry;
+        } catch (ignore) { /* Network fallback also covers private browsing. */ }
+    }
+    function saveCatalogue(slot, scope, data) {
+        if (!data || !Array.isArray(data.results) || !data.results.length) return;
+        try {
+            var raw = JSON.stringify({scope:scope, at:Date.now(), results:data.results.slice(0,20)});
+            if (raw.length <= 56000) window.localStorage.setItem(slot, raw);
+        } catch (ignore) { /* Quota errors must not block rendering. */ }
+    }
