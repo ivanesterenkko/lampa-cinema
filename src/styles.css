@@ -1149,3 +1149,6 @@ body.lc-theme-active .empty__footer .simple-button.focus,.lc .lc-card.focus .lc-
 .lc-guide-people .selector.focus,.lc-works.focus{background:#edf6ff;color:#0a1a2e;box-shadow:0 0 0 .16em #86c3ff}
 .lc-guide-people .selector.focus small{color:#2d4966}
 .lc-works{display:inline-flex;margin:.5em 0 1.5em}
+.lc.lc-tv-scroll .lc-card .lc-kind,.lc.lc-tv-scroll .lc-card .lc-rating,.lc.lc-tv-scroll .lc-card .lc-taste-badge{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.lc.lc-tv-scroll .lc-card.focus .lc-poster:after{animation:none!important;opacity:0!important}
+.lc.lc-tv-scroll .lc-strip .lc-card,.lc.lc-tv-scroll .lc-grid .lc-card{transition:none!important}

@@ -1,4 +1,24 @@
-        var warmTimer, warmImage;
+        var warmTimer, warmImage, previewCardTimer, alignedStrip;
+        var tvScreen = tvDetailLayout();
+        var navBar = html.find('.lc-nav'), navIndicator = html.find('.lc-nav__indicator');
+        if (tvScreen) html.addClass('lc-tv-scroll');
+
+        function cancelCardPreview() {
+            clearTimeout(previewCardTimer);
+            previewCardTimer = null;
+        }
+        function queueCardPreview(element, card, type) {
+            // Moving focus is synchronous. Artwork and metadata belong only to the settled card.
+            clearTimeout(warmTimer);
+            backdropRun++;
+            pendingSlide = null;
+            var run = runId;
+            previewCardTimer = setTimeout(function () {
+                previewCardTimer = null;
+                if (destroyed || paused || run !== runId || last !== element || rowIndex < 0 || !ownsActive()) return;
+                setHero(card, type);
+            }, tvScreen ? 190 : 140);
+        }
         function warmNext() {
             clearTimeout(warmTimer);
             if (!window.Image || !setting('lc_warm') || featured.length < 2 || rowIndex !== -1 ||
@@ -14,6 +34,7 @@
             }, 1400);
         }
         function setHero(card, type, direction) {
+            if (page !== 'home') return;
             stopTrailer();
             var backdrop = image(card.backdrop_path || card.background_image || card.poster_path || card.img, 'w1280');
             var imageRun = ++backdropRun;
@@ -30,11 +51,11 @@
                 function settle() {
                     base.addClass('lc-slide-reset').removeClass('lc-exit-left lc-exit-right').css('background-image', url);
                     next.addClass('lc-slide-reset').removeClass('is-visible lc-from-right lc-from-left').css('background-image', 'none');
-                    if (base[0]) void base[0].offsetWidth;
+                    if (animate && base[0]) void base[0].offsetWidth;
                     base.removeClass('lc-slide-reset');
                     next.removeClass('lc-slide-reset');
                 }
-                var animate = currentBackdrop && setting('lc_glass_motion') &&
+                var animate = currentBackdrop && !(tvScreen && rowIndex >= 0) && setting('lc_glass_motion') &&
                     !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
                 currentBackdrop = backdrop;
                 if (html[0].style && html[0].style.setProperty) html[0].style.setProperty('--lc-light-image', url);
@@ -379,17 +400,28 @@
             while (row && row.parentNode !== panel) row = row.parentNode;
             if (row && panel) panel.scrollTop = row.offsetTop;
         }
-        function markFocus(element) {
-            positionHome(element);
+        function markFocus(element, sameStrip) {
+            cancelCardPreview();
+            if (!sameStrip) positionHome(element);
+            if (!sameStrip) alignedStrip = null;
             if (visualFocus && visualFocus !== element) visualFocus.removeClass('focus');
             visualFocus = element;
             last = element;
             element.addClass('focus');
         }
         function focus(element, card, type, strip) {
-            resumeRun++; stopTrailer(); markFocus(element);
-            html.find('.lc-nav').removeClass('has-indicator'); html.find('.lc-nav__indicator').css('opacity', 0);
-            if (card) setHero(card, type);
+            var wide = wideHome();
+            var insideRows = wide && !!alignedStrip;
+            var sameStrip = insideRows && strip === alignedStrip;
+            resumeRun++;
+            if (!sameStrip) stopTrailer();
+            markFocus(element, sameStrip);
+            if (!sameStrip) {
+                navBar.removeClass('has-indicator');
+                navIndicator.css('opacity', 0);
+            }
+            if (wide && strip) alignedStrip = strip;
+            if (card && page === 'home') queueCardPreview(element, card, type);
             if (strip && strip[0] && element[0]) {
                 var target = element[0];
                 var box = strip[0];
@@ -397,6 +429,8 @@
                 if (left < box.scrollLeft + 20) box.scrollLeft = Math.max(0, left - 20);
                 else if (left + target.offsetWidth > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = left + target.offsetWidth - box.clientWidth + 35;
             }
+            // The inner panel already moved vertically. The outer Lampa scroll stays at the top.
+            if (insideRows) return;
             if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && rowIndex !== searchHistoryRow && rowIndex !== searchHistoryClearRow && window.innerWidth > 600) scroll.update(html, false);
             else if (wideHome() || (page === 'guide' && rowIndex === 0)) scroll.update(html, false);
             else scroll.update(element, true);
@@ -479,7 +513,7 @@
                 strip.append(more);
             }
             content.append(section);
-            if (!current) setHero(valid[0], type);
+            if (page === 'home' && !current) setHero(valid[0], type);
         }
 
         var lastPick;

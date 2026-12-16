@@ -220,6 +220,7 @@
             loading = true;
             runId++;
             recommendRun++;
+            cancelCardPreview(); alignedStrip = null;
             homeStartedAt = Date.now();
             cacheHits = catalogueCalls = 0;
             var scope = setting('lc_cache') ? catalogueContext() : '', generation = cacheGeneration;

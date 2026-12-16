@@ -411,6 +411,68 @@ screen.destroy();
     Lampa.Select = oldSelect;
     delete Lampa.Storage; delete Lampa.Timeline;
 })();
+(function fastScroll() {
+    var oldApi = Lampa.Api.sources.tmdb.get, oldTimeout = context.setTimeout, oldClear = context.clearTimeout;
+    var oldUpdate = Scroll.prototype.update, updates = 0, images = [], logos = [], timers = [], oldActive = active, oldControls = controls;
+    Lampa.Api.sources.tmdb.get = function (path, params, done) {
+        if (/\/images$/.test(path)) { logos.push(path); return done({logos:[]}); }
+        var entries = [];
+        for (var i = 1; i <= 10; i++) entries.push({id:i,title:'Title ' + i,backdrop_path:'/art-' + i,poster_path:'/p-' + i});
+        done({results:entries});
+    };
+    var oldPlatform = Lampa.Platform;
+    Lampa.Platform = {tv:function () { return true; }};
+    var test = new components.lampa_cinema_home();
+    active = test.activity = {loader:function () {},toggle:function () {}};
+    test.create(); test.start();
+    var root = test.render().children[0], panel = root.find('.lc-content');
+    var items = panel.children[0].find('.lc-strip').children;
+    context.window.innerWidth = 1920; context.window.innerHeight = 1080;
+    context.window.Image = function () {images.push(this);};
+    context.setTimeout = function (fn, delay) {timers.push({fn:fn,delay:delay}); return timers.length;};
+    context.clearTimeout = function (id) {if (timers[id-1]) timers[id-1].cancelled = true;};
+    Scroll.prototype.update = function () {updates++;};
+    var section = {parentNode:panel[0],offsetTop:280};
+    logos = [];
+    for (var i = 0; i < 10; i++) {
+        items[i][0].parentNode = section;
+        items[i].trigger('hover:focus');
+        assert.equal(items[i].classes.focus,true);
+        if (i) assert.equal(items[i-1].classes.focus,false);
+    }
+    function flush() {var pending = timers.slice(); pending.forEach(function (t) {if (!t.cancelled && !t.done && t.delay < 500) {t.done=true; t.fn();}});}
+    flush();
+    console.log('10 rapid moves: backdrops=' + images.length + ', logo requests=' + logos.length + ', outer updates=' + updates);
+    assert.equal(images.length,1);
+    assert.ok(/art-10$/.test(images[0].src));
+    assert.deepEqual(logos,['movie/10/images']);
+    assert.equal(updates,1);
+    assert.equal(root.find('.lc-title').value,'Title 10');
+    assert.ok(root.hasClass('lc-tv-scroll'));
+    var other = panel.children.filter(function (section) {return section.markup.indexOf('lc-mood') >= 0;})[0].find('.lc-strip').children[0];
+    other[0].parentNode = {parentNode:panel[0],offsetTop:620};
+    other.trigger('hover:focus');
+    assert.equal(panel[0].scrollTop,620,'changing rows still scrolls the inner panel');
+    assert.equal(updates,1,'vertical moves do not reset outer scroll');
+    items[2].trigger('hover:focus');
+    assert.equal(panel[0].scrollTop,280);
+    items[2].trigger('hover:enter');
+    assert.equal(pushed.pop().id,3,'OK opens the focused card before the preview delay');
+    images[0].onload();
+    assert.ok(!/art-10/.test(root.find('.lc-hero__image').styles['background-image'] || ''));
+    items[3].trigger('hover:focus');
+    root.find('.lc-nav__item').items[0].trigger('hover:focus');
+    flush();
+    assert.equal(images.length,1,'returning to navigation cancels pending card work');
+    items[4].trigger('hover:focus');
+    test.pause(); flush();
+    assert.equal(images.length,1,'leaving the page cancels pending previews');
+    test.destroy();
+    delete context.window.innerWidth; delete context.window.innerHeight; delete context.window.Image;
+    context.setTimeout = oldTimeout; context.clearTimeout = oldClear;
+    Scroll.prototype.update = oldUpdate; Lampa.Api.sources.tmdb.get = oldApi;
+    active = oldActive; controls = oldControls; Lampa.Platform = oldPlatform;
+})();
 var snapshotHistory = [];
 var snapshotClock = 1000000;
 context.Date = { now: function () { return snapshotClock; } };
