@@ -10,7 +10,7 @@
         if (object.cinema_transition === 'next') html.addClass('lc-page-next');
         else if (object.cinema_transition === 'prev') html.addClass('lc-page-prev');
         var content = html.find('.lc-content');
-        var button = html.find('.lc-hero-play'), heroIndex = 0, heroKeys = [button, html.find('.lc-hero-details'), html.find('.lc-hero-save')], logoCache = {}, backdropRun = 0, backdropTimer = null, pendingSlide = null, finishSlide = null, currentBackdrop = '';
+        var button = html.find('.lc-hero-play'), heroIndex = 0, heroKeys = [button, html.find('.lc-hero-details'), html.find('.lc-hero-save')], logoPending = {}, backdropRun = 0, backdropTimer = null, pendingSlide = null, finishSlide = null, currentBackdrop = '';
         var current = null;
         var currentType = 'movie';
         var last = false;

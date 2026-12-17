@@ -168,6 +168,9 @@ assert.equal(context.continueCaption(movieResult(2700)), 'Осталось 45 м
 assert.equal(context.continueCaption(movieResult(4800)), 'Осталось 10 мин');
 assert.equal(movieResult(5200), null, 'credits override cached 45 minutes');
 assert.equal(changes,3);
+movieResult(5200);
+movieResult(Infinity);
+assert.equal(changes,3,'duplicate and malformed player updates do not refresh the home screen');
 assert.ok(movieResult(4859));
 assert.equal(movieResult(4860), null);
 saved.lc_finished_percent = 95;

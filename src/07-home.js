@@ -22,6 +22,9 @@
                 setHero(card, type);
             }, tvScreen ? (repeating ? 160 : 70) : 140);
         }
+        function artworkKey(path) {
+            return setting('lc_cache') ? catalogueContext() + ':' + path : '';
+        }
         function warmNext() {
             clearTimeout(warmTimer);
             if (!window.Image || !setting('lc_warm') || featured.length < 2 || rowIndex !== -1 ||
@@ -84,6 +87,11 @@
                 backdropTimer = setTimeout(finishSlide, 650);
             }
             if (backdrop && backdrop !== currentBackdrop && window.Image) {
+                if (warmImage && warmImage.src === backdrop && warmImage.complete && warmImage.naturalWidth > 0) {
+                    warmImage = null;
+                    ready();
+                    return;
+                }
                 var preload = new window.Image();
                 preload.onload = ready;
                 preload.onerror = function () {
@@ -346,14 +354,28 @@
                 heroContent.addClass(direction > 0 ? 'lc-enter-right' : 'lc-enter-left');
             }
             function applyLogo(path) { if (!destroyed && current === card && path) { logo.attr('src', image(path, 'w500')).removeClass('lc-hidden'); titleNode.addClass('lc-hidden'); } }
-            if (logoCache[logoKey] !== undefined) applyLogo(logoCache[logoKey]);
+            var key = artworkKey(logoKey), cached = cachedArtwork(key), generation = cacheGeneration;
+            if (cached !== undefined) applyLogo(cached);
             else if (card.id && /^\d+$/.test(String(card.id))) {
-                logoCache[logoKey] = '';
+                var pendingKey = generation + ':' + runId + ':' + logoKey;
+                var ticket = {apply:applyLogo};
+                if (logoPending[pendingKey]) {
+                    logoPending[pendingKey].apply = applyLogo;
+                    return;
+                }
+                logoPending[pendingKey] = ticket;
+                var releaseLogo = function () {
+                    if (logoPending[pendingKey] === ticket) delete logoPending[pendingKey];
+                };
                 try { Lampa.Api.sources.tmdb.get(kind(card, type) + '/' + card.id + '/images', {}, function (data) {
                     var logos = data && Array.isArray(data.logos) ? data.logos : [];
                     var chosen = logos.filter(function (entry) { return entry.file_path && entry.iso_639_1 === 'ru'; })[0] || logos.filter(function (entry) { return entry.file_path && entry.iso_639_1 === 'en'; })[0] || logos.filter(function (entry) { return entry.file_path && !entry.iso_639_1; })[0];
-                    logoCache[logoKey] = chosen ? chosen.file_path : ''; applyLogo(logoCache[logoKey]);
-                }, function () {}); } catch (ignore) {}
+                    releaseLogo();
+                    if (destroyed) return;
+                    var path = chosen ? chosen.file_path : '';
+                    if (data && Array.isArray(data.logos)) rememberArtwork(key, path, generation);
+                    ticket.apply(path);
+                }, releaseLogo); } catch (ignore) { releaseLogo(); }
             }
         }
 
@@ -442,19 +464,17 @@
             else scroll.update(element, true);
         }
 
-        var stills = {}, stillOrder = [];
         function episodeArtwork(item, path) {
             var run = runId;
             function paint(file) {
                 if (!destroyed && runId === run) item.find('.lc-continue-art').attr('src', image(file, 'w500'));
             }
-            if (stills[path]) return paint(stills[path]);
+            var key = artworkKey(path), cached = cachedArtwork(key), generation = cacheGeneration;
+            if (cached) return paint(cached);
             try {
                 Lampa.Api.sources.tmdb.get(path, {}, function (data) {
                     if (destroyed || run !== runId || !data || !data.still_path) return;
-                    if (!stills[path]) stillOrder.push(path);
-                    stills[path] = data.still_path;
-                    if (stillOrder.length > 40) delete stills[stillOrder.shift()];
+                    rememberArtwork(key, data.still_path, generation);
                     paint(data.still_path);
                 }, function () {});
             } catch (ignore) { /* Keep the series poster. */ }
@@ -591,6 +611,7 @@
             var moods = ['Комедии', 'Приключения', 'Мелодрамы', 'Фантастика', 'Детективы', 'Ужасы'];
             var section = $('<section class="lc-row lc-mood"><div class="lc-row__title">Выберите настроение</div><div class="lc-strip"></div></section>');
             var strip = section.find('.lc-strip'), row = [];
+            row.rowPath = '__mood';
             row.section = section;
             navigationRows.push(row); rowCount++;
             moods.forEach(function (name, column) {

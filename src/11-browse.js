@@ -214,13 +214,51 @@
                 return last && (+last.season_number > +w.season || (+last.season_number === +w.season && +last.episode_number >= +w.episode));
             });
         }
+        var renderedProfile;
+        function homePosition() {
+            var row = navigationRows[rowIndex];
+            if (!row || !row.rowPath || !last || row[columnIndex] !== last || renderedProfile !== watchKey()) return null;
+            var strip = row.section.find('.lc-strip')[0];
+            return {path:row.rowPath, key:last.cinemaKey, column:columnIndex, profile:renderedProfile, left:strip && strip.scrollLeft};
+        }
+        function restoreHomePosition(position) {
+            if (!position || position.profile !== watchKey() || last) return;
+            navigationRows.some(function (row, index) {
+                if (row.rowPath !== position.path || !row.length) return false;
+                var column = Math.min(position.column, row.length - 1);
+                if (position.key) {
+                    row.some(function (item, i) {
+                        if (item.cinemaKey !== position.key) return false;
+                        column = i;
+                        return true;
+                    });
+                    // A removed movie must not leave the cursor on the "more" button.
+                    if (column && !row[column].cinemaKey) column--;
+                }
+                loadPosters(row);
+                rowIndex = index;
+                columnIndex = column;
+                last = row[column];
+                positionHome(last);
+                if (position.left && column === position.column && last.cinemaKey === position.key) {
+                    row.section.find('.lc-strip')[0].scrollLeft = position.left;
+                }
+                return true;
+            });
+        }
         function load() {
             if (loading) return;
+            var position = homePosition();
+            renderedProfile = watchKey();
             renderedRevision = externalRevision;
             loading = true;
             runId++;
             recommendRun++;
             cancelCardPreview(); alignedStrip = null;
+            logoPending = {};
+            clearTimeout(warmTimer);
+            warmImage = null;
+            stopPosterObserver();
             homeStartedAt = Date.now();
             cacheHits = catalogueCalls = 0;
             var scope = setting('lc_cache') ? catalogueContext() : '', generation = cacheGeneration;
@@ -317,6 +355,7 @@
                     addRow(result && result.title || item.title, entries, item.type, { wide: item.wide || item.masterpieces, ranked: item.ranked, upcoming: item.upcoming,
                         tastes: tastes, rowPath: item.path, personalRow: item.path.indexOf('__') === 0 && item.path !== '__recommend', row: item.path.indexOf('__') === 0 ? null : item });
                 }
+                restoreHomePosition(position);
                 homeNavigationDirty = true;
                 finish();
             }

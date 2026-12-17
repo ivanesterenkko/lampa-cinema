@@ -106,10 +106,27 @@
 
 
     // Persistent slots hold only public catalogue pages. Per-user lists are rebuilt on every visit.
-    var cacheGeneration = 0;
+    // Cache only TMDB paths. The browser owns decoded images and response bytes.
+    var cacheGeneration = 0, artworkPaths = {}, artworkKeys = [];
+    function cachedArtwork(key) {
+        var entry = artworkPaths[key];
+        if (!entry) return;
+        var age = Date.now() - entry.at;
+        if (age >= 0 && age < 300000) return entry.path;
+        delete artworkPaths[key];
+        artworkKeys.splice(artworkKeys.indexOf(key), 1);
+    }
+    function rememberArtwork(key, path, generation) {
+        if (!key || generation !== cacheGeneration || typeof path !== 'string' || path.length > 1024) return;
+        if (!artworkPaths[key]) artworkKeys.push(key);
+        artworkPaths[key] = {at:Date.now(), path:path};
+        if (artworkKeys.length > 80) delete artworkPaths[artworkKeys.shift()];
+    }
     function catalogueSlot(path) { return 'lc_catalogue_v1_' + path; }
     function clearCatalogue() {
         cacheGeneration++;
+        artworkPaths = {};
+        artworkKeys = [];
         ROWS.forEach(function (row) {
             try { window.localStorage.removeItem(catalogueSlot(row.path)); } catch (ignore) {}
         });

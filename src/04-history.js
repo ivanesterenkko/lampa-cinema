@@ -347,8 +347,16 @@
                 if (!x || !r || x.profile !== watchKey() || (r.card && r.card !== x.key)) return;
                 var m = x.entries['h' + e.hash];
                 if (!m || (r.episode != null && +r.episode !== +m.episode) || (r.season != null && +r.season !== +m.season)) return;
+                if ((r.time != null && !isFinite(+r.time)) || (r.duration != null && !isFinite(+r.duration)) ||
+                    (r.percent != null && !isFinite(+r.percent))) return;
                 var done = +r.percent >= 100 || reachedEnd(r.time, r.duration, r.percent);
                 if (!done && !(+r.time > 0 && +r.duration > 0)) return;
+                // Repeated Android callbacks for one position should not rebuild the home rows.
+                var signature = JSON.stringify([e.hash, done, +r.time, +r.duration]);
+                var now = Date.now();
+                if (x.signature === signature && now >= x.received && now - x.received < 1500) return;
+                x.signature = signature;
+                x.received = now;
                 var series = +m.episode > 0;
                 var record = { season:m.season, episode:m.episode, done:done, at:Date.now() };
                 if (!done) record.resume = {time:+r.time, duration:+r.duration};

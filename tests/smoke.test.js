@@ -318,7 +318,13 @@ assert.equal(html.find('.lc-hero__next').hasClass('is-visible'), false);
 assert.equal(html.find('.lc-title').value, 'Test film');
 assert.ok(warmLoads.length);
 warmLoads.pop()();
-assert.ok(/backdrop2.jpg/.test(heroLoads.pop().src), 'only the next banner is prefetched');
+var warmed = heroLoads.pop();
+assert.ok(/backdrop2.jpg/.test(warmed.src), 'only the next banner is prefetched');
+warmed.complete = true; warmed.naturalWidth = 1280;
+intervalCallback();
+assert.equal(heroLoads.length,0,'reuse a completed preload instead of creating another image');
+assert.equal(html.find('.lc-title').value,'Second film');
+heroTimers.shift()();
 delete context.window.Image;
 context.setTimeout = originalTimeout;
 assert.equal(typeof controls.down, 'function');
@@ -562,6 +568,67 @@ screen.destroy();
     delete context.window.IntersectionObserver;
     delete context.window.innerWidth; delete context.window.innerHeight;
     Lampa.Api.sources.tmdb.get = oldApi; Lampa.Platform = oldPlatform; active = oldActive; controls = oldControls;
+})();
+(function artworkAndReturn() {
+    var oldActive = active, oldControls = controls, oldStorage = Lampa.Storage, oldTimeline = Lampa.Timeline;
+    var oldGet = Lampa.Api.sources.tmdb.get, time = 800000, profile = 'artwork-a', enabled = true, calls = 0, reverse = false;
+    context.Date = {now:function () {return time;}};
+    Lampa.Timeline = {filename:function () {return profile;}};
+    Lampa.Storage = {get:function (name, value) {return name === 'lc_cache' ? enabled : value;}};
+    Lampa.Api.sources.tmdb.get = function (url, params, ok, fail) {
+        if (/\/images$/.test(url)) {
+            calls++;
+            if (calls === 1) return fail();
+            return ok({logos:[{iso_639_1:'ru',file_path:'/film-logo.png'}]});
+        }
+        oldGet(url, params, function (data) {
+            if (reverse && url === 'trending/all/day') data.results.reverse();
+            ok(data);
+        });
+    };
+    function launch() {
+        var c = new components.lampa_cinema_home();
+        active = c.activity = {loader:function () {},toggle:function () {}};
+        c.create(); c.start();
+        return c;
+    }
+    function visit() {
+        var c = launch();
+        var logo = c.render().children[0].find('.lc-hero__logo').attr('src');
+        c.destroy();
+        return logo;
+    }
+    // A failed request must not poison later visits.
+    visit();
+    var second = visit(), requestsBefore = calls;
+    assert.ok(/film-logo/.test(second));
+    assert.equal(visit(),second);
+    assert.equal(calls,requestsBefore,'warm opening reuses paths across component lifetimes');
+    time += 300001;
+    visit(); assert.ok(calls > requestsBefore,'expired paths refreshed');
+    requestsBefore = calls; profile = 'artwork-b';
+    visit(); assert.ok(calls > requestsBefore,'independent profile');
+    requestsBefore = calls; enabled = false;
+    visit(); assert.ok(calls > requestsBefore,'cache setting respected');
+    var home = launch(), panel = home.render().children[0].find('.lc-content');
+    function ranked() {return panel.children[0].find('.lc-strip').children;}
+    var selected = ranked()[1];
+    selected.trigger('hover:focus');
+    panel.children[0].find('.lc-strip')[0].scrollLeft = 420;
+    home.pause(); time += 300001; home.start(); controls.toggle();
+    assert.equal(panel.children[0].find('.lc-strip')[0].scrollLeft,420,'same film restores horizontal offset');
+    assert.strictEqual(lastCollectionFocus,ranked()[1]);
+    home.pause(); time += 300001; reverse = true;
+    home.start(); controls.toggle();
+    assert.notStrictEqual(ranked()[0],selected);
+    assert.equal(ranked()[0].cinemaKey,selected.cinemaKey);
+    assert.equal(panel.children[0].find('.lc-strip')[0].scrollLeft,0,'new rank ignores stale horizontal offset');
+    assert.strictEqual(lastCollectionFocus,ranked()[0],'return tracks film even if its rank changed');
+    home.pause(); profile = 'artwork-c'; home.start(); controls.toggle();
+    assert.notStrictEqual(lastCollectionFocus,ranked()[0],'never carry selection into a different profile');
+    home.destroy();
+    delete context.Date; Lampa.Timeline = oldTimeline; Lampa.Storage = oldStorage;
+    Lampa.Api.sources.tmdb.get = oldGet; active = oldActive; controls = oldControls;
 })();
 var snapshotHistory = [];
 var snapshotClock = 1000000;
