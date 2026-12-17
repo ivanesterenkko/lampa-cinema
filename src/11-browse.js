@@ -170,7 +170,7 @@
             clearTimeout(homeWaitTimer);
             homeWaitTimer = setTimeout(function () {
                 if (!loading || destroyed || paused || !ownsActive() || homeWait) return;
-                homeWait = $('<div class="lc-home-wait" role="status">Загружаем главную…</div>');
+                homeWait = $('<div class="lc-home-wait" role="status"><span class="lc-home-wait__panel">Загружаем главную…</span></div>');
                 $('body').append(homeWait);
             }, 250);
         }
@@ -293,6 +293,8 @@
             columnIndex = 0;
             content.empty();
             function renderHome() {
+                observePosters();
+                var tastes = tasteIndex();
                 for (var i = 0; i < homeItems.length; i++) {
                     var item = homeItems[i], index = homeRows.indexOf(item);
                     if (item.path === '__continue' || item.path === '__first' || item.path === '__episodes') {
@@ -313,7 +315,7 @@
                     if (item.ranked) entries = entries.slice(0, 10);
                     if (item.masterpieces) entries = entries.filter(function (card) { return Number(card.vote_average) >= 8.5 && Number(card.vote_count) >= 200; });
                     addRow(result && result.title || item.title, entries, item.type, { wide: item.wide || item.masterpieces, ranked: item.ranked, upcoming: item.upcoming,
-                        rowPath: item.path, personalRow: item.path.indexOf('__') === 0 && item.path !== '__recommend', row: item.path.indexOf('__') === 0 ? null : item });
+                        tastes: tastes, rowPath: item.path, personalRow: item.path.indexOf('__') === 0 && item.path !== '__recommend', row: item.path.indexOf('__') === 0 ? null : item });
                 }
                 homeNavigationDirty = true;
                 finish();

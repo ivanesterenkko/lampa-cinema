@@ -459,6 +459,38 @@
                 }, function () {});
             } catch (ignore) { /* Keep the series poster. */ }
         }
+        var posterObserver;
+        function stopPosterObserver() {
+            if (posterObserver) posterObserver.disconnect();
+            posterObserver = null;
+        }
+        function loadPosters(row) {
+            if (!row || !row.pendingArt) return;
+            if (posterObserver) posterObserver.unobserve(row.section[0]);
+            var pending = row.pendingArt;
+            row.pendingArt = null;
+            pending.forEach(function (entry) {
+                entry.item.find('.lc-continue-art').attr('src', entry.url);
+            });
+        }
+        function observePosters() {
+            stopPosterObserver();
+            if (!tvScreen || !wideHome() || !window.IntersectionObserver) return;
+            var run = runId;
+            try {
+                posterObserver = new window.IntersectionObserver(function (entries) {
+                    if (destroyed || run !== runId) return;
+                    entries.forEach(function (entry) {
+                        if (!entry.isIntersecting && !(entry.intersectionRatio > 0)) return;
+                        navigationRows.some(function (row) {
+                            if (!row.section || row.section[0] !== entry.target) return false;
+                            loadPosters(row);
+                            return true;
+                        });
+                    });
+                }, {root:content[0],rootMargin:Math.ceil(window.innerHeight * 0.75) + 'px 0px'});
+            } catch (ignore) { posterObserver = null; }
+        }
         function addRow(title, cards, type, options) {
             options = options || {};
             var valid = [];
@@ -478,7 +510,9 @@
             var navigationRow = [];
             navigationRow.section = section;
             navigationRow.rowPath = options.continue ? '__continue' : options.rowPath;
-            var tastes, timelineIndex = options.continue ? (options.timelineIndex || continueTimelineIndex()) : null;
+            // Progress rows can be replaced in place and episode stills override their poster.
+            if (posterObserver && rowCount > 3 && !options.continue && options.rowPath !== '__first' && options.rowPath !== '__episodes') navigationRow.pendingArt = [];
+            var tastes = options.tastes, timelineIndex = options.continue ? (options.timelineIndex || continueTimelineIndex()) : null;
             navigationRows.push(navigationRow);
             valid.forEach(function (card, column) {
                 if (!options.continue && !tastes) tastes = tasteIndex();
@@ -489,8 +523,9 @@
                 var watch = options.continue ? options.details[cards.indexOf(card)] : null;
                 var progress = watch ? watch.progress : 0;
                 var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '') + (options.ranked ? ' lc-card--ranked' : '');
-                var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
+                var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster && !navigationRow.pendingArt ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
                 var item = $(markup);
+                if (navigationRow.pendingArt && poster) navigationRow.pendingArt.push({item:item, url:poster});
                 item.cinemaKey = recommendationKey(card);
                 if (page === 'home' && !watch && !options.upcoming) item.cinemaPick = card;
                 if (watch && watch.next) item.find('.lc-poster').append('<span class="lc-episode-tag">Следующая серия</span>');
@@ -503,7 +538,7 @@
                 }
                 bindQuick(item, card, type, watch);
                 navigationRow.push(item);
-                item.on('hover:focus', function () { rowIndex = navigationRows.indexOf(navigationRow); columnIndex = column; focus(item, card, type, strip); });
+                item.on('hover:focus', function () { loadPosters(navigationRow); rowIndex = navigationRows.indexOf(navigationRow); columnIndex = column; focus(item, card, type, strip); });
                 item.on('hover:enter', function () { if (watch) resumeCard(card, watch); else openSelection(card, type); });
                 strip.append(item);
             });
@@ -511,7 +546,7 @@
                 var more = $('<div class="lc-card selector' + (options.wide ? ' lc-card--wide' : '') + '"><div class="lc-poster lc-more">Посмотреть всё &nbsp;›</div><div class="lc-card__title">' + safe(title) + '</div></div>');
                 var moreColumn = navigationRow.length;
                 navigationRow.push(more);
-                more.on('hover:focus', function () { rowIndex = navigationRows.indexOf(navigationRow); columnIndex = moreColumn; focus(more, null, type, strip); });
+                more.on('hover:focus', function () { loadPosters(navigationRow); rowIndex = navigationRows.indexOf(navigationRow); columnIndex = moreColumn; focus(more, null, type, strip); });
                 more.on('hover:enter', function () {
                     if (options.personal) Lampa.Activity.push({ component: ID, title: title, cinema_page: 'personal_list', cinema_list: options.personal, page: 1 });
                     else openCollection(options.row);
@@ -519,6 +554,13 @@
                 strip.append(more);
             }
             content.append(section);
+            if (navigationRow.pendingArt) {
+                try { posterObserver.observe(section[0]); }
+                catch (ignore) {
+                    stopPosterObserver();
+                    navigationRows.forEach(loadPosters);
+                }
+            }
             if (page === 'home' && !current) setHero(valid[0], type);
         }
 

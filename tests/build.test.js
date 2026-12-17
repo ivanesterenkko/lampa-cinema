@@ -21,6 +21,19 @@ try {
     var original = fs.readFileSync(target, 'utf8');
     assert.equal(run().status, 0, 'build succeeds');
     assert.equal(fs.readFileSync(target, 'utf8'), original, 'build is deterministic');
+    var css = fs.readFileSync(path.join(fixture, "src", "styles.css"), "utf8");
+    function sharedStyle(selectors, property) {
+        assert.ok(css.split('}').some(function (rule) {
+            var parts = rule.split('{');
+            var names = parts[parts.length - 2] || '';
+            return selectors.every(function (name) { return names.trim().split(',').indexOf(name) >= 0; }) &&
+                parts[parts.length - 1].indexOf(property) >= 0;
+        }), 'shared Cinema Glass style for ' + selectors.join(', '));
+    }
+    sharedStyle(['.lc', '.lc-home-wait'], 'background-image:radial-gradient');
+    sharedStyle(['.lc-editor-layer .lc-editor-panel', '.lc-dash .lc-dash-sheet', '.lc-home-wait .lc-home-wait__panel'], 'var(--lc-panel-fill)');
+    sharedStyle(['.lc-dash .selector.focus', '.lc-guide-people .selector.focus', '.lc-episode.focus', '.lc-search-keyboard .lc-search-key.focus'], 'var(--lc-focus-fill)');
+
     fs.appendFileSync(path.join(fixture, 'src', 'styles.css'), '\n.lc-build-test{color:red}\n');
     assert.notEqual(run(['--check']).status, 0, 'outdated output is rejected');
     assert.equal(run().status, 0, 'changed styles can be rebuilt');

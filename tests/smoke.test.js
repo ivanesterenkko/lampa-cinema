@@ -496,6 +496,73 @@ screen.destroy();
     Scroll.prototype.update = oldUpdate; Lampa.Api.sources.tmdb.get = oldApi;
     active = oldActive; controls = oldControls; Lampa.Platform = oldPlatform;
 })();
+(function tvPosterWindow() {
+    var oldApi = Lampa.Api.sources.tmdb.get, oldPlatform = Lampa.Platform, oldActive = active, oldControls = controls;
+    var observed, notify, disconnected, sequence;
+    Lampa.Platform = {tv:function () {return true;}};
+    context.window.innerWidth = 1920; context.window.innerHeight = 1080;
+    Lampa.Api.sources.tmdb.get = function (path, params, done) {
+        if (/\/images$/.test(path)) return done({logos:[]});
+        var cards = [];
+        for (var i = 0; i < 10; i++) {
+            var id = ++sequence;
+            cards.push({id:id,title:'Film ' + id,poster_path:'/poster-' + id,backdrop_path:'/art-' + id,vote_average:9,vote_count:1000});
+        }
+        done({results:cards});
+    };
+    function launch() {
+        sequence = 0;
+        var home = new components.lampa_cinema_home();
+        active = home.activity = {loader:function () {},toggle:function () {}};
+        home.create(); home.start();
+        var rows = home.render().children[0].find('.lc-content').children;
+        function count() {
+            var total = 0;
+            rows.forEach(function (row) {
+                row.find('.lc-strip').children.forEach(function (item) {
+                    if (/lc-continue-art[^>]+ src=/.test(item.markup) || item.find('.lc-continue-art').attr('src')) total++;
+                });
+            });
+            return total;
+        }
+        return {home:home,rows:rows,count:count};
+    }
+    var fallback = launch(), all = fallback.count();
+    fallback.home.destroy();
+    context.window.IntersectionObserver = function (callback) {
+        observed = []; notify = callback;
+        this.observe = function (node) {observed.push(node);};
+        this.unobserve = function (node) {observed.splice(observed.indexOf(node),1);};
+        this.disconnect = function () {disconnected = true;};
+    };
+    var tv = launch(), initial = tv.count();
+    console.log('TV poster URLs at creation: fallback=' + all + ', observed=' + initial);
+    assert.ok(initial >= 20 && initial < all);
+    function near(node) { notify([{target:node,isIntersecting:true}]); }
+    var first = observed[0], last = observed[observed.length-1];
+    notify([{target:first,isIntersecting:false,intersectionRatio:0}]);
+    assert.equal(tv.count(),initial);
+    near(first); near(first);
+    assert.equal(tv.count(),initial + 10);
+    var row = tv.rows.filter(function (section) {return section[0] === last;})[0];
+    row.find('.lc-strip').children[0].trigger('hover:focus');
+    assert.equal(tv.count(),initial + 20,'focus covers jumps before observer delivery');
+    observed.slice().forEach(near);
+    assert.equal(tv.count(),all);
+    tv.home.destroy();
+    assert.ok(disconnected);
+    context.window.IntersectionObserver = function () {
+        var seen = 0;
+        this.observe = function () { if (++seen === 2) throw new Error('incomplete TV implementation'); };
+        this.disconnect = function () {};
+    };
+    var partial = launch();
+    assert.equal(partial.count(),all,'recover queued and future rows if observing fails');
+    partial.home.destroy();
+    delete context.window.IntersectionObserver;
+    delete context.window.innerWidth; delete context.window.innerHeight;
+    Lampa.Api.sources.tmdb.get = oldApi; Lampa.Platform = oldPlatform; active = oldActive; controls = oldControls;
+})();
 var snapshotHistory = [];
 var snapshotClock = 1000000;
 context.Date = { now: function () { return snapshotClock; } };
