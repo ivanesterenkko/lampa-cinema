@@ -235,6 +235,7 @@
                     // A removed movie must not leave the cursor on the "more" button.
                     if (column && !row[column].cinemaKey) column--;
                 }
+                mountRow(row);
                 loadPosters(row);
                 rowIndex = index;
                 columnIndex = column;
@@ -259,6 +260,10 @@
             clearTimeout(warmTimer);
             warmImage = null;
             stopPosterObserver();
+            cancelFrame(windowFrame); windowFrame = 0;
+            clearPosters();
+            cancelArt();
+            virtualHome = false;
             homeStartedAt = Date.now();
             cacheHits = catalogueCalls = 0;
             var scope = setting('lc_cache') ? catalogueContext() : '', generation = cacheGeneration;
@@ -356,6 +361,7 @@
                         tastes: tastes, rowPath: item.path, personalRow: item.path.indexOf('__') === 0 && item.path !== '__recommend', row: item.path.indexOf('__') === 0 ? null : item });
                 }
                 restoreHomePosition(position);
+                queueWindow();
                 homeNavigationDirty = true;
                 finish();
             }

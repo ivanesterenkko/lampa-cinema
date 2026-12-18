@@ -1143,7 +1143,37 @@ body.lc-reduce-blur .lc-dash,body.lc-reduce-blur .lc-home-wait{--lc-panel-fill:r
 @media(max-width:800px){.lc-guide-info{width:92%;padding:1.3em}.lc-guide-title{font-size:2em}.lc-guide-people{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .lc-guide-story.is-expanded{display:block;-webkit-line-clamp:unset}
 .lc-works{display:inline-flex;margin:.5em 0 1.5em}
-.lc.lc-tv-scroll .lc-card .lc-kind,.lc.lc-tv-scroll .lc-card .lc-rating,.lc.lc-tv-scroll .lc-card .lc-taste-badge{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-.lc.lc-tv-scroll .lc-card.focus .lc-poster:after{animation:none!important;opacity:0!important}
+.lc.lc-tv-scroll.lc-lite-scroll .lc-card .lc-kind,.lc.lc-tv-scroll.lc-lite-scroll .lc-card .lc-rating,.lc.lc-tv-scroll.lc-lite-scroll .lc-card .lc-taste-badge{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.lc.lc-tv-scroll.lc-lite-scroll .lc-card.focus .lc-poster:after{animation:none!important;opacity:0!important}
 .lc.lc-tv-scroll:not(.lc-inner) .lc-content{scroll-behavior:auto}
-.lc.lc-tv-scroll .lc-mood-card,.lc.lc-tv-scroll .lc-strip .lc-card,.lc.lc-tv-scroll .lc-grid .lc-card{transition:none!important}
+.lc.lc-tv-scroll.lc-lite-scroll .lc-mood-card,.lc.lc-tv-scroll.lc-lite-scroll .lc-strip .lc-card,.lc.lc-tv-scroll.lc-lite-scroll .lc-grid .lc-card{transition:none!important}
+/* TV transitions use final geometry and animate only the composite layers. */
+.lc.lc-composite:not(.lc-inner) .lc-hero,.lc.lc-composite .lc-hero__content,.lc.lc-composite .lc-hero__logo,.lc.lc-composite .lc-description,.lc.lc-composite .lc-hero__metadata{transition:none!important}
+.lc.lc-composite .lc-hero__actions{transition:opacity .18s ease!important}
+.lc.lc-composite .lc-hero__frames{transform-origin:top center}
+.lc.lc-composite .lc-hero__content{transform-origin:top left}
+.lc.lc-composite .lc-hero__frames{overflow:hidden}
+@media(min-width:801px) and (orientation:landscape) and (prefers-reduced-motion:no-preference){
+body:not(.lc-motion-off) .lc.lc-tv-scroll:not(.lc-lite-scroll):not(.lc-inner):not(.lc-rushing) .lc-content{scroll-behavior:smooth}
+}
+.lc.lc-rushing .lc-content{scroll-behavior:auto!important}
+.lc.lc-rushing .lc-card.focus .lc-poster:after{animation:none!important;opacity:0}
+.lc.lc-frozen *{animation-play-state:paused!important}
+.lc-meter{position:fixed;z-index:1101;left:2vw;bottom:2vh;max-width:96vw;padding:.55em .9em;background:#081324ed;color:#eff8ff;border-radius:.85em;border:1px solid #aacfff62;pointer-events:none;font:500 max(13px,1vw)/1.4 "Cinema Inter",sans-serif;font-variant-numeric:tabular-nums}
+.lc.lc-tv-scroll .lc-poster img{object-fit:cover}
+.lc.lc-tv-scroll .lc-strip{box-sizing:border-box}
+.lc.lc-rushing .lc-card:not(.focus) .lc-kind,.lc.lc-rushing .lc-card:not(.focus) .lc-rating,.lc.lc-rushing .lc-card:not(.focus) .lc-taste-badge{-webkit-backdrop-filter:none;backdrop-filter:none}
+.lc.lc-tv-scroll .lc-card:not(.focus) .lc-poster:after{will-change:auto}
+.lc.lc-composite .lc-hero{overflow:visible}
+.lc.lc-tv-scroll .lc-nav.lc-sampled{overflow:hidden;background:#10192b;backdrop-filter:none;-webkit-backdrop-filter:none}
+.lc-nav-sample{position:absolute;pointer-events:none;z-index:-2;left:-30px;top:-30px;width:calc(100% + 60px);height:calc(100% + 60px);filter:blur(14px)}
+.lc-nav.lc-sampled:after{content:"";position:absolute;pointer-events:none;z-index:-1;inset:0;background:linear-gradient(160deg,rgba(124,135,156,.38),rgba(37,40,52,.59) 52%,rgba(19,22,29,.74))}
+.lc-glass-low .lc-nav.lc-sampled:after{background:rgba(22,24,31,.96)}
+.lc-glass-high .lc-nav.lc-sampled:after{background:rgba(22,24,31,.66)}
+.lc-reduce-blur .lc-nav-sample,.lc-reduce-blur .lc-nav.lc-sampled:after,.lc-light-sample,.lc.lc-soft-light .lc-hero__shade:after{display:none}
+.lc.lc-light .lc-light-sample{display:block;position:absolute;left:2%;bottom:8%;width:48%;height:39%;opacity:.22;filter:blur(4em) saturate(1.7);pointer-events:none}
+.lc-playing .player-panel:not(.panel--visible) .button{backdrop-filter:none;-webkit-backdrop-filter:none}
+@supports ((backdrop-filter:blur(1px)) and (mask-image:radial-gradient(black,transparent)) and selector(:has(*))){
+body:not(.lc-reduce-blur) .lc-playing .player-panel.panel--visible:not(.panel--norewind) .player-panel__center:has(>.lc-skip:first-child + .player-panel__playpause:not(.hide) + .lc-skip:last-child):before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;backdrop-filter:blur(16px);mask-image:radial-gradient(circle 1.5em at 1.86em 50%,black 97%,transparent),radial-gradient(circle 2.55em at 50% 50%,black 97%,transparent),radial-gradient(circle 1.5em at calc(100% - 1.86em) 50%,black 97%,transparent)}
+.lc-playing .player-panel.panel--visible:not(.panel--norewind) .player-panel__center:has(>.lc-skip:first-child + .player-panel__playpause:not(.hide) + .lc-skip:last-child)>.button{backdrop-filter:none;-webkit-backdrop-filter:none}
+}

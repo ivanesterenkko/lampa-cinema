@@ -569,6 +569,77 @@ screen.destroy();
     delete context.window.innerWidth; delete context.window.innerHeight;
     Lampa.Api.sources.tmdb.get = oldApi; Lampa.Platform = oldPlatform; active = oldActive; controls = oldControls;
 })();
+(function tvPerformance() {
+    var oldActive = active, oldControls = controls, oldPlatform = Lampa.Platform, oldGet = Lampa.Api.sources.tmdb.get;
+    var oldFind = Fake.prototype.find, oldStorage = Lampa.Storage, images = [], clock = 100;
+    Fake.prototype.find = function (name) {
+        var el = oldFind.call(this,name);
+        if (name === '.lc-continue-art' && !el[0].tagName) {
+            el[0].tagName = 'IMG';
+            images.push(el[0]);
+        }
+        return el;
+    };
+    Lampa.Storage = {get:function (key,d) {return key === 'lc_meter' ? true : d;}};
+    context.window.performance = {now:function () {return clock;}};
+    function inFlight() {return images.filter(function (item) {return !!item.onload;});}
+    var seq = 0, frames = {}, frameId = 0, oldNav = context.Navigator.focus;
+    Lampa.Platform = {tv:function () {return true;}};
+    context.window.innerWidth = 1920; context.window.innerHeight = 1080;
+    context.window.requestAnimationFrame = function (fn) { frames[++frameId] = fn; return frameId; };
+    context.window.cancelAnimationFrame = function (id) {delete frames[id];};
+    function frame() {clock+=100; var work = frames; frames = {}; Object.keys(work).forEach(function (k) {work[k](frameId*16);});}
+    Lampa.Api.sources.tmdb.get = function (path, params, done) {
+        if (/\/images$/.test(path)) return done({logos:[]});
+        var list = [];
+        for (var i = 0; i < 10; i++) {
+            var id = ++seq;
+            list.push({id:id,title:'Title '+id,poster_path:'/p'+id,backdrop_path:'/b'+id,vote_average:9,vote_count:1500});
+        }
+        done({results:list});
+    };
+    var test = new components.lampa_cinema_home();
+    active = test.activity = {loader:function () {},toggle:function () {}};
+    test.create(); test.start();
+    var root = test.render().children[0], rows = root.find('.lc-content').children;
+    function cards(i) {return rows[i].find('.lc-strip').children;}
+    function count() {return rows.reduce(function (sum,r,i) {return sum+cards(i).filter(function (x) {return !!x.cinemaKey;}).length;},0);}
+    var initial = count(), max = initial, at;
+    assert.equal(initial,30);
+    assert.equal(inFlight().length,4);
+    inFlight()[0].onload();
+    assert.equal(inFlight().length,4,'queue refills a free slot');
+    var meter = body.children.filter(function (child) {return /lc-meter/.test(child.markup);}).pop();
+    for (var tick=0;tick<12;tick++) frame();
+    assert.match(meter.value,/10 FPS/);
+    context.Navigator.focus = function (node) {
+        var found;
+        rows.forEach(function (r,i) {cards(i).forEach(function (item) {if (item[0] === node) {found = item; at = i;}});});
+        assert.ok(found,'remote target must be mounted');
+        found.trigger('hover:focus');
+    };
+    for (var k=0;k<rows.length;k++) {
+        controls.down(); assert.equal(at,k); frame(); max=Math.max(max,count());
+    }
+    assert.ok(max <= 40);
+    var end = count();
+    for (k=rows.length-2;k>=0;k--) {controls.up();assert.equal(at,k);}
+    frame();
+    controls.right(); cards(0)[1].trigger('hover:enter');
+    assert.equal(pushed.pop().id,2,'rebuilt row opens its original film');
+    console.log('TV mounted film cards: initial='+initial+', peak after frames='+max+', last='+end);
+    test.pause(); frame();
+    assert.equal(Object.keys(frames).length,0);
+    test.destroy(); frame();
+    assert.equal(inFlight().length,0);
+    Fake.prototype.find = oldFind;
+    Lampa.Storage = oldStorage;
+    delete context.window.performance;
+    assert.equal(Object.keys(frames).length,0);
+    delete context.window.innerWidth;delete context.window.innerHeight;
+    delete context.window.requestAnimationFrame; delete context.window.cancelAnimationFrame;
+    context.Navigator.focus=oldNav; active=oldActive;controls=oldControls;Lampa.Platform=oldPlatform;Lampa.Api.sources.tmdb.get=oldGet;
+})();
 (function artworkAndReturn() {
     var oldActive = active, oldControls = controls, oldStorage = Lampa.Storage, oldTimeline = Lampa.Timeline;
     var oldGet = Lampa.Api.sources.tmdb.get, time = 800000, profile = 'artwork-a', enabled = true, calls = 0, reverse = false;

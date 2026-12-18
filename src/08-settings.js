@@ -7,11 +7,14 @@
             var opacity = Lampa.Storage.get('lc_glass_opacity', 'medium');
             $('body').toggleClass('lc-glass-low', active && opacity === 'low').toggleClass('lc-glass-high', active && opacity === 'high');
             html.toggleClass('lc-light', !!active && setting('lc_glass_blur') && Lampa.Storage.get('lc_adaptive_light', false) === true);
+            if (tvScreen) html.toggleClass('lc-lite-scroll', !setting('lc_tv_motion'));
+            if (active && Lampa.Storage.get('lc_meter',false)) startMeter();
+            else stopMeter();
             if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update();
         }
         var dashboardGroup = 0, dashboardRow = 0;
         var defaults = {
-            lc_auto_start: true, lc_hide_header: true, lc_glass_blur: true, lc_glass_opacity: 'medium',
+            lc_meter:false, lc_tv_motion:true, lc_auto_start: true, lc_hide_header: true, lc_glass_blur: true, lc_glass_opacity: 'medium',
             lc_glass_motion: true, lc_hero_trailers: true, lc_preview_delay: 7, lc_rotation: 8,
             lc_finished_percent: 90, lc_min_seconds: 60, lc_next_delay: 10,
             lc_recommend_personal: true, lc_save_search: true, lc_cache: true, lc_warm: true, lc_adaptive_light: false, lc_guide: false
@@ -25,6 +28,9 @@
         function openDashboard() {
             if (editorClose || destroyed) return;
             stopTrailer();
+            cancelCardPreview();
+            clearTimeout(warmTimer);
+            html.addClass('lc-frozen');
             var pane = $('<div class="lc-editor-layer lc-dash"><div class="lc-dash-sheet"><div class="lc-dash-side"><strong>Cinema Glass</strong><div class="lc-dash-menu"></div><small>Версия ' + VERSION + '</small></div><div class="lc-dash-main"><div class="lc-dash-heading"></div><div class="lc-dash-list"></div><div class="lc-dash-tip"></div></div></div></div>');
             var menu = pane.find('.lc-dash-menu'), list = pane.find('.lc-dash-list'), tip = pane.find('.lc-dash-tip');
             var tabs = [], rows = [], inside = false, closed = false;
@@ -60,7 +66,9 @@
                     ['Следующий баннер', 'Заранее загрузить один следующий фон при автоматической смене.', 'lc_warm'],
                     ['Быстрый режим', 'Отключить размытие, анимацию, свет, трейлеры и предзагрузку. Включить кеш.', 'fast'],
                     ['Обычный режим', 'Вернуть стандартные параметры эффектов и загрузки.', 'normal'],
-                    ['Очистить кеш', 'Удалить подборки и адреса изображений из кеша Cinema. Списки и история сохранятся.', 'clearCache']
+                    ['Очистить кеш', 'Удалить подборки и адреса изображений из кеша Cinema. Списки и история сохранятся.', 'clearCache'],
+                    ['Эффекты при прокрутке ТВ', 'Блики, плавное движение и стекло на значках. Отключите для мгновенного перехода между рядами.', 'lc_tv_motion'],
+                    ['Счётчик производительности', 'Кадры в секунду, задержка до кадра, элементы экрана и очередь постеров. Повторное нажатие скроет панель.', 'lc_meter']
                 ]],
                 ['Система', [
                     ['Диагностика', 'Время последней загрузки главной, число рядов и ошибки на этом экране.', 'info'],
@@ -72,6 +80,8 @@
             function close(returnFocus) {
                 if (closed) return;
                 closed = true; editorClose = null; pane.remove();
+                html.removeClass('lc-frozen');
+                if (!destroyed && !paused) {pumpPosters(); queueWindow(); prepareGlass(currentBackdrop);}
                 if (returnFocus && ownsActive() && !destroyed) {
                     if (layoutDirty) Lampa.Activity.replace({}, false);
                     else Lampa.Controller.toggle('content');
@@ -83,10 +93,10 @@
                 var key = def[2], values = def[3];
                 if (key === 'fast' || key === 'normal' || key === 'clearCache') {
                     if (key === 'clearCache') {
-                        clearCatalogue();
+                        clearCatalogue(); recentArt = []; warmImage = null; metrics.hits = 0;
                         tip.text('Кеш каталога очищен.');
                     } else {
-                        ['lc_glass_blur','lc_glass_motion','lc_hero_trailers','lc_adaptive_light','lc_warm','lc_cache'].forEach(function (name) {
+                        ['lc_glass_blur','lc_glass_motion','lc_hero_trailers','lc_adaptive_light','lc_warm','lc_cache','lc_tv_motion'].forEach(function (name) {
                             Lampa.Storage.set(name, key === 'fast' ? name === 'lc_cache' : defaults[name]);
                         });
                         updateShell(true);
@@ -99,7 +109,7 @@
                     var value = values ? values[(values.indexOf(Lampa.Storage.get(key, defaults[key])) + 1) % values.length] : !Lampa.Storage.get(key, defaults[key]);
                     Lampa.Storage.set(key, value);
                     if (key === 'lc_rotation') restartCarousel();
-                    if (key === 'lc_cache' && !value) clearCatalogue();
+                    if (key === 'lc_cache' && !value) {clearCatalogue(); recentArt = []; metrics.hits = 0;}
                     if (key === 'lc_recommend_personal') { changedTaste(); layoutDirty = true; }
                     if (key === 'lc_save_search' && page === 'search') layoutDirty = true;
                     if ((key === 'lc_finished_percent' || key === 'lc_min_seconds') && (page === 'home' || page === 'favorite')) layoutDirty = true;

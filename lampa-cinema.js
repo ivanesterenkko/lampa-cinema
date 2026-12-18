@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.21.5';
+    var VERSION = '4.22.0';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -2083,10 +2083,40 @@
             "@media(max-width:800px){.lc-guide-info{width:92%;padding:1.3em}.lc-guide-title{font-size:2em}.lc-guide-people{grid-template-columns:repeat(3,minmax(0,1fr))}}" +
             ".lc-guide-story.is-expanded{display:block;-webkit-line-clamp:unset}" +
             ".lc-works{display:inline-flex;margin:.5em 0 1.5em}" +
-            ".lc.lc-tv-scroll .lc-card .lc-kind,.lc.lc-tv-scroll .lc-card .lc-rating,.lc.lc-tv-scroll .lc-card .lc-taste-badge{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}" +
-            ".lc.lc-tv-scroll .lc-card.focus .lc-poster:after{animation:none!important;opacity:0!important}" +
+            ".lc.lc-tv-scroll.lc-lite-scroll .lc-card .lc-kind,.lc.lc-tv-scroll.lc-lite-scroll .lc-card .lc-rating,.lc.lc-tv-scroll.lc-lite-scroll .lc-card .lc-taste-badge{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}" +
+            ".lc.lc-tv-scroll.lc-lite-scroll .lc-card.focus .lc-poster:after{animation:none!important;opacity:0!important}" +
             ".lc.lc-tv-scroll:not(.lc-inner) .lc-content{scroll-behavior:auto}" +
-            ".lc.lc-tv-scroll .lc-mood-card,.lc.lc-tv-scroll .lc-strip .lc-card,.lc.lc-tv-scroll .lc-grid .lc-card{transition:none!important}";
+            ".lc.lc-tv-scroll.lc-lite-scroll .lc-mood-card,.lc.lc-tv-scroll.lc-lite-scroll .lc-strip .lc-card,.lc.lc-tv-scroll.lc-lite-scroll .lc-grid .lc-card{transition:none!important}" +
+            "/* TV transitions use final geometry and animate only the composite layers. */" +
+            ".lc.lc-composite:not(.lc-inner) .lc-hero,.lc.lc-composite .lc-hero__content,.lc.lc-composite .lc-hero__logo,.lc.lc-composite .lc-description,.lc.lc-composite .lc-hero__metadata{transition:none!important}" +
+            ".lc.lc-composite .lc-hero__actions{transition:opacity .18s ease!important}" +
+            ".lc.lc-composite .lc-hero__frames{transform-origin:top center}" +
+            ".lc.lc-composite .lc-hero__content{transform-origin:top left}" +
+            ".lc.lc-composite .lc-hero__frames{overflow:hidden}" +
+            "@media(min-width:801px) and (orientation:landscape) and (prefers-reduced-motion:no-preference){" +
+            "body:not(.lc-motion-off) .lc.lc-tv-scroll:not(.lc-lite-scroll):not(.lc-inner):not(.lc-rushing) .lc-content{scroll-behavior:smooth}" +
+            "}" +
+            ".lc.lc-rushing .lc-content{scroll-behavior:auto!important}" +
+            ".lc.lc-rushing .lc-card.focus .lc-poster:after{animation:none!important;opacity:0}" +
+            ".lc.lc-frozen *{animation-play-state:paused!important}" +
+            ".lc-meter{position:fixed;z-index:1101;left:2vw;bottom:2vh;max-width:96vw;padding:.55em .9em;background:#081324ed;color:#eff8ff;border-radius:.85em;border:1px solid #aacfff62;pointer-events:none;font:500 max(13px,1vw)/1.4 \"Cinema Inter\",sans-serif;font-variant-numeric:tabular-nums}" +
+            ".lc.lc-tv-scroll .lc-poster img{object-fit:cover}" +
+            ".lc.lc-tv-scroll .lc-strip{box-sizing:border-box}" +
+            ".lc.lc-rushing .lc-card:not(.focus) .lc-kind,.lc.lc-rushing .lc-card:not(.focus) .lc-rating,.lc.lc-rushing .lc-card:not(.focus) .lc-taste-badge{-webkit-backdrop-filter:none;backdrop-filter:none}" +
+            ".lc.lc-tv-scroll .lc-card:not(.focus) .lc-poster:after{will-change:auto}" +
+            ".lc.lc-composite .lc-hero{overflow:visible}" +
+            ".lc.lc-tv-scroll .lc-nav.lc-sampled{overflow:hidden;background:#10192b;backdrop-filter:none;-webkit-backdrop-filter:none}" +
+            ".lc-nav-sample{position:absolute;pointer-events:none;z-index:-2;left:-30px;top:-30px;width:calc(100% + 60px);height:calc(100% + 60px);filter:blur(14px)}" +
+            ".lc-nav.lc-sampled:after{content:\"\";position:absolute;pointer-events:none;z-index:-1;inset:0;background:linear-gradient(160deg,rgba(124,135,156,.38),rgba(37,40,52,.59) 52%,rgba(19,22,29,.74))}" +
+            ".lc-glass-low .lc-nav.lc-sampled:after{background:rgba(22,24,31,.96)}" +
+            ".lc-glass-high .lc-nav.lc-sampled:after{background:rgba(22,24,31,.66)}" +
+            ".lc-reduce-blur .lc-nav-sample,.lc-reduce-blur .lc-nav.lc-sampled:after,.lc-light-sample,.lc.lc-soft-light .lc-hero__shade:after{display:none}" +
+            ".lc.lc-light .lc-light-sample{display:block;position:absolute;left:2%;bottom:8%;width:48%;height:39%;opacity:.22;filter:blur(4em) saturate(1.7);pointer-events:none}" +
+            ".lc-playing .player-panel:not(.panel--visible) .button{backdrop-filter:none;-webkit-backdrop-filter:none}" +
+            "@supports ((backdrop-filter:blur(1px)) and (mask-image:radial-gradient(black,transparent)) and selector(:has(*))){" +
+            "body:not(.lc-reduce-blur) .lc-playing .player-panel.panel--visible:not(.panel--norewind) .player-panel__center:has(>.lc-skip:first-child + .player-panel__playpause:not(.hide) + .lc-skip:last-child):before{content:\"\";position:absolute;inset:0;pointer-events:none;z-index:-1;backdrop-filter:blur(16px);mask-image:radial-gradient(circle 1.5em at 1.86em 50%,black 97%,transparent),radial-gradient(circle 2.55em at 50% 50%,black 97%,transparent),radial-gradient(circle 1.5em at calc(100% - 1.86em) 50%,black 97%,transparent)}" +
+            ".lc-playing .player-panel.panel--visible:not(.panel--norewind) .player-panel__center:has(>.lc-skip:first-child + .player-panel__playpause:not(.hide) + .lc-skip:last-child)>.button{backdrop-filter:none;-webkit-backdrop-filter:none}" +
+            "}";
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
@@ -2504,24 +2534,281 @@
         });
         if (page !== 'home') { html.addClass('lc-inner'); html.find('.lc-hero').addClass('lc-hidden'); }
 
+        // The row array always contains navigation metadata. Only nearby rows own DOM nodes.
+        var windowFrame = 0, virtualHome = false, posterJobs = [], activePosters = [];
+        var metrics = {last:0, input:0, wait:0, frame:0, hits:0};
+        var recentArt = [], activeBackdrop, heroMotion = [], movingTimer;
+        function requestFrame(fn) { return window.requestAnimationFrame(fn); }
+        function cancelFrame(id) { if (id && window.cancelAnimationFrame) window.cancelAnimationFrame(id); }
+        function nowMs() { return window.performance && window.performance.now ? window.performance.now() : Date.now(); }
+        function fullMotion() {
+            return setting('lc_glass_motion') && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        }
+        function stopMeter() {
+            cancelFrame(metrics.frame);
+            metrics.frame = metrics.last = metrics.input = 0;
+            if (metrics.node) { metrics.node.remove(); metrics.node = null; }
+        }
+        function startMeter() {
+            if (metrics.node || !window.requestAnimationFrame || !Lampa.Storage || !Lampa.Storage.get('lc_meter',false) || paused || destroyed) return;
+            metrics.node = $('<div class="lc-meter">Cinema · …</div>');
+            $('body').append(metrics.node);
+            var count = 0, elapsed = 0, slow = 0;
+            function sample() {
+                if (!metrics.node || destroyed || paused) return;
+                var now = nowMs(), dt = now - metrics.last;
+                if (metrics.input) {metrics.wait = Math.round(now - metrics.input); metrics.input = 0;}
+                if (metrics.last && dt > 0 && !document.hidden) {
+                    count++; elapsed += dt;
+                    if (dt > 34) slow++;
+                    if (elapsed >= 1000) {
+                        var root = html[0], heap = window.performance && window.performance.memory;
+                        var nodes = root && root.getElementsByTagName ? root.getElementsByTagName('*').length : '—';
+                        metrics.node.text(Math.round(1000*count/elapsed) + ' FPS · ' + (elapsed/count).toFixed(1) +
+                            ' мс · >34 мс: ' + slow + ' · Ввод → кадр: ' + (metrics.wait || '—') + ' мс' +
+                            ' · DOM: ' + nodes + ' · Постеры: ' + activePosters.length + '/' + posterJobs.length +
+                            ' · Кеш: ' + cacheHits + ' + ' + metrics.hits + (heap && heap.usedJSHeapSize ? ' · JS: ' + Math.round(heap.usedJSHeapSize/1048576) + ' МБ' : ''));
+                        count = elapsed = slow = 0;
+                    }
+                }
+                metrics.last = document.hidden ? 0 : now;
+                metrics.frame = requestFrame(sample);
+            }
+            metrics.frame = requestFrame(sample);
+        }
+        function inputStarted() {
+            if (metrics.node && !metrics.input) metrics.input = nowMs();
+        }
+        function cancelArt() {
+            if (!activeBackdrop) return;
+            activeBackdrop.onload = activeBackdrop.onerror = null;
+            if (activeBackdrop.removeAttribute) activeBackdrop.removeAttribute('src');
+            activeBackdrop = null;
+        }
+        function clearPosters(row) {
+            posterJobs = row ? posterJobs.filter(function (job) {return job.row !== row;}) : [];
+            activePosters.slice().forEach(function (job) {
+                if (row && job.row !== row) return;
+                job.close(true);
+                if (job.node.removeAttribute) job.node.removeAttribute('src');
+            });
+        }
+        function startPoster(job) {
+            var node = job.node, done = false;
+            activePosters.push(job);
+            job.close = function (cancel) {
+                if (done) return;
+                done = true;
+                clearTimeout(job.timer);
+                node.onload = node.onerror = null;
+                activePosters.splice(activePosters.indexOf(job),1);
+                if (!cancel) pumpPosters();
+            };
+            node.onload = node.onerror = function () {job.close(false);};
+            job.timer = setTimeout(function () {
+                job.close(true);
+                if (node.removeAttribute) node.removeAttribute('src');
+                pumpPosters();
+            },15000);
+            node.loading = 'eager';
+            node.decoding = 'async';
+            node.src = job.url;
+        }
+        function pumpPosters() {
+            if (destroyed || paused || editorClose) return;
+            while (activePosters.length < 4 && posterJobs.length) startPoster(posterJobs.shift());
+        }
+        function prioritize(row, column, direction) {
+            if (!posterJobs.length) return;
+            var near = [], later = [];
+            posterJobs.forEach(function (job) {
+                if (job.row === row && (job.index === column || (job.index-column)*direction > 0 && Math.abs(job.index-column) <= 4)) near.push(job);
+                else later.push(job);
+            });
+            near.sort(function (a,b) {return Math.abs(a.index-column)-Math.abs(b.index-column);});
+            posterJobs = near.concat(later);
+        }
+        function mountRow(row) {
+            if (!row || !row.build || row.mounted) return;
+            row.strip.css('height','');
+            row.build();
+            row.mounted = true;
+            homeNavigationDirty = true;
+            loadPosters(row);
+        }
+        function unmountRow(row) {
+            clearPosters(row);
+            row.strip.css('height',row.height || row.estimate).empty();
+            row.mounted = false;
+            row.geometry = null;
+            row.stub();
+            homeNavigationDirty = true;
+        }
+        function syncWindow() {
+            windowFrame = 0;
+            if (!virtualHome || destroyed || paused || editorClose) return;
+            var center = Math.max(0, Math.min(rowIndex,navigationRows.length-1));
+            var low = Math.max(0,center-1), high = Math.max(3,center+2);
+            if (!wideHome()) {low=0; high=navigationRows.length;}
+            if (wideHome() && center >= navigationRows.length-2) low = Math.max(0,navigationRows.length-4);
+            var remove = [];
+            navigationRows.forEach(function (row,i) {
+                if (row.build && row.mounted && (i < low || i > high) && row.indexOf(last) < 0) {
+                    var height = row.strip[0].offsetHeight;
+                    if (height) row.height = height + 'px';
+                    remove.push(row);
+                }
+            });
+            remove.forEach(unmountRow);
+            for (var j=low;j<=high;j++) mountRow(navigationRows[j]);
+            // Re-align when moving backwards into a row whose measured height changed.
+            var selected = navigationRows[rowIndex];
+            if (selected && selected.section && wideHome() && !smoothRows() && content[0].scrollTop !== selected.section[0].offsetTop) {
+                content[0].scrollTop = selected.section[0].offsetTop;
+            }
+            var controller = Lampa.Controller.enabled && Lampa.Controller.enabled();
+            if (homeNavigationDirty && ownsActive() && started && (!controller || controller.name === 'content')) {
+                Lampa.Controller.collectionSet(scroll.render());
+                homeNavigationDirty = false;
+            }
+            pumpPosters();
+        }
+        function queueWindow() {
+            if (virtualHome && !windowFrame && !paused && !destroyed) windowFrame = requestFrame(syncWindow);
+        }
+        function invalidateGeometry() {
+            prepareGlass(currentBackdrop);
+            navigationRows.forEach(function (row) { row.geometry = null; });
+            queueWindow();
+        }
+        function smoothRows() {
+            return tvScreen && !html.hasClass('lc-rushing') && !html.hasClass('lc-lite-scroll') && fullMotion();
+        }
+        function cancelMotion() {
+            heroMotion.forEach(function (a) {a.cancel();});
+            heroMotion = [];
+        }
+        function setBrowsing(browse) {
+            if (html.hasClass('lc-browsing') === browse) return;
+            var panel = content[0], hero = html.find('.lc-hero')[0], text = html.find('.lc-hero__content')[0];
+            var flip = wideHome() && tvScreen && hero && hero.animate && text && text.animate && panel && panel.animate &&
+                started && !paused && !html.hasClass('lc-lite-scroll') && fullMotion();
+            cancelMotion();
+            if (!flip) {
+                html.toggleClass('lc-browsing',browse);
+                prepareGlass(currentBackdrop);
+                return;
+            }
+            html.addClass('lc-composite');
+            var before = text.getBoundingClientRect(), y = panel.getBoundingClientRect().top, height = hero.offsetHeight;
+            html.toggleClass('lc-browsing',browse);
+            prepareGlass(currentBackdrop);
+            var after = text.getBoundingClientRect(), delta = y - panel.getBoundingClientRect().top, nextHeight = hero.offsetHeight;
+            if (!delta || !nextHeight || !height) return;
+            function play(node,from) {
+                heroMotion.push(node.animate([{transform:from},{transform:'none'}],{duration:350,easing:'ease'}));
+            }
+            // Only the background scales. The text is a sibling, so glyphs stay undistorted.
+            try {
+                play(panel,'translateY('+delta+'px)');
+                var frames = html.find('.lc-hero__frames')[0];
+                if (frames && frames.animate) play(frames,'scaleY('+(height/nextHeight)+')');
+                play(text,'translateY('+(before.top-after.top)+'px) scale('+(browse ? 1.13 : .885)+')');
+            } catch (ignore) {cancelMotion();}
+        }
+        function stopPerformance() {
+            stopMeter();
+            cancelMotion();
+            discardGlass();
+            cancelFrame(windowFrame); windowFrame = 0;
+            clearTimeout(movingTimer);
+            html.removeClass('lc-rushing');
+            recentArt = [];
+            cancelArt();
+        }
+        // Sample once at low resolution, without reading pixels from cross-origin images.
+        var glassFrame = 0, navCanvas, lightCanvas;
+        function discardGlass() {
+            cancelFrame(glassFrame); glassFrame = 0;
+            if (navCanvas) navCanvas.remove();
+            if (lightCanvas) lightCanvas.remove();
+            navCanvas = lightCanvas = null;
+            navBar.removeClass('lc-sampled');
+            html.removeClass('lc-soft-light');
+        }
+        function prepareGlass(url) {
+            if (!tvScreen || !window.requestAnimationFrame || !document.createElement) return;
+            cancelFrame(glassFrame);
+            glassFrame = requestFrame(function () {
+                glassFrame = 0;
+                if (destroyed || paused || !wideHome() || url !== currentBackdrop || editorClose) return;
+                var img, nav = navBar[0], hero = html.find('.lc-hero')[0];
+                recentArt.some(function (entry) {if (entry.src === url) img = entry; return !!img;});
+                if (!img || !img.naturalWidth || !img.naturalHeight || !setting('lc_glass_blur') || !hero || !nav ||
+                    !hero.offsetHeight || !nav.offsetWidth || !nav.offsetHeight) {discardGlass(); return;}
+                try {
+                    var w = hero.offsetWidth, h = hero.offsetHeight, nw = nav.offsetWidth, nh = nav.offsetHeight;
+                    var scale = Math.max(w/img.naturalWidth,h/img.naturalHeight);
+                    var dw = img.naturalWidth*scale, dh = img.naturalHeight*scale;
+                    var canvas = navCanvas || document.createElement('canvas');
+                    canvas.width = Math.ceil(nw/10)+6; canvas.height = Math.ceil(nh/10)+6;
+                    var ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#09111e';
+                    ctx.fillRect(0,0,canvas.width,canvas.height);
+                    ctx.drawImage(img,3+(nw-dw)/20,3+((h-dh)*.25-nav.offsetTop)/10,dw/10,dh/10);
+                    var shade = ctx.createLinearGradient(0,0,canvas.width,0);
+                    shade.addColorStop(0,'rgba(3,9,18,.83)');
+                    shade.addColorStop(.7,'rgba(6,15,32,.43)');
+                    shade.addColorStop(1,'rgba(6,15,32,.32)');
+                    ctx.fillStyle = shade; ctx.fillRect(0,0,canvas.width,canvas.height);
+                    if (!navCanvas) {
+                        navCanvas = canvas;
+                        canvas.className = 'lc-nav-sample';
+                        canvas.setAttribute('aria-hidden','true');
+                        nav.insertBefore(canvas,nav.firstChild);
+                        navBar.addClass('lc-sampled');
+                    }
+                    if (html.hasClass('lc-light')) {
+                        if (!lightCanvas) {
+                            lightCanvas = document.createElement('canvas');
+                            lightCanvas.width = 32; lightCanvas.height = 16;
+                            lightCanvas.className = 'lc-light-sample';
+                            lightCanvas.setAttribute('aria-hidden','true');
+                            html.find('.lc-hero__shade')[0].appendChild(lightCanvas);
+                        }
+                        lightCanvas.getContext('2d').drawImage(img,0,0,32,16);
+                        html.addClass('lc-soft-light');
+                    }
+                } catch (ignore) {discardGlass();}
+            });
+        }
         var warmTimer, warmImage, previewCardTimer, alignedStrip, lastCardAt;
         var tvScreen = tvDetailLayout();
         var navBar = html.find('.lc-nav'), navIndicator = html.find('.lc-nav__indicator');
-        if (tvScreen) html.addClass('lc-tv-scroll');
+        if (tvScreen) html.addClass('lc-tv-scroll').toggleClass('lc-lite-scroll', !setting('lc_tv_motion'));
+        if (tvScreen && page === 'home' && window.addEventListener) window.addEventListener('resize',invalidateGeometry);
 
         function cancelCardPreview() {
             clearTimeout(previewCardTimer);
             previewCardTimer = null;
         }
-        function queueCardPreview(element, card, type) {
+        function movingQuickly() {
+            var now = Date.now();
+            var repeating = lastCardAt !== undefined && now - lastCardAt <= 220;
+            lastCardAt = now;
+            if (tvScreen && repeating && window.requestAnimationFrame) {
+                html.addClass('lc-rushing');
+                clearTimeout(movingTimer);
+                movingTimer = setTimeout(function () {html.removeClass('lc-rushing');},190);
+            }
+            return repeating;
+        }
+        function queueCardPreview(element, card, type, repeating) {
             // Moving focus is synchronous. Artwork and metadata belong only to the settled card.
             clearTimeout(warmTimer);
             backdropRun++;
             pendingSlide = null;
             var run = runId;
-            var now = Date.now();
-            var repeating = lastCardAt !== undefined && now - lastCardAt <= 220;
-            lastCardAt = now;
             previewCardTimer = setTimeout(function () {
                 previewCardTimer = null;
                 if (destroyed || paused || run !== runId || last !== element || rowIndex < 0 || !ownsActive()) return;
@@ -2549,6 +2836,7 @@
             if (page !== 'home') return;
             stopTrailer();
             var backdrop = image(card.backdrop_path || card.background_image || card.poster_path || card.img, 'w1280');
+            cancelArt();
             var imageRun = ++backdropRun;
             pendingSlide = null;
             if (!direction) renderHero(card, type, direction);
@@ -2564,10 +2852,11 @@
                     base.addClass('lc-slide-reset').removeClass('lc-exit-left lc-exit-right').css('background-image', url);
                     next.addClass('lc-slide-reset').removeClass('is-visible lc-from-right lc-from-left').css('background-image', 'none');
                     if (animate && base[0]) void base[0].offsetWidth;
+                    prepareGlass(backdrop);
                     base.removeClass('lc-slide-reset');
                     next.removeClass('lc-slide-reset');
                 }
-                var animate = currentBackdrop && !(tvScreen && rowIndex >= 0) && setting('lc_glass_motion') &&
+                var animate = currentBackdrop && !(tvScreen && rowIndex >= 0 && (html.hasClass('lc-lite-scroll') || html.hasClass('lc-rushing'))) && setting('lc_glass_motion') &&
                     !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
                 currentBackdrop = backdrop;
                 if (html[0].style && html[0].style.setProperty) html[0].style.setProperty('--lc-light-image', url);
@@ -2594,13 +2883,31 @@
             }
             if (backdrop && backdrop !== currentBackdrop && window.Image) {
                 if (warmImage && warmImage.src === backdrop && warmImage.complete && warmImage.naturalWidth > 0) {
+                    if (tvScreen && setting('lc_cache')) {
+                        recentArt.unshift(warmImage);
+                        if (recentArt.length > 2) recentArt.pop();
+                    }
                     warmImage = null;
                     ready();
                     return;
                 }
+                if (tvScreen && recentArt.some(function (entry) {return entry.src === backdrop;})) {
+                    metrics.hits++; ready(); return;
+                }
                 var preload = new window.Image();
-                preload.onload = ready;
+                if (tvScreen) activeBackdrop = preload;
+                preload.decoding = 'async';
+                preload.onload = function () {
+                    if (activeBackdrop === preload) activeBackdrop = null;
+                    if (tvScreen && !destroyed && !paused && setting('lc_cache') && imageRun === backdropRun) {
+                        recentArt.unshift(preload);
+                        if (recentArt.length > 2) recentArt.pop();
+                    }
+                    preload.onload = preload.onerror = null;
+                    ready();
+                };
                 preload.onerror = function () {
+                    if (activeBackdrop === preload) activeBackdrop = null;
                     if (direction && !destroyed && imageRun === backdropRun) {
                         backdrop = '';
                         ready();
@@ -2923,17 +3230,20 @@
             if (page !== 'home') return;
             var panel = content[0], row = element && element[0];
             if (rowIndex < 0 || !wideHome()) {
-                html.removeClass('lc-browsing');
+                setBrowsing(false);
                 if (panel) panel.scrollTop = 0;
                 return;
             }
-            html.addClass('lc-browsing');
+            setBrowsing(true);
             while (row && row.parentNode !== panel) row = row.parentNode;
             if (row && panel) panel.scrollTop = row.offsetTop;
         }
         function markFocus(element, sameStrip) {
             cancelCardPreview();
-            if (!sameStrip) positionHome(element);
+            if (!sameStrip) {
+                positionHome(element);
+                queueWindow();
+            }
             if (!sameStrip) alignedStrip = null;
             if (visualFocus && visualFocus !== element) visualFocus.removeClass('focus');
             visualFocus = element;
@@ -2946,23 +3256,37 @@
             var sameStrip = insideRows && strip === alignedStrip;
             resumeRun++;
             if (!sameStrip) stopTrailer();
+            var box = strip && strip[0], target = element[0], row = navigationRows[rowIndex], nextLeft;
+            if (box && target) {
+                if (tvScreen && wide && columnIndex === 0) nextLeft = 0;
+                else {
+                    var g = null;
+                    if (tvScreen && wide && row) {
+                        if (!row.geometry) row.geometry = {};
+                        g = row.geometry[columnIndex];
+                    }
+                    if (!g) {
+                        g = {left:target.offsetLeft-box.offsetLeft,width:target.offsetWidth};
+                        if (tvScreen && wide && row) row.geometry[columnIndex] = g;
+                    }
+                    var currentLeft = box.scrollLeft;
+                    if (g.left < currentLeft + 20) nextLeft = Math.max(0,g.left-20);
+                    else if (g.left + g.width > currentLeft + box.clientWidth - 20) nextLeft = g.left + g.width - box.clientWidth + 35;
+                }
+            }
+            if (row && virtualHome) {
+                prioritize(row,columnIndex,columnIndex < row.previousColumn ? -1 : 1);
+                row.previousColumn = columnIndex;
+            }
+            var repeating = page === 'home' && movingQuickly();
             markFocus(element, sameStrip);
             if (!sameStrip) {
                 navBar.removeClass('has-indicator');
                 navIndicator.css('opacity', 0);
             }
             if (wide && strip) alignedStrip = strip;
-            if (card && page === 'home') queueCardPreview(element, card, type);
-            if (tvScreen && wide && strip && strip[0] && columnIndex === 0) {
-                // Vertical navigation always lands on the first card. No geometry reads needed.
-                strip[0].scrollLeft = 0;
-            } else if (strip && strip[0] && element[0]) {
-                var target = element[0];
-                var box = strip[0];
-                var left = target.offsetLeft - box.offsetLeft;
-                if (left < box.scrollLeft + 20) box.scrollLeft = Math.max(0, left - 20);
-                else if (left + target.offsetWidth > box.scrollLeft + box.clientWidth - 20) box.scrollLeft = left + target.offsetWidth - box.clientWidth + 35;
-            }
+            if (card && page === 'home') queueCardPreview(element, card, type, repeating);
+            if (nextLeft !== undefined) box.scrollLeft = nextLeft;
             // The inner panel already moved vertically. The outer Lampa scroll stays at the top.
             if (insideRows) return;
             if (page === 'search' && rowIndex >= 0 && rowIndex <= searchResultsStart && rowIndex !== searchHistoryRow && rowIndex !== searchHistoryClearRow && window.innerWidth > 600) scroll.update(html, false);
@@ -2996,12 +3320,17 @@
             var pending = row.pendingArt;
             row.pendingArt = null;
             pending.forEach(function (entry) {
-                entry.item.find('.lc-continue-art').attr('src', entry.url);
+                var img = entry.item.find('.lc-continue-art');
+                if (virtualHome && img[0] && img[0].tagName === 'IMG') {
+                    posterJobs.push({node:img[0],url:entry.url,row:row,index:entry.index});
+                } else img.attr('src',entry.url);
             });
+            pumpPosters();
         }
         function observePosters() {
             stopPosterObserver();
-            if (!tvScreen || !wideHome() || !window.IntersectionObserver) return;
+            virtualHome = !!(tvScreen && wideHome() && window.requestAnimationFrame && window.cancelAnimationFrame);
+            if (virtualHome || !tvScreen || !wideHome() || !window.IntersectionObserver) return;
             var run = runId;
             try {
                 posterObserver = new window.IntersectionObserver(function (entries) {
@@ -3040,45 +3369,67 @@
             if (posterObserver && rowCount > 3 && !options.continue && options.rowPath !== '__first' && options.rowPath !== '__episodes') navigationRow.pendingArt = [];
             var tastes = options.tastes, timelineIndex = options.continue ? (options.timelineIndex || continueTimelineIndex()) : null;
             navigationRows.push(navigationRow);
-            valid.forEach(function (card, column) {
-                if (!options.continue && !tastes) tastes = tasteIndex();
-                var titleText = card.title || card.name || '';
-                var date = card.release_date || card.first_air_date || '';
-                var art = options.wide && card.backdrop_path ? card.backdrop_path : (card.poster_path || card.poster || card.img);
-                var poster = image(art, options.wide ? 'w500' : 'w342');
-                var watch = options.continue ? options.details[cards.indexOf(card)] : null;
-                var progress = watch ? watch.progress : 0;
-                var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '') + (options.ranked ? ' lc-card--ranked' : '');
-                var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster && !navigationRow.pendingArt ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
-                var item = $(markup);
-                if (navigationRow.pendingArt && poster) navigationRow.pendingArt.push({item:item, url:poster});
-                item.cinemaKey = recommendationKey(card);
-                if (page === 'home' && !watch && !options.upcoming) item.cinemaPick = card;
-                if (watch && watch.next) item.find('.lc-poster').append('<span class="lc-episode-tag">Следующая серия</span>');
-                if (watch && watch.season != null && watch.episode != null && /^\d+$/.test(String(card.id)) && (!card.source || card.source === 'tmdb' || card.source === 'cub')) {
-                    episodeArtwork(item, 'tv/' + card.id + '/season/' + watch.season + '/episode/' + watch.episode);
-                }
-                if (options.upcoming && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-                    var parts = date.split('-');
-                    item.find('.lc-card__meta').text('Премьера · ' + parts.reverse().join('.'));
-                }
-                bindQuick(item, card, type, watch);
-                navigationRow.push(item);
-                item.on('hover:focus', function () { loadPosters(navigationRow); rowIndex = navigationRows.indexOf(navigationRow); columnIndex = column; focus(item, card, type, strip); });
-                item.on('hover:enter', function () { if (watch) resumeCard(card, watch); else openSelection(card, type); });
-                strip.append(item);
-            });
-            if (options.row || options.personal) {
-                var more = $('<div class="lc-card selector' + (options.wide ? ' lc-card--wide' : '') + '"><div class="lc-poster lc-more">Посмотреть всё &nbsp;›</div><div class="lc-card__title">' + safe(title) + '</div></div>');
-                var moreColumn = navigationRow.length;
-                navigationRow.push(more);
-                more.on('hover:focus', function () { loadPosters(navigationRow); rowIndex = navigationRows.indexOf(navigationRow); columnIndex = moreColumn; focus(more, null, type, strip); });
-                more.on('hover:enter', function () {
-                    if (options.personal) Lampa.Activity.push({ component: ID, title: title, cinema_page: 'personal_list', cinema_list: options.personal, page: 1 });
-                    else openCollection(options.row);
+            var reusable = virtualHome && !options.continue && options.rowPath !== '__first' && options.rowPath !== '__episodes';
+            function buildCards() {
+                navigationRow.length = 0;
+                if (reusable) navigationRow.pendingArt = [];
+                valid.forEach(function (card, column) {
+                    if (!options.continue && !tastes) tastes = tasteIndex();
+                    var titleText = card.title || card.name || '';
+                    var date = card.release_date || card.first_air_date || '';
+                    var art = options.wide && card.backdrop_path ? card.backdrop_path : (card.poster_path || card.poster || card.img);
+                    var poster = image(art, options.wide ? 'w500' : 'w342');
+                    var watch = options.continue ? options.details[cards.indexOf(card)] : null;
+                    var progress = watch ? watch.progress : 0;
+                    var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '') + (options.ranked ? ' lc-card--ranked' : '');
+                    var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster && !navigationRow.pendingArt ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
+                    var item = $(markup);
+                    if (navigationRow.pendingArt && poster) navigationRow.pendingArt.push({item:item, url:poster, index:column});
+                    item.cinemaKey = recommendationKey(card);
+                    if (page === 'home' && !watch && !options.upcoming) item.cinemaPick = card;
+                    if (watch && watch.next) item.find('.lc-poster').append('<span class="lc-episode-tag">Следующая серия</span>');
+                    if (watch && watch.season != null && watch.episode != null && /^\d+$/.test(String(card.id)) && (!card.source || card.source === 'tmdb' || card.source === 'cub')) {
+                        episodeArtwork(item, 'tv/' + card.id + '/season/' + watch.season + '/episode/' + watch.episode);
+                    }
+                    if (options.upcoming && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+                        var parts = date.split('-');
+                        item.find('.lc-card__meta').text('Премьера · ' + parts.reverse().join('.'));
+                    }
+                    bindQuick(item, card, type, watch);
+                    navigationRow.push(item);
+                    item.on('hover:focus', function () { loadPosters(navigationRow); rowIndex = navigationRows.indexOf(navigationRow); columnIndex = column; focus(item, card, type, strip); });
+                    item.on('hover:enter', function () { if (watch) resumeCard(card, watch); else openSelection(card, type); });
+                    strip.append(item);
                 });
-                strip.append(more);
+                if (options.row || options.personal) {
+                    var more = $('<div class="lc-card selector' + (options.wide ? ' lc-card--wide' : '') + '"><div class="lc-poster lc-more">Посмотреть всё &nbsp;›</div><div class="lc-card__title">' + safe(title) + '</div></div>');
+                    var moreColumn = navigationRow.length;
+                    navigationRow.push(more);
+                    more.on('hover:focus', function () { loadPosters(navigationRow); rowIndex = navigationRows.indexOf(navigationRow); columnIndex = moreColumn; focus(more, null, type, strip); });
+                    more.on('hover:enter', function () {
+                        if (options.personal) Lampa.Activity.push({ component: ID, title: title, cinema_page: 'personal_list', cinema_list: options.personal, page: 1 });
+                        else openCollection(options.row);
+                    });
+                    strip.append(more);
+                }
             }
+            if (reusable) {
+                navigationRow.strip = strip;
+                navigationRow.estimate = options.wide ? '15em' : '21em';
+                navigationRow.build = buildCards;
+                navigationRow.stub = function () {
+                    navigationRow.length = 0;
+                    valid.forEach(function (card) {
+                        navigationRow.push({cinemaKey:recommendationKey(card), cinemaPick:options.upcoming ? null : card});
+                    });
+                    if (options.row || options.personal) navigationRow.push({});
+                };
+                if (rowCount <= 4) mountRow(navigationRow);
+                else {
+                    strip.css('height',navigationRow.estimate);
+                    navigationRow.stub();
+                }
+            } else buildCards();
             content.append(section);
             if (navigationRow.pendingArt) {
                 try { posterObserver.observe(section[0]); }
@@ -3181,6 +3532,7 @@
             homeNavigationDirty = true;
             if (replacement !== undefined) {
                 var target = navigationRows[Math.min(replacement, navigationRows.length - 1)];
+                mountRow(target);
                 rowIndex = navigationRows.indexOf(target);
                 columnIndex = Math.min(columnIndex, target.length - 1);
                 if (key) target.some(function (item, index) {
@@ -3189,6 +3541,7 @@
                 });
                 last = target[columnIndex];
             } else if (selected) rowIndex = navigationRows.indexOf(selected);
+            queueWindow();
             if (ownsActive() && !paused && started) {
                 Lampa.Controller.collectionSet(scroll.render());
                 if (replacement !== undefined) Lampa.Controller.collectionFocus(last, scroll.render());
@@ -3254,11 +3607,14 @@
             var opacity = Lampa.Storage.get('lc_glass_opacity', 'medium');
             $('body').toggleClass('lc-glass-low', active && opacity === 'low').toggleClass('lc-glass-high', active && opacity === 'high');
             html.toggleClass('lc-light', !!active && setting('lc_glass_blur') && Lampa.Storage.get('lc_adaptive_light', false) === true);
+            if (tvScreen) html.toggleClass('lc-lite-scroll', !setting('lc_tv_motion'));
+            if (active && Lampa.Storage.get('lc_meter',false)) startMeter();
+            else stopMeter();
             if (Lampa.Layer && Lampa.Layer.update) Lampa.Layer.update();
         }
         var dashboardGroup = 0, dashboardRow = 0;
         var defaults = {
-            lc_auto_start: true, lc_hide_header: true, lc_glass_blur: true, lc_glass_opacity: 'medium',
+            lc_meter:false, lc_tv_motion:true, lc_auto_start: true, lc_hide_header: true, lc_glass_blur: true, lc_glass_opacity: 'medium',
             lc_glass_motion: true, lc_hero_trailers: true, lc_preview_delay: 7, lc_rotation: 8,
             lc_finished_percent: 90, lc_min_seconds: 60, lc_next_delay: 10,
             lc_recommend_personal: true, lc_save_search: true, lc_cache: true, lc_warm: true, lc_adaptive_light: false, lc_guide: false
@@ -3272,6 +3628,9 @@
         function openDashboard() {
             if (editorClose || destroyed) return;
             stopTrailer();
+            cancelCardPreview();
+            clearTimeout(warmTimer);
+            html.addClass('lc-frozen');
             var pane = $('<div class="lc-editor-layer lc-dash"><div class="lc-dash-sheet"><div class="lc-dash-side"><strong>Cinema Glass</strong><div class="lc-dash-menu"></div><small>Версия ' + VERSION + '</small></div><div class="lc-dash-main"><div class="lc-dash-heading"></div><div class="lc-dash-list"></div><div class="lc-dash-tip"></div></div></div></div>');
             var menu = pane.find('.lc-dash-menu'), list = pane.find('.lc-dash-list'), tip = pane.find('.lc-dash-tip');
             var tabs = [], rows = [], inside = false, closed = false;
@@ -3307,7 +3666,9 @@
                     ['Следующий баннер', 'Заранее загрузить один следующий фон при автоматической смене.', 'lc_warm'],
                     ['Быстрый режим', 'Отключить размытие, анимацию, свет, трейлеры и предзагрузку. Включить кеш.', 'fast'],
                     ['Обычный режим', 'Вернуть стандартные параметры эффектов и загрузки.', 'normal'],
-                    ['Очистить кеш', 'Удалить подборки и адреса изображений из кеша Cinema. Списки и история сохранятся.', 'clearCache']
+                    ['Очистить кеш', 'Удалить подборки и адреса изображений из кеша Cinema. Списки и история сохранятся.', 'clearCache'],
+                    ['Эффекты при прокрутке ТВ', 'Блики, плавное движение и стекло на значках. Отключите для мгновенного перехода между рядами.', 'lc_tv_motion'],
+                    ['Счётчик производительности', 'Кадры в секунду, задержка до кадра, элементы экрана и очередь постеров. Повторное нажатие скроет панель.', 'lc_meter']
                 ]],
                 ['Система', [
                     ['Диагностика', 'Время последней загрузки главной, число рядов и ошибки на этом экране.', 'info'],
@@ -3319,6 +3680,8 @@
             function close(returnFocus) {
                 if (closed) return;
                 closed = true; editorClose = null; pane.remove();
+                html.removeClass('lc-frozen');
+                if (!destroyed && !paused) {pumpPosters(); queueWindow(); prepareGlass(currentBackdrop);}
                 if (returnFocus && ownsActive() && !destroyed) {
                     if (layoutDirty) Lampa.Activity.replace({}, false);
                     else Lampa.Controller.toggle('content');
@@ -3330,10 +3693,10 @@
                 var key = def[2], values = def[3];
                 if (key === 'fast' || key === 'normal' || key === 'clearCache') {
                     if (key === 'clearCache') {
-                        clearCatalogue();
+                        clearCatalogue(); recentArt = []; warmImage = null; metrics.hits = 0;
                         tip.text('Кеш каталога очищен.');
                     } else {
-                        ['lc_glass_blur','lc_glass_motion','lc_hero_trailers','lc_adaptive_light','lc_warm','lc_cache'].forEach(function (name) {
+                        ['lc_glass_blur','lc_glass_motion','lc_hero_trailers','lc_adaptive_light','lc_warm','lc_cache','lc_tv_motion'].forEach(function (name) {
                             Lampa.Storage.set(name, key === 'fast' ? name === 'lc_cache' : defaults[name]);
                         });
                         updateShell(true);
@@ -3346,7 +3709,7 @@
                     var value = values ? values[(values.indexOf(Lampa.Storage.get(key, defaults[key])) + 1) % values.length] : !Lampa.Storage.get(key, defaults[key]);
                     Lampa.Storage.set(key, value);
                     if (key === 'lc_rotation') restartCarousel();
-                    if (key === 'lc_cache' && !value) clearCatalogue();
+                    if (key === 'lc_cache' && !value) {clearCatalogue(); recentArt = []; metrics.hits = 0;}
                     if (key === 'lc_recommend_personal') { changedTaste(); layoutDirty = true; }
                     if (key === 'lc_save_search' && page === 'search') layoutDirty = true;
                     if ((key === 'lc_finished_percent' || key === 'lc_min_seconds') && (page === 'home' || page === 'favorite')) layoutDirty = true;
@@ -4532,6 +4895,7 @@
                     // A removed movie must not leave the cursor on the "more" button.
                     if (column && !row[column].cinemaKey) column--;
                 }
+                mountRow(row);
                 loadPosters(row);
                 rowIndex = index;
                 columnIndex = column;
@@ -4556,6 +4920,10 @@
             clearTimeout(warmTimer);
             warmImage = null;
             stopPosterObserver();
+            cancelFrame(windowFrame); windowFrame = 0;
+            clearPosters();
+            cancelArt();
+            virtualHome = false;
             homeStartedAt = Date.now();
             cacheHits = catalogueCalls = 0;
             var scope = setting('lc_cache') ? catalogueContext() : '', generation = cacheGeneration;
@@ -4653,6 +5021,7 @@
                         tastes: tastes, rowPath: item.path, personalRow: item.path.indexOf('__') === 0 && item.path !== '__recommend', row: item.path.indexOf('__') === 0 ? null : item });
                 }
                 restoreHomePosition(position);
+                queueWindow();
                 homeNavigationDirty = true;
                 finish();
             }
@@ -4753,6 +5122,7 @@
             if (gap > 140) moveRow(e.deltaY > 0 ? 1 : -1);
         }, false);
         function moveRow(direction) {
+            inputStarted();
             if (rowIndex === -2) {
                 if (direction > 0 && page === 'home') focusNavigation(button[0]);
                 else if (direction > 0 && navigationRows.length) focusNavigation(navigationRows[0][0][0]);
@@ -4771,11 +5141,13 @@
                 if (retry.length) focusNavigation(retry[0]);
                 return;
             }
+            mountRow(navigationRows[nextRow]);
             var nextColumn = page === 'home' ? 0 : Math.min(columnIndex, navigationRows[nextRow].length - 1);
             focusNavigation(navigationRows[nextRow][nextColumn][0]);
         }
 
         function moveColumn(direction) {
+            inputStarted();
             if (rowIndex === -2) {
                 var nextNav = navIndex + direction;
                 if (nextNav >= 0 && nextNav < navItems.length) {
@@ -4873,6 +5245,9 @@
             else if (started && wasPaused && page === 'personal_list') showPersonalList();
             if (page === 'home' && loading && wasPaused) showHomeWait();
             started = true;
+            startMeter();
+            pumpPosters();
+            queueWindow();
             if (Lampa.Storage && Lampa.Storage.get) html.toggleClass('lc-light', setting('lc_glass_blur') && Lampa.Storage.get('lc_adaptive_light', false) === true);
             if (!featuredTimer) restartCarousel();
             Lampa.Controller.add('content', {
@@ -4895,10 +5270,14 @@
             Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render());
         };
         this.back = function () { Lampa.Activity.backward(); };
-        this.pause = function () { clearTimeout(progressTimer); warmImage = null; cancelCardPreview(); alignedStrip = null; clearTimeout(warmTimer); hideHomeWait(); stopTrailer(); resumeRun++; if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
+        this.pause = function () { stopPerformance(); clearTimeout(progressTimer); warmImage = null; cancelCardPreview(); alignedStrip = null; clearTimeout(warmTimer); hideHomeWait(); stopTrailer(); resumeRun++; if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
-        this.destroy = function () { stopPosterObserver(); cancelCardPreview(); clearTimeout(warmTimer); warmImage = null; cancelBrowse(); hideHomeWait(); clearTimeout(progressTimer); if (onExternalProgress === queueProgressRefresh) onExternalProgress = null; stopTrailer(); resumeRun++; destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
+        this.destroy = function () {
+            stopPerformance();
+            clearPosters();
+            if (tvScreen && page === 'home' && window.removeEventListener) window.removeEventListener('resize',invalidateGeometry);
+            stopPosterObserver(); cancelCardPreview(); clearTimeout(warmTimer); warmImage = null; cancelBrowse(); hideHomeWait(); clearTimeout(progressTimer); if (onExternalProgress === queueProgressRefresh) onExternalProgress = null; stopTrailer(); resumeRun++; destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };
     }
 
     function addMenu() {
