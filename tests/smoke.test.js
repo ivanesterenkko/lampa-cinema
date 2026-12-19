@@ -474,7 +474,7 @@ screen.destroy();
     assert.equal(root.find('.lc-title').value,'Title 10');
     assert.ok(root.hasClass('lc-tv-scroll'));
     var css = fs.readFileSync(path.join(__dirname, '../src/styles.css'), 'utf8');
-    assert.ok(css.indexOf('.lc.lc-tv-scroll:not(.lc-inner) .lc-content{scroll-behavior:auto}') > css.indexOf('scroll-behavior:smooth'));
+    assert.ok(css.indexOf('.lc.lc-tv-scroll:not(.lc-inner) .lc-content{scroll-behavior:auto!important}') > css.lastIndexOf('scroll-behavior:smooth'));
     var other = panel.children.filter(function (section) {return section.markup.indexOf('lc-mood') >= 0;})[0].find('.lc-strip').children[0];
     other[0].parentNode = {parentNode:panel[0],offsetTop:620};
     other.trigger('hover:focus');
@@ -605,7 +605,10 @@ screen.destroy();
     function cards(i) {return rows[i].find('.lc-strip').children;}
     function count() {return rows.reduce(function (sum,r,i) {return sum+cards(i).filter(function (x) {return !!x.cinemaKey;}).length;},0);}
     var initial = count(), max = initial, at;
-    assert.equal(initial,30);
+    var oldSet = Lampa.Controller.collectionSet, scans = 0;
+    Lampa.Controller.collectionSet = function () {scans++;};
+    var firstCard = cards(0)[0];
+    assert.equal(images.length,30,'distant artwork is deferred');
     assert.equal(inFlight().length,4);
     inFlight()[0].onload();
     assert.equal(inFlight().length,4,'queue refills a free slot');
@@ -621,12 +624,27 @@ screen.destroy();
     for (var k=0;k<rows.length;k++) {
         controls.down(); assert.equal(at,k); frame(); max=Math.max(max,count());
     }
-    assert.ok(max <= 40);
+
     var end = count();
     for (k=rows.length-2;k>=0;k--) {controls.up();assert.equal(at,k);}
     frame();
+    for (var repeat=0;repeat<30;repeat++) {
+        controls.down(); frame(); assert.equal(at,1);
+        controls.up(); frame(); assert.equal(at,0);
+    }
+    clock += 2100; frame();
+    assert.match(meter.value,/Макс: 2200 мс/);
+    console.log('TV collectionSet calls='+scans+', same first card='+(firstCard === cards(0)[0])+', poster bindings='+images.length);
+    assert.equal(initial,90);
+    assert.equal(max,initial);
+    assert.equal(end,initial);
+    assert.strictEqual(cards(0)[0],firstCard,'vertical navigation reuses the same card');
+    assert.ok(scans <= 1,'no collection rebuild on every row change');
+    assert.equal(images.length,90,'no duplicate poster bindings');
+
+    Lampa.Controller.collectionSet = oldSet;
     controls.right(); cards(0)[1].trigger('hover:enter');
-    assert.equal(pushed.pop().id,2,'rebuilt row opens its original film');
+    assert.equal(pushed.pop().id,2,'returning to the row opens its original film');
     console.log('TV mounted film cards: initial='+initial+', peak after frames='+max+', last='+end);
     test.pause(); frame();
     assert.equal(Object.keys(frames).length,0);

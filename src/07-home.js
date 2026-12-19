@@ -490,7 +490,7 @@
                     else if (g.left + g.width > currentLeft + box.clientWidth - 20) nextLeft = g.left + g.width - box.clientWidth + 35;
                 }
             }
-            if (row && virtualHome) {
+            if (row && queuedPosters) {
                 prioritize(row,columnIndex,columnIndex < row.previousColumn ? -1 : 1);
                 row.previousColumn = columnIndex;
             }
@@ -537,7 +537,7 @@
             row.pendingArt = null;
             pending.forEach(function (entry) {
                 var img = entry.item.find('.lc-continue-art');
-                if (virtualHome && img[0] && img[0].tagName === 'IMG') {
+                if (queuedPosters && img[0] && img[0].tagName === 'IMG') {
                     posterJobs.push({node:img[0],url:entry.url,row:row,index:entry.index});
                 } else img.attr('src',entry.url);
             });
@@ -545,8 +545,8 @@
         }
         function observePosters() {
             stopPosterObserver();
-            virtualHome = !!(tvScreen && wideHome() && window.requestAnimationFrame && window.cancelAnimationFrame);
-            if (virtualHome || !tvScreen || !wideHome() || !window.IntersectionObserver) return;
+            queuedPosters = !!(tvScreen && wideHome() && window.requestAnimationFrame && window.cancelAnimationFrame);
+            if (queuedPosters || !tvScreen || !wideHome() || !window.IntersectionObserver) return;
             var run = runId;
             try {
                 posterObserver = new window.IntersectionObserver(function (entries) {
@@ -582,72 +582,51 @@
             navigationRow.section = section;
             navigationRow.rowPath = options.continue ? '__continue' : options.rowPath;
             // Progress rows can be replaced in place and episode stills override their poster.
-            if (posterObserver && rowCount > 3 && !options.continue && options.rowPath !== '__first' && options.rowPath !== '__episodes') navigationRow.pendingArt = [];
+            if ((queuedPosters || (posterObserver && rowCount > 3)) && !options.continue && options.rowPath !== '__first' && options.rowPath !== '__episodes') navigationRow.pendingArt = [];
             var tastes = options.tastes, timelineIndex = options.continue ? (options.timelineIndex || continueTimelineIndex()) : null;
             navigationRows.push(navigationRow);
-            var reusable = virtualHome && !options.continue && options.rowPath !== '__first' && options.rowPath !== '__episodes';
-            function buildCards() {
-                navigationRow.length = 0;
-                if (reusable) navigationRow.pendingArt = [];
-                valid.forEach(function (card, column) {
-                    if (!options.continue && !tastes) tastes = tasteIndex();
-                    var titleText = card.title || card.name || '';
-                    var date = card.release_date || card.first_air_date || '';
-                    var art = options.wide && card.backdrop_path ? card.backdrop_path : (card.poster_path || card.poster || card.img);
-                    var poster = image(art, options.wide ? 'w500' : 'w342');
-                    var watch = options.continue ? options.details[cards.indexOf(card)] : null;
-                    var progress = watch ? watch.progress : 0;
-                    var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '') + (options.ranked ? ' lc-card--ranked' : '');
-                    var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster && !navigationRow.pendingArt ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
-                    var item = $(markup);
-                    if (navigationRow.pendingArt && poster) navigationRow.pendingArt.push({item:item, url:poster, index:column});
-                    item.cinemaKey = recommendationKey(card);
-                    if (page === 'home' && !watch && !options.upcoming) item.cinemaPick = card;
-                    if (watch && watch.next) item.find('.lc-poster').append('<span class="lc-episode-tag">Следующая серия</span>');
-                    if (watch && watch.season != null && watch.episode != null && /^\d+$/.test(String(card.id)) && (!card.source || card.source === 'tmdb' || card.source === 'cub')) {
-                        episodeArtwork(item, 'tv/' + card.id + '/season/' + watch.season + '/episode/' + watch.episode);
-                    }
-                    if (options.upcoming && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-                        var parts = date.split('-');
-                        item.find('.lc-card__meta').text('Премьера · ' + parts.reverse().join('.'));
-                    }
-                    bindQuick(item, card, type, watch);
-                    navigationRow.push(item);
-                    item.on('hover:focus', function () { loadPosters(navigationRow); rowIndex = navigationRows.indexOf(navigationRow); columnIndex = column; focus(item, card, type, strip); });
-                    item.on('hover:enter', function () { if (watch) resumeCard(card, watch); else openSelection(card, type); });
-                    strip.append(item);
+            valid.forEach(function (card, column) {
+                if (!options.continue && !tastes) tastes = tasteIndex();
+                var titleText = card.title || card.name || '';
+                var date = card.release_date || card.first_air_date || '';
+                var art = options.wide && card.backdrop_path ? card.backdrop_path : (card.poster_path || card.poster || card.img);
+                var poster = image(art, options.wide ? 'w500' : 'w342');
+                var watch = options.continue ? options.details[cards.indexOf(card)] : null;
+                var progress = watch ? watch.progress : 0;
+                var className = options.continue ? ' lc-card--continue' : (options.wide ? ' lc-card--wide' : '') + (options.ranked ? ' lc-card--ranked' : '');
+                var markup = '<div class="lc-card selector' + className + '">' + (options.ranked ? '<span class="lc-rank" aria-hidden="true">' + (cards.indexOf(card) + 1) + '</span>' : '') + '<div class="lc-poster">' + (poster && !navigationRow.pendingArt ? '<img class="lc-continue-art" loading="lazy" src="' + safe(poster) + '" alt="">' : '<img class="lc-continue-art" loading="lazy" alt="">') + (options.continue ? '<span class="lc-continue-play" aria-hidden="true">▶</span>' : kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes)) + (progress ? '<div class="lc-progress"><span style="width:' + progress + '%"></span></div>' : '') + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(watch ? continueCaption(watch) : (date ? String(date).slice(0, 4) : (kind(card, type) === 'tv' ? 'Сериал' : 'Фильм'))) + '</div></div>';
+                var item = $(markup);
+                if (navigationRow.pendingArt && poster) navigationRow.pendingArt.push({item:item, url:poster, index:column});
+                item.cinemaKey = recommendationKey(card);
+                if (page === 'home' && !watch && !options.upcoming) item.cinemaPick = card;
+                if (watch && watch.next) item.find('.lc-poster').append('<span class="lc-episode-tag">Следующая серия</span>');
+                if (watch && watch.season != null && watch.episode != null && /^\d+$/.test(String(card.id)) && (!card.source || card.source === 'tmdb' || card.source === 'cub')) {
+                    episodeArtwork(item, 'tv/' + card.id + '/season/' + watch.season + '/episode/' + watch.episode);
+                }
+                if (options.upcoming && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+                    var parts = date.split('-');
+                    item.find('.lc-card__meta').text('Премьера · ' + parts.reverse().join('.'));
+                }
+                bindQuick(item, card, type, watch);
+                navigationRow.push(item);
+                item.on('hover:focus', function () { loadPosters(navigationRow); rowIndex = navigationRows.indexOf(navigationRow); columnIndex = column; focus(item, card, type, strip); });
+                item.on('hover:enter', function () { if (watch) resumeCard(card, watch); else openSelection(card, type); });
+                strip.append(item);
+            });
+            if (options.row || options.personal) {
+                var more = $('<div class="lc-card selector' + (options.wide ? ' lc-card--wide' : '') + '"><div class="lc-poster lc-more">Посмотреть всё &nbsp;›</div><div class="lc-card__title">' + safe(title) + '</div></div>');
+                var moreColumn = navigationRow.length;
+                navigationRow.push(more);
+                more.on('hover:focus', function () { loadPosters(navigationRow); rowIndex = navigationRows.indexOf(navigationRow); columnIndex = moreColumn; focus(more, null, type, strip); });
+                more.on('hover:enter', function () {
+                    if (options.personal) Lampa.Activity.push({ component: ID, title: title, cinema_page: 'personal_list', cinema_list: options.personal, page: 1 });
+                    else openCollection(options.row);
                 });
-                if (options.row || options.personal) {
-                    var more = $('<div class="lc-card selector' + (options.wide ? ' lc-card--wide' : '') + '"><div class="lc-poster lc-more">Посмотреть всё &nbsp;›</div><div class="lc-card__title">' + safe(title) + '</div></div>');
-                    var moreColumn = navigationRow.length;
-                    navigationRow.push(more);
-                    more.on('hover:focus', function () { loadPosters(navigationRow); rowIndex = navigationRows.indexOf(navigationRow); columnIndex = moreColumn; focus(more, null, type, strip); });
-                    more.on('hover:enter', function () {
-                        if (options.personal) Lampa.Activity.push({ component: ID, title: title, cinema_page: 'personal_list', cinema_list: options.personal, page: 1 });
-                        else openCollection(options.row);
-                    });
-                    strip.append(more);
-                }
+                strip.append(more);
             }
-            if (reusable) {
-                navigationRow.strip = strip;
-                navigationRow.estimate = options.wide ? '15em' : '21em';
-                navigationRow.build = buildCards;
-                navigationRow.stub = function () {
-                    navigationRow.length = 0;
-                    valid.forEach(function (card) {
-                        navigationRow.push({cinemaKey:recommendationKey(card), cinemaPick:options.upcoming ? null : card});
-                    });
-                    if (options.row || options.personal) navigationRow.push({});
-                };
-                if (rowCount <= 4) mountRow(navigationRow);
-                else {
-                    strip.css('height',navigationRow.estimate);
-                    navigationRow.stub();
-                }
-            } else buildCards();
             content.append(section);
-            if (navigationRow.pendingArt) {
+            if (queuedPosters && rowCount <= 4) loadPosters(navigationRow);
+            if (posterObserver && navigationRow.pendingArt) {
                 try { posterObserver.observe(section[0]); }
                 catch (ignore) {
                     stopPosterObserver();
@@ -748,7 +727,7 @@
             homeNavigationDirty = true;
             if (replacement !== undefined) {
                 var target = navigationRows[Math.min(replacement, navigationRows.length - 1)];
-                mountRow(target);
+                loadPosters(target);
                 rowIndex = navigationRows.indexOf(target);
                 columnIndex = Math.min(columnIndex, target.length - 1);
                 if (key) target.some(function (item, index) {

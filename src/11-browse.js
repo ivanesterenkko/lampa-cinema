@@ -235,7 +235,6 @@
                     // A removed movie must not leave the cursor on the "more" button.
                     if (column && !row[column].cinemaKey) column--;
                 }
-                mountRow(row);
                 loadPosters(row);
                 rowIndex = index;
                 columnIndex = column;
@@ -263,7 +262,7 @@
             cancelFrame(windowFrame); windowFrame = 0;
             clearPosters();
             cancelArt();
-            virtualHome = false;
+            queuedPosters = false;
             homeStartedAt = Date.now();
             cacheHits = catalogueCalls = 0;
             var scope = setting('lc_cache') ? catalogueContext() : '', generation = cacheGeneration;

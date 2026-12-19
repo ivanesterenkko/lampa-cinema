@@ -33,7 +33,6 @@
                 if (retry.length) focusNavigation(retry[0]);
                 return;
             }
-            mountRow(navigationRows[nextRow]);
             var nextColumn = page === 'home' ? 0 : Math.min(columnIndex, navigationRows[nextRow].length - 1);
             focusNavigation(navigationRows[nextRow][nextColumn][0]);
         }

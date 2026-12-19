@@ -1,5 +1,5 @@
-        // The row array always contains navigation metadata. Only nearby rows own DOM nodes.
-        var windowFrame = 0, virtualHome = false, posterJobs = [], activePosters = [];
+        // Keep TV navigation nodes stable. Only poster requests follow the viewport.
+        var windowFrame = 0, queuedPosters = false, posterJobs = [], activePosters = [];
         var metrics = {last:0, input:0, wait:0, frame:0, hits:0};
         var recentArt = [], activeBackdrop, heroMotion = [], movingTimer;
         function requestFrame(fn) { return window.requestAnimationFrame(fn); }
@@ -17,22 +17,22 @@
             if (metrics.node || !window.requestAnimationFrame || !Lampa.Storage || !Lampa.Storage.get('lc_meter',false) || paused || destroyed) return;
             metrics.node = $('<div class="lc-meter">Cinema · …</div>');
             $('body').append(metrics.node);
-            var count = 0, elapsed = 0, slow = 0;
+            var count = 0, elapsed = 0, slow = 0, longest = 0;
             function sample() {
                 if (!metrics.node || destroyed || paused) return;
                 var now = nowMs(), dt = now - metrics.last;
                 if (metrics.input) {metrics.wait = Math.round(now - metrics.input); metrics.input = 0;}
                 if (metrics.last && dt > 0 && !document.hidden) {
-                    count++; elapsed += dt;
+                    count++; elapsed += dt; longest = Math.max(longest,dt);
                     if (dt > 34) slow++;
                     if (elapsed >= 1000) {
                         var root = html[0], heap = window.performance && window.performance.memory;
                         var nodes = root && root.getElementsByTagName ? root.getElementsByTagName('*').length : '—';
                         metrics.node.text(Math.round(1000*count/elapsed) + ' FPS · ' + (elapsed/count).toFixed(1) +
-                            ' мс · >34 мс: ' + slow + ' · Ввод → кадр: ' + (metrics.wait || '—') + ' мс' +
+                            ' мс · Макс: ' + Math.round(longest) + ' мс · >34 мс: ' + slow + ' · Ввод → кадр: ' + (metrics.wait || '—') + ' мс' +
                             ' · DOM: ' + nodes + ' · Постеры: ' + activePosters.length + '/' + posterJobs.length +
                             ' · Кеш: ' + cacheHits + ' + ' + metrics.hits + (heap && heap.usedJSHeapSize ? ' · JS: ' + Math.round(heap.usedJSHeapSize/1048576) + ' МБ' : ''));
-                        count = elapsed = slow = 0;
+                        count = elapsed = slow = longest = 0;
                     }
                 }
                 metrics.last = document.hidden ? 0 : now;
@@ -49,10 +49,9 @@
             if (activeBackdrop.removeAttribute) activeBackdrop.removeAttribute('src');
             activeBackdrop = null;
         }
-        function clearPosters(row) {
-            posterJobs = row ? posterJobs.filter(function (job) {return job.row !== row;}) : [];
+        function clearPosters() {
+            posterJobs = [];
             activePosters.slice().forEach(function (job) {
-                if (row && job.row !== row) return;
                 job.close(true);
                 if (job.node.removeAttribute) job.node.removeAttribute('src');
             });
@@ -92,61 +91,22 @@
             near.sort(function (a,b) {return Math.abs(a.index-column)-Math.abs(b.index-column);});
             posterJobs = near.concat(later);
         }
-        function mountRow(row) {
-            if (!row || !row.build || row.mounted) return;
-            row.strip.css('height','');
-            row.build();
-            row.mounted = true;
-            homeNavigationDirty = true;
-            loadPosters(row);
-        }
-        function unmountRow(row) {
-            clearPosters(row);
-            row.strip.css('height',row.height || row.estimate).empty();
-            row.mounted = false;
-            row.geometry = null;
-            row.stub();
-            homeNavigationDirty = true;
-        }
         function syncWindow() {
             windowFrame = 0;
-            if (!virtualHome || destroyed || paused || editorClose) return;
-            var center = Math.max(0, Math.min(rowIndex,navigationRows.length-1));
+            if (!queuedPosters || destroyed || paused || editorClose) return;
+            var center = Math.max(0,rowIndex);
             var low = Math.max(0,center-1), high = Math.max(3,center+2);
-            if (!wideHome()) {low=0; high=navigationRows.length;}
-            if (wideHome() && center >= navigationRows.length-2) low = Math.max(0,navigationRows.length-4);
-            var remove = [];
-            navigationRows.forEach(function (row,i) {
-                if (row.build && row.mounted && (i < low || i > high) && row.indexOf(last) < 0) {
-                    var height = row.strip[0].offsetHeight;
-                    if (height) row.height = height + 'px';
-                    remove.push(row);
-                }
-            });
-            remove.forEach(unmountRow);
-            for (var j=low;j<=high;j++) mountRow(navigationRows[j]);
-            // Re-align when moving backwards into a row whose measured height changed.
-            var selected = navigationRows[rowIndex];
-            if (selected && selected.section && wideHome() && !smoothRows() && content[0].scrollTop !== selected.section[0].offsetTop) {
-                content[0].scrollTop = selected.section[0].offsetTop;
-            }
-            var controller = Lampa.Controller.enabled && Lampa.Controller.enabled();
-            if (homeNavigationDirty && ownsActive() && started && (!controller || controller.name === 'content')) {
-                Lampa.Controller.collectionSet(scroll.render());
-                homeNavigationDirty = false;
-            }
+            if (!wideHome()) {low = 0; high = navigationRows.length-1;}
+            for (var i=low; i<=high && i<navigationRows.length; i++) loadPosters(navigationRows[i]);
             pumpPosters();
         }
         function queueWindow() {
-            if (virtualHome && !windowFrame && !paused && !destroyed) windowFrame = requestFrame(syncWindow);
+            if (queuedPosters && !windowFrame && !paused && !destroyed) windowFrame = requestFrame(syncWindow);
         }
         function invalidateGeometry() {
             prepareGlass(currentBackdrop);
             navigationRows.forEach(function (row) { row.geometry = null; });
             queueWindow();
-        }
-        function smoothRows() {
-            return tvScreen && !html.hasClass('lc-rushing') && !html.hasClass('lc-lite-scroll') && fullMotion();
         }
         function cancelMotion() {
             heroMotion.forEach(function (a) {a.cancel();});

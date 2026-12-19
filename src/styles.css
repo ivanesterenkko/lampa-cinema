@@ -1145,7 +1145,6 @@ body.lc-reduce-blur .lc-dash,body.lc-reduce-blur .lc-home-wait{--lc-panel-fill:r
 .lc-works{display:inline-flex;margin:.5em 0 1.5em}
 .lc.lc-tv-scroll.lc-lite-scroll .lc-card .lc-kind,.lc.lc-tv-scroll.lc-lite-scroll .lc-card .lc-rating,.lc.lc-tv-scroll.lc-lite-scroll .lc-card .lc-taste-badge{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .lc.lc-tv-scroll.lc-lite-scroll .lc-card.focus .lc-poster:after{animation:none!important;opacity:0!important}
-.lc.lc-tv-scroll:not(.lc-inner) .lc-content{scroll-behavior:auto}
 .lc.lc-tv-scroll.lc-lite-scroll .lc-mood-card,.lc.lc-tv-scroll.lc-lite-scroll .lc-strip .lc-card,.lc.lc-tv-scroll.lc-lite-scroll .lc-grid .lc-card{transition:none!important}
 /* TV transitions use final geometry and animate only the composite layers. */
 .lc.lc-composite:not(.lc-inner) .lc-hero,.lc.lc-composite .lc-hero__content,.lc.lc-composite .lc-hero__logo,.lc.lc-composite .lc-description,.lc.lc-composite .lc-hero__metadata{transition:none!important}
@@ -1153,16 +1152,14 @@ body.lc-reduce-blur .lc-dash,body.lc-reduce-blur .lc-home-wait{--lc-panel-fill:r
 .lc.lc-composite .lc-hero__frames{transform-origin:top center}
 .lc.lc-composite .lc-hero__content{transform-origin:top left}
 .lc.lc-composite .lc-hero__frames{overflow:hidden}
-@media(min-width:801px) and (orientation:landscape) and (prefers-reduced-motion:no-preference){
-body:not(.lc-motion-off) .lc.lc-tv-scroll:not(.lc-lite-scroll):not(.lc-inner):not(.lc-rushing) .lc-content{scroll-behavior:smooth}
-}
-.lc.lc-rushing .lc-content{scroll-behavior:auto!important}
+/* TV remotes change rows discretely. Avoid restarting a full-panel scroll on every key. */
+.lc.lc-tv-scroll:not(.lc-inner) .lc-content{scroll-behavior:auto!important}
 .lc.lc-rushing .lc-card.focus .lc-poster:after{animation:none!important;opacity:0}
 .lc.lc-frozen *{animation-play-state:paused!important}
 .lc-meter{position:fixed;z-index:1101;left:2vw;bottom:2vh;max-width:96vw;padding:.55em .9em;background:#081324ed;color:#eff8ff;border-radius:.85em;border:1px solid #aacfff62;pointer-events:none;font:500 max(13px,1vw)/1.4 "Cinema Inter",sans-serif;font-variant-numeric:tabular-nums}
 .lc.lc-tv-scroll .lc-poster img{object-fit:cover}
 .lc.lc-tv-scroll .lc-strip{box-sizing:border-box}
-.lc.lc-rushing .lc-card:not(.focus) .lc-kind,.lc.lc-rushing .lc-card:not(.focus) .lc-rating,.lc.lc-rushing .lc-card:not(.focus) .lc-taste-badge{-webkit-backdrop-filter:none;backdrop-filter:none}
+.lc.lc-tv-scroll:not(.lc-inner) .lc-card:not(.focus) .lc-kind,.lc.lc-tv-scroll:not(.lc-inner) .lc-card:not(.focus) .lc-rating,.lc.lc-tv-scroll:not(.lc-inner) .lc-card:not(.focus) .lc-taste-badge{-webkit-backdrop-filter:none;backdrop-filter:none}
 .lc.lc-tv-scroll .lc-card:not(.focus) .lc-poster:after{will-change:auto}
 .lc.lc-composite .lc-hero{overflow:visible}
 .lc.lc-tv-scroll .lc-nav.lc-sampled{overflow:hidden;background:#10192b;backdrop-filter:none;-webkit-backdrop-filter:none}
