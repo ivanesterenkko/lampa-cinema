@@ -57,8 +57,13 @@
                 if (input.val() !== query) input.val(query);
                 searchRun++; cancelBrowse(); clearTimeout(searchTimer);
                 if (rowIndex >= resultStart && navigationRows[1] && navigationRows[1][0]) { last = navigationRows[1][0]; rowIndex = 1; columnIndex = 0; }
-                navigationRows.splice(resultStart); results.empty();
-                if (!query.trim()) { status.text('Введите название фильма или сериала.'); refreshFocus(); return; }
+                var hadResults = navigationRows.length > resultStart;
+                if (hadResults) {
+                    navigationRows.splice(resultStart);
+                    results.empty();
+                    refreshFocus();
+                }
+                if (!query.trim()) { status.text('Введите название фильма или сериала.'); return; }
                 status.text('Ищем…');
                 var token = searchRun, requested = query.trim(), corrected = false;
                 function requestPage(number, previousFocus) {
@@ -113,7 +118,6 @@
                     } catch (ignore) { if (!destroyed && token === searchRun) status.text('Не удалось выполнить поиск. Проверьте соединение.'); }
                 }
                 searchTimer = setTimeout(function () { requestPage(1); }, 300);
-                refreshFocus();
             }
             function systemVoiceInput() {
                 if (!input[0] || !input[0].focus) { status.text('Голосовой ввод недоступен на этом устройстве.'); return; }
@@ -297,12 +301,161 @@
             if (!navigationRows.length) content.append('<div class="lc-message">Здесь появятся фильмы и сериалы, которые вы смотрите или сохраняете.</div>');
             if (self.activity && self.activity.toggle && ownsActive()) self.activity.toggle();
         }
+        // A single continuous grid preserves row geometry and the selected node on return.
+        var libraryGrid, libraryCards = [], libraryItems = [], libraryLikes, libraryWidth, libraryProfile;
+        var libraryObserver, libraryFrame = 0, libraryMore;
+        function stopLibrary() {
+            cancelFrame(libraryFrame); libraryFrame = 0;
+            if (libraryObserver) libraryObserver.disconnect();
+            libraryObserver = null;
+        }
+        function queueLibrary() {
+            if (paused || destroyed || libraryFrame || libraryItems.length >= libraryCards.length) return;
+            if (!window.requestAnimationFrame || !window.cancelAnimationFrame) return extendLibrary();
+            libraryFrame = requestFrame(function () {
+                libraryFrame = 0;
+                if (!paused && !destroyed && ownsActive()) extendLibrary();
+            });
+        }
+        function libraryItem(entry) {
+            var item = gridCard(entry.card,'movie',libraryLikes);
+            entry.item = item;
+            item.on('hover:focus',function () {
+                rowIndex = Math.floor(entry.index/libraryWidth);
+                columnIndex = entry.index % libraryWidth;
+                focus(item);
+                if (entry.index >= libraryItems.length-2*libraryWidth) queueLibrary();
+            });
+            item.on('hover:enter',function () {openSelection(entry.card,'movie');});
+            function quick() {quickMenu(entry.card,'movie',null,item);}
+            item.on('hover:long',quick);
+            item.on('contextmenu',function (e) {e.preventDefault(); quick();});
+        }
+        function extendLibrary() {
+            var size = libraryItems.length;
+            if (size >= libraryCards.length) return;
+            var selected = last;
+            renderLibrary(Math.min(libraryCards.length,size+30),true);
+            if (selected && libraryMore && selected === libraryMore) {
+                last = libraryItems[size].item;
+                rowIndex = Math.floor(size/libraryWidth); columnIndex = size % libraryWidth;
+            }
+            if (started && ownsActive()) {
+                Lampa.Controller.collectionSet(scroll.render());
+                if (last !== selected) Lampa.Controller.collectionFocus(last,scroll.render());
+            }
+        }
+        function renderLibrary(limit,append) {
+            var start = measureStart(), old = libraryItems, byKey = {}, next = append ? old : [], changed = old.length !== limit;
+            var from = append ? old.length : 0;
+            var i, entry, card, key, stamp, previous = last, chosen = -1;
+            for (i=0;!append && i<old.length;i++) {
+                byKey[old[i].key] = old[i];
+                if (old[i].item === previous) chosen = i;
+            }
+            for (i=from;i<limit;i++) {
+                card = libraryCards[i];
+                key = (card.source || 'tmdb') + ':' + recommendationKey(card);
+                stamp = JSON.stringify([card.title,card.name,card.poster_path,card.poster,card.img,card.release_date,card.first_air_date,card.vote_average,card.vote_count,card._lc_reason,tasteMarked(card,libraryLikes)]);
+                entry = byKey[key];
+                delete byKey[key];
+                if (!entry || entry.stamp !== stamp) {
+                    var replace = entry;
+                    entry = {key:key,stamp:stamp,card:card};
+                    libraryItem(entry);
+                    if (replace && replace.item === previous) last = entry.item;
+                }
+                entry.card = card; entry.index = i;
+                if (entry !== old[i]) changed = true;
+                next.push(entry);
+            }
+            if (chosen >= 0 && !next.some(function (e) {return e.item === last;})) last = next.length ? next[Math.min(chosen,next.length-1)].item : false;
+            if (changed) {
+                var node = libraryGrid[0], fragment, cursor;
+                if (node.insertBefore && document.createDocumentFragment) {
+                    if (append || !old.length) {
+                        fragment = document.createDocumentFragment();
+                        for (i=from;i<limit;i++) fragment.appendChild(next[i].item[0]);
+                        node.appendChild(fragment);
+                    } else {
+                        // Only remove obsolete cards. Moving an existing node keeps its handlers.
+                        old.forEach(function (e) {if (next[e.index] !== e) e.item.remove();});
+                        cursor = node.firstChild;
+                        next.forEach(function (e) {
+                            if (cursor === e.item[0]) cursor = cursor.nextSibling;
+                            else node.insertBefore(e.item[0],cursor);
+                        });
+                    }
+                } else {
+                    if (!append) {
+                        next.forEach(function (e) {if (e.item.detach) e.item.detach();});
+                        libraryGrid.empty();
+                    }
+                    for (i=from;i<limit;i++) libraryGrid.append(next[i].item);
+                }
+            }
+            libraryItems = next;
+            if (!next.length && chosen >= 0) {rowIndex = -1; columnIndex = 0; visualFocus = null;}
+            if (!append) navigationRows = [];
+            next.slice(from).forEach(function (e,n) {
+                var j = from+n;
+                if (!(j%libraryWidth)) navigationRows.push([]);
+                navigationRows[navigationRows.length-1].push(e.item);
+                if (e.item === last) {rowIndex = navigationRows.length-1; columnIndex = j%libraryWidth;}
+            });
+            if (libraryObserver) libraryObserver.disconnect();
+            if (limit < libraryCards.length) {
+                if (libraryObserver) libraryObserver.observe(next[limit-libraryWidth].item[0]);
+                else if (!tvScreen) {
+                    libraryMore.css('display','');
+                    navigationRows.push([libraryMore]);
+                }
+            } else if (libraryMore) {
+                libraryMore.css('display','none');
+                if (last === libraryMore && !append) last = next.length ? next[next.length-1].item : false;
+            }
+            measureEnd('Список',start);
+        }
         function showPersonalList() {
-            content.empty(); navigationRows = [];
-            content.append('<div class="lc-page-title">' + safe(object.title || 'Моё') + '</div>');
+            var profile = watchKey(), reset = !libraryGrid || profile !== libraryProfile;
+            stopLibrary();
+            if (reset) {
+                libraryProfile = profile; libraryItems = []; visualFocus = null; last = false; rowIndex = -1; columnIndex = 0;
+                content.empty();
+                content.append('<div class="lc-page-title">' + safe(object.title || 'Моё') + '</div>');
+                libraryGrid = $('<div class="lc-grid"></div>');
+                content.append(libraryGrid);
+                libraryMore = $('<div class="lc-retry selector">Показать ещё</div>');
+                libraryMore.on('hover:focus',function () {rowIndex=navigationRows.length-1;columnIndex=0;focus(libraryMore);});
+                libraryMore.on('hover:enter',extendLibrary);
+                content.append(libraryMore);
+                content.append('<div class="lc-message">Этот список пока пуст.</div>');
+            }
+            libraryMore.css('display','none');
             var cards = [];
             try { cards = object.cinema_list === 'like' ? likedCards() : (Lampa.Favorite && Lampa.Favorite.get ? Lampa.Favorite.get({ type: object.cinema_list }) || [] : []); } catch (ignore) {}
-            if (cards.length) addGrid(cards, 'movie');
-            else content.append('<div class="lc-message">Этот список пока пуст.</div>');
+            libraryCards = (Array.isArray(cards) ? cards : []).filter(function (c) {return c && c.id && (c.title || c.name) && c.media_type !== 'person';});
+            content.find('.lc-message').css('display',libraryCards.length ? 'none' : '');
+            libraryLikes = tasteIndex();
+            var width = window.innerWidth;
+            libraryWidth = width && width <= 600 ? 2 : width && width <= 800 ? 3 : 5;
+            libraryGrid.css('grid-template-columns','repeat('+libraryWidth+',minmax(0,1fr))');
+            if (window.IntersectionObserver) {
+                try {
+                    libraryObserver = new window.IntersectionObserver(function (entries) {
+                        entries.forEach(function (e) {if (e.isIntersecting && libraryItems.length >= libraryWidth && e.target === libraryItems[libraryItems.length-libraryWidth].item[0]) queueLibrary();});
+                    });
+                } catch (ignore) {libraryObserver = null;}
+            }
+            var limit = Math.max(30,Math.ceil(libraryItems.length/30)*30);
+            libraryItems.some(function (e) {
+                if (e.item !== last) return false;
+                libraryCards.some(function (c,i) {
+                    if ((c.source || 'tmdb') + ':' + recommendationKey(c) !== e.key) return false;
+                    limit = Math.max(limit,Math.ceil((i+1)/30)*30); return true;
+                });
+                return true;
+            });
+            renderLibrary(Math.min(limit,libraryCards.length));
             if (self.activity && self.activity.loader) self.activity.loader(false);
         }

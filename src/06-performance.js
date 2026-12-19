@@ -8,7 +8,19 @@
         function fullMotion() {
             return setting('lc_glass_motion') && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         }
+        var timingLog = [], peakWork = null;
+        function measureStart() { return metrics.node ? nowMs() : null; }
+        function measureEnd(name,start) {
+            if (start === null || !metrics.node) return;
+            var duration = Math.round(nowMs()-start);
+            if (!peakWork || peakWork.ms < duration) peakWork = {name:name,ms:duration};
+            if (duration >= 34) {
+                timingLog.push(name + ' · ' + duration + ' мс');
+                if (timingLog.length > 12) timingLog.shift();
+            }
+        }
         function stopMeter() {
+            peakWork = null;
             cancelFrame(metrics.frame);
             metrics.frame = metrics.last = metrics.input = 0;
             if (metrics.node) { metrics.node.remove(); metrics.node = null; }
@@ -17,7 +29,7 @@
             if (metrics.node || !window.requestAnimationFrame || !Lampa.Storage || !Lampa.Storage.get('lc_meter',false) || paused || destroyed) return;
             metrics.node = $('<div class="lc-meter">Cinema · …</div>');
             $('body').append(metrics.node);
-            var count = 0, elapsed = 0, slow = 0, longest = 0;
+            var count = 0, elapsed = 0, slow = 0, longest = 0, nodes, nextCount = 0;
             function sample() {
                 if (!metrics.node || destroyed || paused) return;
                 var now = nowMs(), dt = now - metrics.last;
@@ -27,11 +39,15 @@
                     if (dt > 34) slow++;
                     if (elapsed >= 1000) {
                         var root = html[0], heap = window.performance && window.performance.memory;
-                        var nodes = root && root.getElementsByTagName ? root.getElementsByTagName('*').length : '—';
+                        if (now >= nextCount) {
+                            nodes = root && root.getElementsByTagName ? root.getElementsByTagName('*').length : '—';
+                            nextCount = now + 5000;
+                        }
                         metrics.node.text(Math.round(1000*count/elapsed) + ' FPS · ' + (elapsed/count).toFixed(1) +
                             ' мс · Макс: ' + Math.round(longest) + ' мс · >34 мс: ' + slow + ' · Ввод → кадр: ' + (metrics.wait || '—') + ' мс' +
-                            ' · DOM: ' + nodes + ' · Постеры: ' + activePosters.length + '/' + posterJobs.length +
+                            (peakWork ? ' · ' + peakWork.name + ': ' + peakWork.ms + ' мс' : '') + ' · DOM: ' + nodes + ' · Постеры: ' + activePosters.length + '/' + posterJobs.length +
                             ' · Кеш: ' + cacheHits + ' + ' + metrics.hits + (heap && heap.usedJSHeapSize ? ' · JS: ' + Math.round(heap.usedJSHeapSize/1048576) + ' МБ' : ''));
+                        peakWork = null;
                         count = elapsed = slow = longest = 0;
                     }
                 }
@@ -114,7 +130,7 @@
         }
         function setBrowsing(browse) {
             if (html.hasClass('lc-browsing') === browse) return;
-            var panel = content[0], hero = html.find('.lc-hero')[0], text = html.find('.lc-hero__content')[0];
+            var panel = content[0], hero = part('.lc-hero')[0], text = part('.lc-hero__content')[0];
             var flip = wideHome() && tvScreen && hero && hero.animate && text && text.animate && panel && panel.animate &&
                 started && !paused && !html.hasClass('lc-lite-scroll') && fullMotion();
             cancelMotion();
@@ -135,7 +151,7 @@
             // Only the background scales. The text is a sibling, so glyphs stay undistorted.
             try {
                 play(panel,'translateY('+delta+'px)');
-                var frames = html.find('.lc-hero__frames')[0];
+                var frames = part('.lc-hero__frames')[0];
                 if (frames && frames.animate) play(frames,'scaleY('+(height/nextHeight)+')');
                 play(text,'translateY('+(before.top-after.top)+'px) scale('+(browse ? 1.13 : .885)+')');
             } catch (ignore) {cancelMotion();}
@@ -151,12 +167,12 @@
             cancelArt();
         }
         // Sample once at low resolution, without reading pixels from cross-origin images.
-        var glassFrame = 0, navCanvas, lightCanvas;
+        var glassFrame = 0, navCanvas, lightCanvas, glassStamp;
         function discardGlass() {
             cancelFrame(glassFrame); glassFrame = 0;
             if (navCanvas) navCanvas.remove();
             if (lightCanvas) lightCanvas.remove();
-            navCanvas = lightCanvas = null;
+            glassStamp = navCanvas = lightCanvas = null;
             navBar.removeClass('lc-sampled');
             html.removeClass('lc-soft-light');
         }
@@ -166,12 +182,16 @@
             glassFrame = requestFrame(function () {
                 glassFrame = 0;
                 if (destroyed || paused || !wideHome() || url !== currentBackdrop || editorClose) return;
-                var img, nav = navBar[0], hero = html.find('.lc-hero')[0];
+                var img, nav = navBar[0], hero = part('.lc-hero')[0];
                 recentArt.some(function (entry) {if (entry.src === url) img = entry; return !!img;});
                 if (!img || !img.naturalWidth || !img.naturalHeight || !setting('lc_glass_blur') || !hero || !nav ||
                     !hero.offsetHeight || !nav.offsetWidth || !nav.offsetHeight) {discardGlass(); return;}
                 try {
                     var w = hero.offsetWidth, h = hero.offsetHeight, nw = nav.offsetWidth, nh = nav.offsetHeight;
+                    var top = nav.offsetTop;
+                    var stamp = [w,h,nw,nh,top,html.hasClass('lc-light'),url].join('|');
+                    if (stamp === glassStamp && navCanvas) return;
+                    var start = measureStart();
                     var scale = Math.max(w/img.naturalWidth,h/img.naturalHeight);
                     var dw = img.naturalWidth*scale, dh = img.naturalHeight*scale;
                     var canvas = navCanvas || document.createElement('canvas');
@@ -179,7 +199,7 @@
                     var ctx = canvas.getContext('2d');
                     ctx.fillStyle = '#09111e';
                     ctx.fillRect(0,0,canvas.width,canvas.height);
-                    ctx.drawImage(img,3+(nw-dw)/20,3+((h-dh)*.25-nav.offsetTop)/10,dw/10,dh/10);
+                    ctx.drawImage(img,3+(nw-dw)/20,3+((h-dh)*.25-top)/10,dw/10,dh/10);
                     var shade = ctx.createLinearGradient(0,0,canvas.width,0);
                     shade.addColorStop(0,'rgba(3,9,18,.83)');
                     shade.addColorStop(.7,'rgba(6,15,32,.43)');
@@ -198,11 +218,13 @@
                             lightCanvas.width = 32; lightCanvas.height = 16;
                             lightCanvas.className = 'lc-light-sample';
                             lightCanvas.setAttribute('aria-hidden','true');
-                            html.find('.lc-hero__shade')[0].appendChild(lightCanvas);
+                            part('.lc-hero__shade')[0].appendChild(lightCanvas);
                         }
                         lightCanvas.getContext('2d').drawImage(img,0,0,32,16);
                         html.addClass('lc-soft-light');
                     }
+                    glassStamp = stamp;
+                    measureEnd('Стекло',start);
                 } catch (ignore) {discardGlass();}
             });
         }

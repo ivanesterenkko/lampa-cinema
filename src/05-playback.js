@@ -197,9 +197,19 @@
         }
         sourceProgress(root, object.movie || object.card || {});
         refresh();
-        sourceObserver = new window.MutationObserver(function (mutations) {
+        var pending = false;
+        var observer = sourceObserver = new window.MutationObserver(function (mutations) {
+            if (pending) return;
             for (var i = 0; i < mutations.length; i++) {
-                if (mutations[i].addedNodes.length && !$(mutations[i].target).closest('.lc-file-row,.lc-file-options,.lc-file-summary').length) { refresh(); break; }
+                if (mutations[i].addedNodes.length && !$(mutations[i].target).closest('.lc-file-row,.lc-file-options,.lc-file-summary').length) {
+                    if (!window.requestAnimationFrame) { refresh(); break; }
+                    pending = true;
+                    window.requestAnimationFrame(function () {
+                        pending = false;
+                        if (sourceObserver === observer) refresh();
+                    });
+                    break;
+                }
             }
         });
         sourceObserver.observe(root[0], { childList: true, subtree: true });

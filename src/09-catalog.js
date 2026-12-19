@@ -1,4 +1,11 @@
+        function gridCard(card,type,tastes) {
+            var poster = image(card.poster_path || card.poster || card.img, 'w342');
+            var titleText = card.title || card.name;
+            var date = card.release_date || card.first_air_date || '';
+            return $('<div class="lc-card selector"><div class="lc-poster">' + (poster ? '<img loading="lazy" decoding="async" src="' + safe(poster) + '" alt="">' : '') + kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes) + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(String(date).slice(0, 4)) + '</div>' + (card._lc_reason ? '<div class="lc-rec-reason">' + safe(card._lc_reason) + '</div>' : '') + '</div>');
+        }
         function addGrid(cards, type, target, onOpen, columns, onLong, onPick, tastes) {
+            var start = measureStart();
             var grid = $('<div class="lc-grid"></div>');
             var row;
             var width = window.innerWidth;
@@ -12,10 +19,7 @@
                 if (!row || row.length >= columns) { row = []; navigationRows.push(row); }
                 var rowNumber = navigationRows.length - 1;
                 var column = row.length;
-                var poster = image(card.poster_path || card.poster || card.img, 'w342');
-                var titleText = card.title || card.name;
-                var date = card.release_date || card.first_air_date || '';
-                var item = $('<div class="lc-card selector"><div class="lc-poster">' + (poster ? '<img loading="lazy" src="' + safe(poster) + '" alt="">' : '') + kindBadge(card, type) + ratingBadge(card) + tasteBadge(card, tastes) + '</div><div class="lc-card__title">' + safe(titleText) + '</div><div class="lc-card__meta">' + safe(String(date).slice(0, 4)) + '</div>' + (card._lc_reason ? '<div class="lc-rec-reason">' + safe(card._lc_reason) + '</div>' : '') + '</div>');
+                var item = gridCard(card,type,tastes);
                 row.push(item);
                 item.on('hover:focus', function () { rowIndex = rowNumber; columnIndex = column; focus(item); });
                 item.on('hover:enter', function () { if (onOpen) onOpen(); if (onPick) onPick(card, item); else openSelection(card, type); });
@@ -27,6 +31,7 @@
                 grid.append(item);
             });
             (target || content).append(grid);
+            measureEnd(page === 'search' ? 'Поиск' : 'Каталог',start);
         }
         function showCategories() {
             content.empty(); navigationRows = []; last = false;

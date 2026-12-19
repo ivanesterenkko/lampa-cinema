@@ -48,6 +48,10 @@
                 warmImage.src = url;
             }, 1400);
         }
+        var heroParts = {}, alternateEntry = false;
+        function part(selector) {
+            return heroParts[selector] || (heroParts[selector] = html.find(selector));
+        }
         function setHero(card, type, direction) {
             if (page !== 'home') return;
             stopTrailer();
@@ -62,7 +66,7 @@
                 if (direction && backdropTimer !== null) { pendingSlide = ready; return; }
                 if (direction && current !== card) renderHero(card, type, direction);
                 if (backdrop === currentBackdrop) return;
-                var base = html.find('.lc-hero__image'), next = html.find('.lc-hero__next');
+                var base = part('.lc-hero__image'), next = part('.lc-hero__next');
                 var url = backdrop ? 'url("' + backdrop.replace(/["\\\n\r]/g, '') + '")' : 'none';
                 function settle() {
                     base.addClass('lc-slide-reset').removeClass('lc-exit-left lc-exit-right').css('background-image', url);
@@ -293,6 +297,11 @@
             function back() { Lampa.Controller.toggle('content'); }
             function rebuild(progressOnly) {
                 if (progressOnly === true && refreshContinue()) return;
+                if (page === 'personal_list') {
+                    showPersonalList();
+                    if (ownsActive()) Lampa.Controller.toggle('content');
+                    return;
+                }
                 last = false; rowIndex = -1;
                 if (page === 'home') { loading = false; load(); }
                 else if (page === 'favorite') showPersonal();
@@ -306,12 +315,12 @@
                 if (act === 'details') return openCard(card, medium);
                 if (act === 'similar') return openCollection({title:'Похожие на «' + (card.title || card.name) + '»', path:medium + '/' + card.id + '/similar', type:medium});
                 if (act === 'later' && fav) {
-                    toggleWatchlist(card, page === 'favorite' ? rebuild : null);
+                    toggleWatchlist(card, page === 'favorite' || (page === 'personal_list' && object.cinema_list === 'wath') ? rebuild : null);
                 }
                 if (act === 'like') {
                     var marked = updateTaste(card, liked);
                     item.find('.lc-taste-badge').toggleClass('is-selected', marked);
-                    if (page === 'favorite') rebuild();
+                    if (page === 'favorite' || page === 'personal_list') rebuild();
                 }
                 if (act === 'hide') {
                     var feedback = recommendationFeedback(), key = recommendationKey(card);
@@ -355,14 +364,15 @@
             Lampa.Activity.push({ component: 'torrents', title: 'Источники', url: '', movie: movie, search: search || movie.title, search_one: movie.title, search_two: movie.original_title, page: 1, cinema_origin: true });
         }
         function renderHero(card, type, direction) {
+            var renderStart = measureStart();
             var title = card.title || card.name || card.original_title || card.original_name || 'Без названия';
             var date = card.release_date || card.first_air_date || '';
             current = card;
             currentType = type;
             scheduleTrailer();
-            var logo = html.find('.lc-hero__logo'), titleNode = html.find('.lc-title'), logoKey = kind(card, type) + ':' + card.id;
+            var logo = part('.lc-hero__logo'), titleNode = part('.lc-title'), logoKey = kind(card, type) + ':' + card.id;
             logo.addClass('lc-hidden'); titleNode.removeClass('lc-hidden');
-            html.find('.lc-title').text(title);
+            titleNode.text(title);
             refreshHeroSave();
             var medium = kind(card, type), genre = card.genres && card.genres[0] && card.genres[0].name;
             if (!genre && card.genre_ids) GENRES.some(function (entry) {
@@ -372,16 +382,18 @@
             var meta = [date && String(date).slice(0, 4), medium === 'tv' ? 'Сериал' : 'Фильм', genre];
             if (minutes > 0) meta.push((minutes >= 60 ? Math.floor(minutes / 60) + ' ч ' : '') + (minutes % 60 ? minutes % 60 + ' мин' : ''));
             if (typeof card.age === 'string' && /^\d{1,2}\+$/.test(card.age)) meta.push(card.age);
-            html.find('.lc-meta').text(meta.filter(Boolean).join('  ·  '));
-            html.find('.lc-hero__rating').html(ratingBadge(card));
-            html.find('.lc-description').text(card.overview || '');
-            html.find('.lc-eyebrow').text(card._lc_reason || 'ПОПУЛЯРНОЕ В TMDB');
+            part('.lc-meta').text(meta.filter(Boolean).join('  ·  '));
+            part('.lc-hero__rating').html(ratingBadge(card));
+            part('.lc-description').text(card.overview || '');
+            part('.lc-eyebrow').text(card._lc_reason || 'ПОПУЛЯРНОЕ В TMDB');
             if (direction && setting('lc_glass_motion')) {
-                var heroContent = html.find('.lc-hero__content');
+                var heroContent = part('.lc-hero__content');
                 heroContent.removeClass('lc-enter-right lc-enter-left');
-                if (heroContent[0]) void heroContent[0].offsetWidth;
+                alternateEntry = !alternateEntry;
+                heroContent.toggleClass('lc-enter-alt',alternateEntry);
                 heroContent.addClass(direction > 0 ? 'lc-enter-right' : 'lc-enter-left');
             }
+            measureEnd('Баннер',renderStart);
             function applyLogo(path) { if (!destroyed && current === card && path) { logo.attr('src', image(path, 'w500')).removeClass('lc-hidden'); titleNode.addClass('lc-hidden'); } }
             var key = artworkKey(logoKey), cached = cachedArtwork(key), generation = cacheGeneration;
             if (cached !== undefined) applyLogo(cached);

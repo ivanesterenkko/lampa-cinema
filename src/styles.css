@@ -1174,3 +1174,15 @@ body.lc-reduce-blur .lc-dash,body.lc-reduce-blur .lc-home-wait{--lc-panel-fill:r
 body:not(.lc-reduce-blur) .lc-playing .player-panel.panel--visible:not(.panel--norewind) .player-panel__center:has(>.lc-skip:first-child + .player-panel__playpause:not(.hide) + .lc-skip:last-child):before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;backdrop-filter:blur(16px);mask-image:radial-gradient(circle 1.5em at 1.86em 50%,black 97%,transparent),radial-gradient(circle 2.55em at 50% 50%,black 97%,transparent),radial-gradient(circle 1.5em at calc(100% - 1.86em) 50%,black 97%,transparent)}
 .lc-playing .player-panel.panel--visible:not(.panel--norewind) .player-panel__center:has(>.lc-skip:first-child + .player-panel__playpause:not(.hide) + .lc-skip:last-child)>.button{backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+
+/* Alternate identical animations to restart an entry without forcing layout. */
+@-webkit-keyframes lc-hero-alt-right{from{opacity:0;-webkit-transform:translateX(12%)}to{opacity:1;-webkit-transform:translateX(0)}}
+@keyframes lc-hero-alt-right{from{opacity:0;transform:translateX(12%)}to{opacity:1;transform:translateX(0)}}
+@-webkit-keyframes lc-hero-alt-left{from{opacity:0;-webkit-transform:translateX(-12%)}to{opacity:1;-webkit-transform:translateX(0)}}
+@keyframes lc-hero-alt-left{from{opacity:0;transform:translateX(-12%)}to{opacity:1;transform:translateX(0)}}
+.lc-hero__content.lc-enter-alt.lc-enter-right{-webkit-animation-name:lc-hero-alt-right;animation-name:lc-hero-alt-right}
+.lc-hero__content.lc-enter-alt.lc-enter-left{-webkit-animation-name:lc-hero-alt-left;animation-name:lc-hero-alt-left}
+/* The poster already has a fixed aspect ratio. Keep navigation targets in layout. */
+@supports (content-visibility:auto){
+.lc.lc-tv-scroll.lc-inner .lc-grid .lc-card:not(.focus) .lc-poster{content-visibility:auto}
+}

@@ -48,15 +48,31 @@
             try {
                 var favorite = Lampa.Favorite, storage = Lampa.Storage, timeline = Lampa.Timeline;
                 function saved(key, fallback) { return storage && storage.get ? storage.get(key, fallback) : fallback; }
-                function list(type) { return favorite && favorite.get ? favorite.get({ type: type }) : []; }
-                function continues(type) { return favorite && favorite.continues ? favorite.continues(type) : []; }
+                // Deep history can include large, unrelated API payloads. Keep ordered
+                // identities and display/progress fields instead of copying those payloads.
+                function compact(cards) {
+                    if (!Array.isArray(cards)) return cards;
+                    return cards.map(function (c,i) {
+                        if (!c || i < 12) return c;
+                        return [c.id,c.source,c.media_type,c.type,c.title,c.name,c.original_title,c.original_name,
+                            c.poster_path,c.poster,c.img,c.backdrop_path,c.release_date,c.first_air_date,c.vote_average,
+                            c.vote_count,c.genre_ids,c.last_episode_to_air,c.season,c.episode,c.updated];
+                    });
+                }
+                function list(type) { return compact(favorite && favorite.get ? favorite.get({ type: type }) : []); }
+                function continues(type) { return compact(favorite && favorite.continues ? favorite.continues(type) : []); }
+                var key = watchKey(), entries = timeline && timeline.filename ? saved(timeline.filename(), {}) : {};
+                var positions = Object.keys(entries || {}).map(function (id) {
+                    var e = entries[id];
+                    return e && [id,e.card,e.season,e.episode,e.updated,e.percent,e.time,e.duration];
+                });
                 return { catalog: JSON.stringify({
-                    profile: watchKey(), layout: saved('lc_layout', {}), feedback: saved('lc_recommend_feedback', {}),
+                    profile: key, layout: saved('lc_layout', {}), feedback: saved('lc_recommend_feedback', {}),
                     personalized: saved('lc_recommend_personal', true), history: list('history'),
                     likes: list('like'), bookmarks: list('book'), later: list('wath') }), progress: JSON.stringify({
                     movie: continues('movie'), tv: continues('tv'), anime: continues('anime'),
-                    timeline: timeline && timeline.filename ? saved(timeline.filename(), {}) : {},
-                    watch: saved(watchKey(), {}), online: saved('online_watched_last', {}), completed: saved(creditsStorageKey(), {})
+                    timeline: positions,
+                    watch: saved(key, {}), online: saved('online_watched_last', {}), completed: saved(creditsStorageKey(), {})
                 }) };
             } catch (ignore) { return null; }
         }

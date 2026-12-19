@@ -3,7 +3,9 @@
                 Lampa.Controller.collectionSet(scroll.render());
                 homeNavigationDirty = false;
             }
+            var start = measureStart();
             Navigator.focus(target);
+            measureEnd('Фокус',start);
         }
         var wheelAt = 0;
         if (page === 'home' && html[0].addEventListener) html[0].addEventListener('wheel', function (e) {
@@ -27,6 +29,10 @@
                 if (rowIndex >= 0 && page === 'home') focusNavigation(button[0]);
                 else if (navItems.length) focusNavigation(navItems[navIndex][0]);
                 return;
+            }
+            if (page === 'personal_list' && nextRow >= navigationRows.length && libraryItems.length < libraryCards.length) {
+                cancelFrame(libraryFrame); libraryFrame = 0;
+                extendLibrary();
             }
             if (nextRow >= navigationRows.length) {
                 var retry = html.find('.lc-retry');
@@ -81,6 +87,7 @@
             }, 180);
         }
         this.create = function () {
+            startMeter();
             scroll.minus();
             scroll.append(html);
             if (page === 'home') { load(); }
@@ -110,6 +117,8 @@
             if (page === 'home' || page === 'favorite') onExternalProgress = queueProgressRefresh;
             var wasPaused = paused;
             paused = false;
+            startMeter();
+            var resumeStart = measureStart();
             var revision = Lampa.Storage ? Lampa.Storage.get('lc_taste_revision', 0) : 0;
             if (revision !== tasteRevision || (started && wasPaused && page !== 'home' && page !== 'favorite' && page !== 'personal_list')) {
                 tasteRevision = revision;
@@ -136,7 +145,7 @@
             else if (started && wasPaused && page === 'personal_list') showPersonalList();
             if (page === 'home' && loading && wasPaused) showHomeWait();
             started = true;
-            startMeter();
+            if (wasPaused) measureEnd('Возврат',resumeStart);
             pumpPosters();
             queueWindow();
             if (Lampa.Storage && Lampa.Storage.get) html.toggleClass('lc-light', setting('lc_glass_blur') && Lampa.Storage.get('lc_adaptive_light', false) === true);
@@ -161,10 +170,12 @@
             Lampa.Controller.collectionFocus(last || (object.cinema_nav_focus ? navItems[navIndex] : (page === 'home' ? button : navItems[navIndex])), scroll.render());
         };
         this.back = function () { Lampa.Activity.backward(); };
-        this.pause = function () { stopPerformance(); clearTimeout(progressTimer); warmImage = null; cancelCardPreview(); alignedStrip = null; clearTimeout(warmTimer); hideHomeWait(); stopTrailer(); resumeRun++; if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
+        this.pause = function () { stopLibrary(); stopPerformance(); clearTimeout(progressTimer); warmImage = null; cancelCardPreview(); alignedStrip = null; clearTimeout(warmTimer); hideHomeWait(); stopTrailer(); resumeRun++; if (!paused && page === 'home') homePauseSnapshot = homeSnapshot(); paused = true; if (featuredTimer) { clearInterval(featuredTimer); featuredTimer = null; } if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } };
         this.stop = function () {};
         this.render = function () { return scroll.render(); };
         this.destroy = function () {
+            stopLibrary();
+            libraryCards = []; libraryItems = [];
             stopPerformance();
             clearPosters();
             if (tvScreen && page === 'home' && window.removeEventListener) window.removeEventListener('resize',invalidateGeometry);

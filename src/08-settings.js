@@ -71,7 +71,7 @@
                     ['Счётчик производительности', 'Кадры в секунду, задержка до кадра, элементы экрана и очередь постеров. Повторное нажатие скроет панель.', 'lc_meter']
                 ]],
                 ['Система', [
-                    ['Диагностика', 'Время последней загрузки главной, число рядов и ошибки на этом экране.', 'info'],
+                    ['Диагностика', 'Загрузка главной и последние 12 операций от 34 мс на этом экране при включённом счётчике.', 'info'],
                     ['Настройки Lampa', 'Выбор плеера, источников и другие системные параметры.', 'nativeSettings'],
                     ['Обычная Lampa', 'Перейти на стандартную главную страницу Lampa.', 'nativeHome'],
                     ['Сбросить настройки', 'Вернуть исходное оформление и параметры Cinema. История и списки сохранятся.', 'reset']
@@ -130,9 +130,8 @@
                 else if (key === 'info') settingDialog('Cinema Glass · ' + VERSION, [
                     {title: page === 'home' ? (loading ? 'Главная загружается…' : 'Загрузка главной · ' + homeDuration + ' мс') : 'Замеры доступны на главной'},
                     {title: page === 'home' ? 'Подборок на экране · ' + rowCount + '   /   Ошибок · ' + failedRows : 'Откройте настройки с главной страницы'},
-                    {title: page === 'home' ? 'Кеш · ' + cacheHits + '   /   Запросы общих подборок · ' + catalogueCalls : 'Кеш общих подборок · ' + (setting('lc_cache') ? 'вкл.' : 'выкл.')},
-                    {title: 'Назад'}
-                ], resume, resume);
+                    {title: page === 'home' ? 'Кеш · ' + cacheHits + '   /   Запросы общих подборок · ' + catalogueCalls : 'Кеш общих подборок · ' + (setting('lc_cache') ? 'вкл.' : 'выкл.')}
+                ].concat(timingLog.slice().reverse().map(function (line) { return {title:line}; }), [{title:'Назад'}]), resume, resume);
             }
             function paint(item, def) {
                 var key = def[2], values = def[3], label = '›';
@@ -148,20 +147,41 @@
                 item.find('.lc-dash-value').text(label);
                 item.attr('aria-label', def[0] + ' ' + label);
             }
+            // Keep a fixed pool of controls. Only their definitions and labels change.
+            var pool = [];
+            function createOption(index) {
+                var item = $('<div class="lc-dash-option selector"><span class="lc-dash-label"></span><strong class="lc-dash-value"></strong></div>');
+                item.on('hover:focus', function () {
+                    if (!rows[index]) return;
+                    inside = true; dashboardRow = index;
+                    tip.text(groups[dashboardGroup][1][index][1]); reveal(item, list);
+                });
+                item.on('hover:enter', function () {
+                    if (!rows[index]) return;
+                    dashboardRow = index; activate(groups[dashboardGroup][1][index]);
+                });
+                pool.push(item); list.append(item);
+            }
             function draw() {
-                rows = []; list.empty();
+                var start = measureStart();
+                if (!pool.length) groups.forEach(function (group) {
+                    while (pool.length < group[1].length) createOption(pool.length);
+                });
                 tabs.forEach(function (tab, i) { tab.toggleClass('is-current', i === dashboardGroup); });
                 var group = groups[dashboardGroup];
+                rows = pool.slice(0,group[1].length);
                 pane.find('.lc-dash-heading').text(group[0]);
                 tip.text('Вправо или OK — открыть раздел');
-                group[1].forEach(function (def, index) {
-                    var item = $('<div class="lc-dash-option selector"><span>' + safe(def[0]) + '</span><strong class="lc-dash-value"></strong></div>');
-                    paint(item, def);
-                    item.on('hover:focus', function () { inside = true; dashboardRow = index; tip.text(def[1]); reveal(item, list); });
-                    item.on('hover:enter', function () { dashboardRow = index; activate(def); });
-                    rows.push(item); list.append(item);
+                pool.forEach(function (item,index) {
+                    var def = group[1][index];
+                    item.css('display',def ? '' : 'none');
+                    if (!def) return;
+                    item.removeClass('is-on');
+                    item.find('.lc-dash-label').text(def[0]);
+                    paint(item,def);
                 });
-                Lampa.Controller.collectionSet(pane);
+                list[0].scrollTop = 0;
+                measureEnd('Настройки',start);
             }
             function reveal(item, box) {
                 var y = item[0].offsetTop, el = box[0];
@@ -186,7 +206,7 @@
             $('body').append(pane); editorClose = close;
             pane.on('click', function (e) { if (e.target === pane[0]) close(true); });
             Lampa.Controller.add('lc_dashboard', {
-                toggle: function () { draw(); Lampa.Controller.collectionFocus(tabs[dashboardGroup], pane); },
+                toggle: function () { draw(); Lampa.Controller.collectionSet(pane); Lampa.Controller.collectionFocus(tabs[dashboardGroup], pane); },
                 up: function () { move(inside ? rows[dashboardRow - 1] : tabs[dashboardGroup - 1]); },
                 down: function () { move(inside ? rows[dashboardRow + 1] : tabs[dashboardGroup + 1]); },
                 right: function () { if (!inside) move(rows[dashboardRow]); },

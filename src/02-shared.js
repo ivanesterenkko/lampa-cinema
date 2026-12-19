@@ -105,7 +105,7 @@
     }
 
 
-    // Persistent slots hold only public catalogue pages. Per-user lists are rebuilt on every visit.
+    // Persistent slots hold only public catalogue pages. Personal lists stay local to the current screen.
     // Cache only TMDB paths. The browser owns decoded images and response bytes.
     var cacheGeneration = 0, artworkPaths = {}, artworkKeys = [];
     function cachedArtwork(key) {

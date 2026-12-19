@@ -34,6 +34,8 @@
                 if (done || destroyed || run !== browseRun) return;
                 done = true;
                 clearTimeout(timer);
+                var index = browseTimers.indexOf(timer);
+                if (index >= 0) browseTimers.splice(index,1);
                 if (data && (validate ? validate(data) : Array.isArray(data.results))) success(data);
                 else failure();
             }
@@ -335,6 +337,7 @@
             columnIndex = 0;
             content.empty();
             function renderHome() {
+                var start = measureStart();
                 observePosters();
                 var tastes = tasteIndex();
                 for (var i = 0; i < homeItems.length; i++) {
@@ -360,6 +363,7 @@
                         tastes: tastes, rowPath: item.path, personalRow: item.path.indexOf('__') === 0 && item.path !== '__recommend', row: item.path.indexOf('__') === 0 ? null : item });
                 }
                 restoreHomePosition(position);
+                measureEnd('Главная',start);
                 queueWindow();
                 homeNavigationDirty = true;
                 finish();

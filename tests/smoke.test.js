@@ -632,6 +632,15 @@ screen.destroy();
         controls.down(); frame(); assert.equal(at,1);
         controls.up(); frame(); assert.equal(at,0);
     }
+    var navBeforeTiming = context.Navigator.focus;
+    context.Navigator.focus = function (node) {clock += 47; navBeforeTiming(node);};
+    controls.down(); controls.up();
+    context.Navigator.focus = navBeforeTiming;
+    for (var sampleIndex=0;sampleIndex<11;sampleIndex++) {
+        frame();
+        if (/Фокус: 47 мс/.test(meter.value)) break;
+    }
+    assert.match(meter.value,/Фокус: 47 мс/,'meter labels measured synchronous focus work');
     clock += 2100; frame();
     assert.match(meter.value,/Макс: 2200 мс/);
     console.log('TV collectionSet calls='+scans+', same first card='+(firstCard === cards(0)[0])+', poster bindings='+images.length);
@@ -1163,6 +1172,53 @@ mixedGrid.children[1].trigger('hover:enter');
 assert.equal(pushed[pushed.length - 1].method, 'tv');
 mixed.destroy();
 
+(function personalLibraryPerformance() {
+    var oldActive=active, oldControls=controls, oldFav=Lampa.Favorite, oldPlatform=Lampa.Platform;
+    var oldAppend=Fake.prototype.append, oldFocus=lastCollectionFocus, oldNav=context.Navigator.focus;
+    var list=[], grid, appended=0;
+    for (var i=0;i<500;i++) list.push({id:i+1,title:'Film '+(i+1)});
+    Lampa.Favorite={get:function (options) {return options.type==='book'?list:[];}};
+    Lampa.Platform={tv:function () {return true;}};
+    Fake.prototype.append=function (x) {
+        if (x && x.markup && x.markup.indexOf('lc-card selector')>=0) {appended++; grid=this;}
+        return oldAppend.call(this,x);
+    };
+    var screen=new components.lampa_cinema_home({cinema_page:'personal_list',cinema_list:'book'});
+    active=screen.activity={loader:function () {},toggle:function () {}};
+    screen.create(); screen.start();
+    assert.equal(appended,30);
+    var initial=grid.children.slice(), first=initial[0];
+    initial[8].trigger('hover:focus');
+    appended=0;
+    screen.pause(); screen.start(); controls.toggle();
+    assert.equal(appended,0,'unchanged library does not append existing cards again');
+    assert.strictEqual(lastCollectionFocus,initial[8]);
+    screen.pause(); list.unshift(list.splice(8,1)[0]); screen.start(); controls.toggle();
+    assert.strictEqual(grid.children[0],initial[8],'moving an item preserves the original control');
+    assert.strictEqual(lastCollectionFocus,initial[8]);
+    screen.pause(); list.shift(); screen.start(); controls.toggle();
+    assert.strictEqual(lastCollectionFocus,first,'removed film selects its nearest neighbour');
+    screen.pause(); list[0].title='Changed'; screen.start(); controls.toggle();
+    assert.notStrictEqual(grid.children[0],first);
+    assert.ok(grid.children[0].markup.indexOf('Changed')>=0);
+    assert.strictEqual(grid.children[1],initial[1]);
+    grid.children[24].trigger('hover:focus');
+    assert.equal(grid.children.length,60,'near the edge the next slice becomes reachable');
+    grid.children[30].trigger('hover:enter');
+    assert.equal(pushed.pop().id,list[30].id);
+    while (grid.children.length < list.length) {
+        var before=grid.children.length;
+        grid.children[before-1].trigger('hover:focus');
+        assert.equal(grid.children.length,Math.min(list.length,before+30));
+    }
+    assert.equal(grid.children.length,499);
+    screen.pause(); list=[]; screen.start(); controls.toggle();
+    assert.equal(grid.children.length,0,'empty library does not leave stale controls');
+    screen.destroy();
+    Fake.prototype.append=oldAppend; Lampa.Platform=oldPlatform; Lampa.Favorite=oldFav;
+    context.Navigator.focus=oldNav; lastCollectionFocus=oldFocus; active=oldActive;controls=oldControls;
+    console.log('Library of 500: initial 30, unchanged return 0 new cards, reorder/deletion/paging passed.');
+})();
 var searchCalls = [];
 Lampa.Api.sources.tmdb.get = function (url, params, success, failure) { searchCalls.push({ url: url, params: params, success: success, failure: failure }); };
 var search = new components.lampa_cinema_home({ cinema_page: 'search' });
@@ -1173,8 +1229,12 @@ assert.ok(searchContent.children[0].indexOf('lc-search-privacy') < 0, 'search sc
 assert.equal(searchContent.find('.lc-search-keyboard').children[4].children.length, 7, 'last row contains only letters and punctuation');
 assert.equal(searchContent.children[0].indexOf('lc-search-glow'), -1, 'keyboard has no moving background glow');
 var searchInput = searchContent.find('.lc-search-input');
+var beforeTyping = Lampa.Controller.collectionSet, typingScans = 0;
+Lampa.Controller.collectionSet = function () {typingScans++;};
 keyboardListener({ key: 'в', preventDefault: function () {} });
 keyboardListener({ key: 'о', preventDefault: function () {} });
+assert.equal(typingScans,0,'no controller rescan for edits while results are empty');
+Lampa.Controller.collectionSet = beforeTyping;
 assert.equal(searchCalls.length, 2, 'each changed query schedules a search');
 assert.equal(searchCalls[1].params.query, encodeURIComponent('во'));
 context.window.innerWidth = 540;
@@ -1390,6 +1450,14 @@ function legacyMenu() {
 }
 var dash = dashboard(), dashTabs = dash.find('.lc-dash-menu'), optionsList = dash.find('.lc-dash-list');
 assert.strictEqual(lastCollectionFocus, dashTabs.children[0]);
+var dashboardSet = Lampa.Controller.collectionSet, dashboardScans = 0, originalButtons = optionsList.children.slice();
+Lampa.Controller.collectionSet = function () {dashboardScans++;};
+for (var tabIndex=1;tabIndex<dashTabs.children.length;tabIndex++) dashTabs.children[tabIndex].trigger('hover:focus');
+for (tabIndex=dashTabs.children.length-2;tabIndex>=0;tabIndex--) dashTabs.children[tabIndex].trigger('hover:focus');
+assert.equal(dashboardScans,0,'switching tabs reuses the dashboard controller');
+assert.equal(optionsList.children.length,originalButtons.length);
+originalButtons.forEach(function (item,index) {assert.strictEqual(optionsList.children[index],item);});
+Lampa.Controller.collectionSet=dashboardSet;
 dashTabs.children[4].trigger('hover:focus');
 optionsList.children[2].trigger('hover:enter');
 assert.equal(preferences.lc_warm,false);
