@@ -48,7 +48,7 @@ var context = {
     image: function (value) { return value; },
     ID: 'test'
 };
-var source = fs.readFileSync(path.join(__dirname, '..', 'src', '04-history.js'), 'utf8');
+var source = fs.readFileSync(path.join(__dirname, '..', 'src', '04-smart-skip.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '..', 'src', '04-history.js'), 'utf8');
 vm.runInNewContext(source + '\nthis.setupCreditsTracking = setupCreditsTracking; this.continueIsComplete = continueIsComplete;', context);
 context.setupCreditsTracking();
 function start(meta, segments) { playerEvents.start({ timeline: meta, segments: segments }); }
@@ -188,3 +188,60 @@ assert.ok(context.markWatched({id:2,name:"Ongoing"},{season:1,episode:2,duration
 assert.equal(manualResult.hash,'second');
 assert.equal(manualResult.percent,100);
 assert.ok(!context.creditsCompleted().tv_2);
+
+// Smart Skip runs only inside Cinema, using media time rather than a wall-clock timer.
+(function smartSkipTests() {
+    var seeks=[], requests=[], track=null;
+    context.window={XMLHttpRequest:function () {
+        var self=this;
+        self.open=function (method,url) {self.url=url;};
+        self.send=function () {requests.push(self);};
+        self.abort=function () {self.aborted=true;self.onabort();};
+        self.reply=function (value) {self.status=200;self.responseText=JSON.stringify(value);self.onload();};
+    }};
+    Lampa.PlayerVideo.to=function (n) {seeks.push(n);};
+    Lampa.PlayerVideo.video=function () {return track;};
+    var nativeMarks={duration_ms:1200000,skip:[{start:20,end:70,type:'intro'}]};
+    function episode(n,marks) {
+        playerEvents.destroy();mode='player';widgets=[];
+        playerEvents.start({timeline:{card:'tv_90',season:1,episode:n},card:{id:90,name:'Test',imdb_id:'tt0903747'},segments:marks});
+    }
+    function advance() {for(var i=21;i<=25;i++) frame(i,1200);}
+    function accept() {
+        var key=widgets.filter(function (w) {return /Пропустить/.test(w.label);})[0];
+        assert.ok(key);key.enter();
+    }
+    profile='skip-a';
+    episode(1,nativeMarks);frame(20,1200);advance();assert.equal(seeks.length,0);
+    accept();assert.deepEqual(seeks,[70]);
+    episode(2,nativeMarks);frame(20,1200);advance();assert.deepEqual(seeks,[70,70]);
+    episode(3,nativeMarks);frame(20,1200);controller.back();advance();
+    episode(4,nativeMarks);frame(20,1200);advance();assert.equal(seeks.length,2,'Back forgets the preference');
+    accept();profile='skip-b';
+    episode(5,nativeMarks);frame(20,1200);advance();assert.equal(seeks.length,3,'separate profile');
+    saved.lc_skip_mode=3;
+    episode(6,nativeMarks);frame(20,1200);frame(40,1200);assert.equal(seeks.length,3,'a seek cancels auto');
+    episode(7,nativeMarks);frame(20,1500);assert.equal(mode,'player','mismatched release');
+    assert.equal(requests.length,0,'online sources require opt-in');
+    track={textTracks:[{kind:'subtitles',mode:'showing',cues:[{startTime:1,endTime:20},{startTime:80,endTime:83},{startTime:85,endTime:88}]}]};
+    episode(8);frame(20,1200);advance();assert.equal(seeks.length,3,'heuristics never seek automatically');
+    accept();assert.equal(seeks.pop(),80);track=null;
+    saved.lc_skip_online=true;
+    episode(9);frame(0,1200);assert.equal(requests.length,3);
+    var a={intro:[{start_ms:20000,end_ms:70000}]}, b=[{label:'Intro',start:21,end:70}];
+    requests[0].reply(a);requests[1].reply({no_intro:true});requests[2].reply(b);
+    frame(20,1200);advance();assert.equal(seeks.length,3,'conflicting databases');
+    episode(10);frame(0,1200);
+    requests[3].reply(a);requests[4].reply({});requests[5].reply(b);
+    frame(20,1200);advance();assert.equal(seeks.length,4,'independent agreement');
+    episode(10);frame(0,1200);assert.equal(requests.length,6,'episode cache');
+    episode(11);frame(0,1200);episode(12);assert.ok(requests[6].aborted);
+    requests[6].reply(a);saved.lc_skip_online=false;frame(20,1200);assert.equal(mode,'player');
+    saved.lc_skip_mode=0;
+    episode(13,nativeMarks);frame(20,1200);assert.equal(mode,'player');
+    items=[{timeline:{card:'tv_90',season:1,episode:14}},{timeline:{card:'tv_90',season:1,episode:15}}];position=0;
+    scheduled=[];episode(14,{duration_ms:1200000,skip:[{type:'credits',start:1100,end:1200},{type:'post_credits',start:1150,end:1170}]});
+    frame(1100,1200);frame(1111,1200);assert.equal(scheduled.length,0,'post-credit scene prevents auto advance');
+    playerEvents.destroy();
+    console.log('Smart Skip passed: opt-in, trust, cache, cancellation, subtitles, profiles and post-credits.');
+})();

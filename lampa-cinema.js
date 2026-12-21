@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.23.0';
+    var VERSION = '4.24.0';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -447,6 +447,216 @@
         if (startBlock.length) { startBlock.append(nav); startBlock.append(trailerPanel); } else { right.append(nav); right.append(trailerPanel); }
     }
 
+    // Native markers belong to a release. Online markers belong to an episode.
+    // Keep requests opt-in, tied to one session, and independent of playback startup.
+    var skipCache = [];
+    function skipSetting(key, fallback) {
+        return Lampa.Storage && Lampa.Storage.get ? Lampa.Storage.get(key, fallback) : fallback;
+    }
+    function skipKind(m) {
+        var label = String(m.type || m.label || '') + ' ' + String(m.title || '');
+        if (/post.?credit|after.?credit|после титр|mid.?credit/i.test(label)) return 'scene';
+        if (/preview|trailer|анонс/i.test(label)) return 'preview';
+        if (/credits?|outro|титр|^ed\b/i.test(label)) return 'tail';
+        if (/recap|previously|повтор|предыдущ/i.test(label)) return 'recap';
+        if (/intro|opening|заставк|^op\b/i.test(label)) return 'intro';
+        return '';
+    }
+    function skipValid(m,duration) {
+        return m && isFinite(m.start) && isFinite(m.end) && m.start >= 0 &&
+            m.start < Math.min(600,duration*.45) && m.end <= duration*.55 &&
+            m.end-m.start >= 5 && m.end-m.start <= 240;
+    }
+    function skipParse(body,ep) {
+        var result = [];
+        if (!body || typeof body !== 'object' ||
+            (body.season != null && +body.season !== ep.season) ||
+            (body.episode != null && +body.episode !== ep.episode) ||
+            (body.imdb_id && body.imdb_id !== ep.imdb) ||
+            (body.tmdb_id && +body.tmdb_id !== ep.id)) return result;
+        function read(value,type) {
+            if (!value || typeof value !== 'object') return;
+            if (value.videoId && value.videoId !== ep.imdb+':'+ep.season+':'+ep.episode) return;
+            if (type === 'scene') {result.push({type:'scene'});return;}
+            var a = value.start_ms != null ? value.start_ms/1000 : value.start_sec != null ? +value.start_sec : value.start;
+            var b = value.end_ms != null ? value.end_ms/1000 : value.end_sec != null ? +value.end_sec : value.end;
+            if (type === 'tail') {
+                if (b != null && isFinite(b)) result.push({type:'tail',end:+b});
+                return;
+            }
+            if ((type === 'intro' || type === 'recap') && a != null && b != null && isFinite(a) && isFinite(b) && +a >= 0 && +b > +a) {
+                result.push({type:type,start:+a,end:+b,source:'online'});
+            }
+        }
+        if (Array.isArray(body)) body.slice(0,40).forEach(function (m) {if (m) read(m,skipKind(m));});
+        else {
+            ['intro','recap','credits','outro','post_credits','mid_credits'].forEach(function (name) {
+                var value = body[name];
+                (Array.isArray(value) ? value.slice(0,10) : [value]).forEach(function (m) {
+                    read(m,skipKind({type:name}));
+                });
+            });
+            if (body.post_credits===true || body.mid_credits===true) result.push({type:'scene'});
+            if (body.no_intro === true) result.push({type:'no_intro'});
+            if (body.no_recap === true) result.push({type:'no_recap'});
+        }
+        return result;
+    }
+    function skipReconcile(groups,duration) {
+        var result = [];
+        ['intro','recap'].forEach(function (kind) {
+            var votes = [], conflict = false;
+            groups.forEach(function (list) {
+                var found;
+                list.forEach(function (m) {
+                    if (m.type === 'no_'+kind) conflict = true;
+                    if (m.type !== kind || !skipValid(m,duration)) return;
+                    if (found) conflict = true;
+                    else found = m;
+                });
+                if (found) votes.push(found);
+            });
+            if (!votes.length) return;
+            var ref = votes[0];
+            var agree = votes.every(function (m) {return Math.abs(m.start-ref.start)<=2 && Math.abs(m.end-ref.end)<=2;});
+            result.push({type:kind,start:ref.start,end:ref.end,source:'online',trusted:!conflict && agree && votes.length>=2});
+        });
+        if (result.length===2 && result[0].start<result[1].end && result[1].start<result[0].end) {
+            result[0].trusted = result[1].trusted = false;
+        }
+        return result;
+    }
+    function skipLoad(s,live) {
+        if (s.type !== 'tv' || !s.smart.mode || !s.smart.online || typeof window === 'undefined' || !window.XMLHttpRequest) return;
+        var card = s.card || {}, id = Number(s.key.split('_').pop()), imdb = s.smart.imdb || card.imdb_id || (card.external_ids || {}).imdb_id;
+        var ep = {id:id,imdb:imdb,season:+s.season,episode:+s.episode};
+        if (!(id>0) || (card.id && +card.id !== id) || (card.source && !/^(tmdb|cub)$/.test(card.source)) ||
+            !(ep.season>0 && ep.episode>0) || !/^\d+$/.test(String(s.season)) || !/^\d+$/.test(String(s.episode))) return;
+        if (!/^tt\d{7,10}$/.test(imdb) && !s.smart.resolved && Lampa.Api && Lampa.Api.sources &&
+            Lampa.Api.sources.tmdb && Lampa.Api.sources.tmdb.get) {
+            s.smart.resolved=true;
+            s.smart.waiting=true;
+            var settled=false;
+            function proceed(ids) {
+                if (settled || !live() || s.profile!==watchKey()) return;
+                settled=true;
+                clearTimeout(s.smart.timer);
+                s.smart.waiting=false;
+                if (ids && /^tt\d{7,10}$/.test(ids.imdb_id)) s.smart.imdb=ids.imdb_id;
+                skipLoad(s,live);
+            }
+            s.smart.timer=setTimeout(proceed,1800);
+            try {Lampa.Api.sources.tmdb.get('tv/'+id+'/external_ids',{},proceed,function () {proceed();});}
+            catch (ignore) {proceed();}
+            return;
+        }
+        var key = [s.profile,id,ep.season,ep.episode,imdb].join('|');
+        var hit = skipCache.filter(function (c) {return c.key===key && c.until>Date.now();})[0];
+        if (hit) {s.smart.groups=hit.groups;s.smart.duration=0;return;}
+        s.smart.waiting=true;
+        var suffix = '&season='+ep.season+'&episode='+ep.episode;
+        var urls = ['https://api.theintrodb.org/v4/media?tmdb_id='+id+suffix];
+        if (/^tt\d{7,10}$/.test(imdb)) {
+            urls.push('https://api.introdb.app/segments?imdb_id='+imdb+suffix);
+            urls.push('https://introhater.com/api/segments/'+imdb+':'+ep.season+':'+ep.episode);
+        }
+        var groups = [], remaining = urls.length, requests = s.smart.requests;
+        function complete(index,list) {
+            if (!live() || s.profile !== watchKey()) return;
+            groups[index]=list;
+            if (--remaining) return;
+            s.smart.waiting=false;
+            s.smart.groups=groups;
+            s.smart.duration=0;
+            if (groups.some(function (g) {return g.length;})) {
+                skipCache.unshift({key:key,until:Date.now()+3600000,groups:groups});
+                if (skipCache.length>40) skipCache.pop();
+            }
+        }
+        urls.forEach(function (url,index) {
+            var xhr, ended=false;
+            function done() {
+                if (ended) return;
+                ended=true;
+                var list=[];
+                try {if (xhr.status===200 && xhr.responseText.length<100000) list=skipParse(JSON.parse(xhr.responseText),ep);} catch (ignore) {}
+                complete(index,list);
+            }
+            try {
+                xhr=new window.XMLHttpRequest();
+                requests.push(xhr);
+                xhr.open('GET',url,true);xhr.timeout=4000;
+                xhr.onload=xhr.onerror=xhr.ontimeout=xhr.onabort=done;
+                xhr.send();
+            } catch (ignore) {done();}
+        });
+    }
+    function skipGap(media) {
+        try {
+            var tracks=media && media.textTracks;
+            for (var i=0;tracks && i<tracks.length;i++) {
+                var track=tracks[i];
+                if (track.mode==='disabled' || !/^(subtitles|captions)$/.test(track.kind)) continue;
+                var cues=track.cues, last=0, best=0, candidate;
+                if (!cues || cues.length<3) continue;
+                for (var j=0;j<cues.length && j<500;j++) {
+                    var cue=cues[j], start=+cue.startTime, gap=start-last;
+                    if (last>360) break;
+                    if (gap>=15 && gap<=150 && gap>best) {
+                        best=gap;candidate={type:'intro',start:last,end:start,source:'subs',trusted:false};
+                    }
+                    last=Math.max(last,+cue.endTime);
+                }
+                if (candidate) return candidate;
+            }
+        } catch (ignore) {}
+    }
+    function skipState() {
+        return {mode:cinemaNumber('lc_skip_mode',2,[0,1,2,3]),recap:skipSetting('lc_skip_recap',true),
+            online:skipSetting('lc_skip_online',false),subs:skipSetting('lc_skip_subs',true),
+            protect:skipSetting('lc_skip_protect',true),groups:[],requests:[],tries:0,next:0};
+    }
+    function skipUpdate(s,media) {
+        var st=s.smart, d=s.duration, t=s.current;
+        if (st.duration!==d) {
+            st.duration=d;st.marks=[];st.scene=false;s.tail=null;
+            var seg=s.segments, nativeList=seg && Array.isArray(seg.skip) && Math.abs(+seg.duration_ms/1000-d)<=2 ? seg.skip : [];
+            nativeList.forEach(function (m) {
+                if (!m) return;
+                var kind=skipKind(m), detected=watchMarker(m,d);
+                if (kind==='scene' || (kind==='tail' && +m.end<d-2)) st.scene=true;
+                if (detected==='tail' && (!kind || kind==='tail')) s.tail=m;
+                if (detected==='intro' && (!kind || kind==='intro' || kind==='recap')) {
+                    var item={type:kind||'intro',start:+m.start,end:+m.end,source:'native'};
+                    item.trusted=!!kind && skipValid(item,d) && Math.abs(seg.duration_ms/1000-d)<=2;
+                    st.marks.push(item);
+                }
+            });
+            st.groups.forEach(function (g) {g.forEach(function (m) {
+                if (m.type==='scene' || (m.type==='tail' && m.end<d-2)) st.scene=true;
+            });});
+            skipReconcile(st.groups,d).forEach(function (m) {
+                st.marks.forEach(function (nativeMark) {
+                    if (nativeMark.type===m.type && (Math.abs(nativeMark.start-m.start)>2 || Math.abs(nativeMark.end-m.end)>2)) nativeMark.trusted=false;
+                });
+                if (!st.marks.some(function (b) {return b.type===m.type || (b.start<m.end && m.start<b.end);})) st.marks.push(m);
+            });
+        }
+        if (st.waiting || !st.mode || s.type!=='tv' || !st.subs || t>360 || st.tries>=4 || t<st.next ||
+            st.marks.some(function (m) {return m.type==='intro';})) return;
+        st.next=t+3;st.tries++;
+        var gap=skipGap(media);
+        if (skipValid(gap,d) && !st.marks.some(function (m) {return m.start<gap.end && gap.start<m.end;})) st.marks.push(gap);
+    }
+    function skipChoice(s,m,value) {
+        var storage='lc_skip_choices_'+s.profile, name=s.key+'_'+m.type;
+        var choices=skipSetting(storage,[]);
+        if (!Array.isArray(choices)) choices=[];
+        if (value===undefined) return choices.indexOf(name)>=0;
+        choices=choices.filter(function (key) {return key!==name;});
+        if (value) choices.unshift(name);
+        try {Lampa.Storage.set(storage,choices.slice(0,150));} catch (ignore) {}
+    }
     function cinemaNumber(name, fallback, allowed) {
         var value = Number(Lampa.Storage && Lampa.Storage.get ? Lampa.Storage.get(name, fallback) : fallback);
         return allowed.indexOf(value) >= 0 ? value : fallback;
@@ -706,7 +916,7 @@
             popup.remove(); popup = null;
             if (active() === 'lc_watch') ctl.toggle('player');
         }
-        function prompt(s, label, action, next) {
+        function prompt(s, label, action, next, skip) {
             if (!ctl || !ctl.add || !player.render || typeof $ !== 'function' || active() !== 'player') return false;
             popup = $('<div class="lc-watch-prompt"></div>');
             var accept = $('<div class="selector lc-watch-accept"></div>').text(label);
@@ -720,8 +930,18 @@
                 popup.append('<div class="lc-watch-count">Следующая серия через ' + s.delay + ' с</div>');
                 accept.prepend('<svg class="lc-watch-ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9155" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="100 100"/></svg>');
             }
-            function cancel() { s.cancelled = true; dismiss(); }
-            accept.on('hover:enter', function () { if (session === s) { dismiss(); action(); } });
+            if (skip && s.autoAt) popup.append('<div class="lc-watch-count">Пропуск через 4 с · Назад — отменить</div>');
+            function cancel() {
+                if (skip) {
+                    if (s.autoAt && s.smart.mode===2) skipChoice(s,skip,false);
+                    s.autoAt=0; s.intro=null;
+                } else s.cancelled = true;
+                dismiss();
+            }
+            var owner=popup;
+            accept.on('hover:enter', function () {
+                if (session === s && popup === owner && s.profile === watchKey()) { dismiss(); action(); }
+            });
             popup.append(accept);
             if (next) popup.append($('<div class="selector">Остаться на титрах</div>').on('hover:enter', cancel));
             $(player.render()).append(popup);
@@ -730,7 +950,12 @@
                 up: function () { if (popup) Navigator.focus(accept[0]); },
                 down: function () { if (next && popup) Navigator.focus(popup.find('.selector').last()[0]); else cancel(); },
                 left: cancel, right: cancel, back: cancel,
-                gone: function () { if (popup) { popup.remove(); popup = null; s.cancelled = true; } }
+                gone: function () {
+                    if (popup===owner) {
+                        popup.remove(); popup=null;
+                        if (skip) {s.intro=null; s.autoAt=0;} else s.cancelled=true;
+                    }
+                }
             });
             ctl.toggle('lc_watch');
             return true;
@@ -747,6 +972,8 @@
         function finish() {
             var s = session;
             session = null;
+            if (s && s.smart && s.smart.timer) clearTimeout(s.smart.timer);
+            if (s && s.smart) s.smart.requests.forEach(function (xhr) {try {xhr.abort();} catch (ignore) {}});
             dismiss();
             if (s && !s.duration && !s.meta.time && s.profile === watchKey() && !watchState()[s.key]) saveWatch(s.key, {brief: true});
             if (!s || !s.duration || s.profile !== watchKey() || s.meta.stop_recording) return;
@@ -768,7 +995,12 @@
             if (!segments || !Array.isArray(segments.skip) || !(segments.duration_ms > 0) || !d.timeline || !/(^|_)(tv|movie)_\d+$/.test(d.timeline.card) || d.tv || d.iptv || !inCinemaContext()) return;
             var copy = {}, length = segments.duration_ms / 1000;
             Object.keys(segments).forEach(function (key) { copy[key] = segments[key]; });
-            copy.skip = segments.skip.filter(function (m) { return !watchMarker(m, length); });
+            copy.skip = segments.skip.filter(function (m) {
+                var tag=m && skipKind(m);
+                if (tag==='scene') return false;
+                if (tag==='preview') return true;
+                return !watchMarker(m, length);
+            });
             pending = { data: d, segments: segments };
             d.segments = copy;
         });
@@ -838,6 +1070,7 @@
                 var linked = card && Lampa.Timeline.link(card, s.season, s.episode);
                 if (linked && linked.card === s.key) s.card = card;
             }
+            s.smart=skipState();
             if (meta.time > 10 && meta.percent < watchedPercent() && Lampa.Storage.field && Lampa.Storage.field('player_timecode') !== 'again') {
                 meta.time = Math.max(0, meta.time - 5);
             }
@@ -849,31 +1082,65 @@
             if (!s || !isFinite(duration) || duration <= 0 || !isFinite(current) || current < 0 || s.meta.waiting_for_user || s.meta.stop_recording || s.profile !== watchKey()) return;
             var media = typeof video.video === 'function' && video.video();
             if (media && (media.seeking || Math.abs(media.currentTime - current) > 2)) return;
+            var jumped=s.autoAt && (current<s.current-0.25 || current-s.current>2.5);
             s.current = current; s.duration = duration;
+            if (!s.smart.started) {
+                s.smart.started=true;
+                skipLoad(s,function () {return session===s;});
+            }
+            skipUpdate(s,media);
+            if (s.autoAt && (jumped || !s.smart.marks.some(function (m) {
+                return m.trusted && m.type===s.intro.type && m.start===s.intro.start && m.end===s.intro.end;
+            }))) {
+                s.autoAt=0; s.intro=null; dismiss();
+            }
+            if (s.intro && (current<s.intro.start || current>=s.intro.end)) {dismiss();s.intro=null;s.autoAt=0;}
+            if (s.intro && s.autoAt && popup && active()==='lc_watch') {
+                var remaining=Math.max(0,Math.ceil(s.autoAt-current));
+                if (remaining!==s.left) {
+                    s.left=remaining;
+                    popup.find('.lc-watch-count').text('Пропуск через '+remaining+' с · Назад — отменить');
+                }
+                if (!remaining) {
+                    var automatic=s.intro;
+                    s.intro=null; s.autoAt=0; dismiss();
+                    if (current<automatic.end-1 && (!media || !media.paused)) video.to(automatic.end);
+                }
+            }
+            if (!s.intro && s.smart.mode && typeof video.to==='function') {
+                s.smart.marks.some(function (m) {
+                    if (current<m.start || current>=m.end-1 || (m.type==='recap' && !s.smart.recap)) return false;
+                    if (s.seen.indexOf(m.type)>=0) return false;
+                    var label=m.type==='recap'?'Пропустить повтор':'Пропустить заставку';
+                    if (m.source==='subs') label+=' · по субтитрам';
+                    var auto=s.type==='tv' && !s.smart.waiting && m.trusted && (s.smart.mode===3 || (s.smart.mode===2 && skipChoice(s,m)));
+                    s.autoAt=auto && m.end-current>5 ? current+4 : 0;
+                    s.left=4;
+                    if (!prompt(s,label,function () {
+                        if (s.intro!==m || s.current<m.start || s.current>=m.end || (media && media.seeking)) return;
+                        s.intro=null;s.autoAt=0;
+                        if (s.type==='tv' && m.trusted && s.smart.mode===2) skipChoice(s,m,true);
+                        video.to(m.end);
+                    },null,m)) {s.autoAt=0;return false;}
+                    s.intro=m;s.seen.push(m.type);return true;
+                });
+            }
             if (!s.started && current >= s.minimum && !s.done) {
                 s.started = true;
                 saveWatch(s.key, null);
                 if (creditsCompleted()[s.key]) setCreditsCompleted(s.key, false);
             }
-            var seg = s.segments;
-            if (s.type === 'tv' && !s.offered && !s.done && !s.tail && current >= duration * s.threshold / 100 &&
-                !(seg && Array.isArray(seg.skip) && Math.abs(seg.duration_ms / 1000 - duration) <= 2 && seg.skip.some(function (entry) { return watchMarker(entry, duration) === 'tail'; }))) {
+            var protectedScene=s.smart.protect && (s.smart.scene || s.smart.waiting);
+            if (s.type === 'tv' && !s.smart.waiting && !s.offered && !s.done && (!s.tail || protectedScene) && current >= duration * s.threshold / 100) {
                 var manual = nextInPlaylist(s);
                 if (manual && prompt(s, 'Следующая серия', function () {
                     if (nextInPlaylist(s) === manual) { complete(s); Lampa.PlayerPlaylist.next(); }
                 })) s.offered = true;
             }
-            if (s.offered && current < duration * s.threshold / 100) dismiss();
-            if (!seg || !Array.isArray(seg.skip) || Math.abs(Number(seg.duration_ms) / 1000 - duration) > 2 || !(seg.duration_ms > 0)) return;
-            var intro;
-            seg.skip.forEach(function (m) {
-                var type = watchMarker(m, duration);
-                if (type === 'tail') s.tail = m;
-                else if (type && current >= +m.start && current < +m.end) intro = m;
-            });
-            if (s.intro && s.intro !== intro) { dismiss(); s.intro = null; }
-            if (intro && s.seen.indexOf(intro) < 0 && prompt(s, /recap|повтор/i.test(intro.type || intro.title || '') ? 'Пропустить повтор' : 'Пропустить заставку', function () { video.to(+intro.end); })) {
-                s.intro = intro; s.seen.push(intro);
+            if (s.offered && !s.counting && current < duration * s.threshold / 100) {dismiss();s.offered=false;}
+            if (protectedScene) {
+                if (s.counting) {s.cancelled=true; s.counting=false; dismiss();}
+                return;
             }
             if (!s.tail || current < +s.tail.start) {
                 if (s.counting) { s.cancelled = true; dismiss(); }
@@ -887,7 +1154,7 @@
             var next = nextInPlaylist(s);
             if (!next) { dismiss(); return; }
             function advance() {
-                if (session === s && !s.cancelled && nextInPlaylist(s) === next) {
+                if (session === s && s.profile===watchKey() && !s.cancelled && !(s.smart.protect && s.smart.scene) && nextInPlaylist(s) === next) {
                     s.cancelled = true; dismiss(); Lampa.PlayerPlaylist.next();
                 }
             }
@@ -3623,10 +3890,13 @@
         var defaults = {
             lc_meter:false, lc_tv_motion:true, lc_auto_start: true, lc_hide_header: true, lc_glass_blur: true, lc_glass_opacity: 'medium',
             lc_glass_motion: true, lc_hero_trailers: true, lc_preview_delay: 7, lc_rotation: 8,
+            lc_skip_mode:2, lc_skip_online:false, lc_skip_subs:true, lc_skip_recap:true, lc_skip_protect:true,
             lc_finished_percent: 90, lc_min_seconds: 60, lc_next_delay: 10,
             lc_recommend_personal: true, lc_save_search: true, lc_cache: true, lc_warm: true, lc_adaptive_light: false, lc_guide: false
         };
         function resetCinema() {
+            skipCache=[];
+            Lampa.Storage.set('lc_skip_choices_'+watchKey(),[]);
             Object.keys(defaults).forEach(function (key) { Lampa.Storage.set(key, defaults[key]); });
             Lampa.Storage.set('lc_layout', {});
             layoutDirty = true;
@@ -3666,7 +3936,12 @@
                 ['Просмотр', [
                     ['Считать просмотренным', 'Порог по позиции плеера. Реальные метки титров и ручная отметка учитываются отдельно.', 'lc_finished_percent', [85,90,95,100]],
                     ['Добавить в продолжение', 'Минимальное время просмотра при известной позиции. Для ViMu нужен ответ плеера.', 'lc_min_seconds', [15,30,60,120]],
-                    ['До следующей серии', 'Обратный отсчёт во встроенном плеере при наличии метки титров и следующей серии.', 'lc_next_delay', [5,10,15,20]]
+                    ['До следующей серии', 'Обратный отсчёт во встроенном плеере при наличии метки титров и следующей серии.', 'lc_next_delay', [5,10,15,20]],
+                    ['Smart Skip', 'Встроенный плеер. Умный режим запоминает выбор для сериала. Автопропуск можно отменить кнопкой «Назад» за 4 секунды.', 'lc_skip_mode', [0,1,2,3], ['Выкл.','Кнопка','Умный','Авто']],
+                    ['Повтор прошлых серий', 'Учитывать метки повторов отдельно от заставок.', 'lc_skip_recap'],
+                    ['Онлайн-метки', 'Отправлять ID сериала, сезон и серию в TheIntroDB, IntroDB и IntroHater. Применяется при новом запуске.', 'lc_skip_online'],
+                    ['Подсказки по субтитрам', 'Паузы в доступных субтитрах дают только кнопку, без автопропуска.', 'lc_skip_subs'],
+                    ['Сцены после титров', 'При известной сцене или раннем конце титров переход к следующей серии только вручную.', 'lc_skip_protect']
                 ]],
                 ['Скорость', [
                     ['Кеш каталога', 'Хранить подборки и адреса логотипов и кадров серий пять минут. История и списки загружаются отдельно.', 'lc_cache'],
@@ -3700,7 +3975,7 @@
                 var key = def[2], values = def[3];
                 if (key === 'fast' || key === 'normal' || key === 'clearCache') {
                     if (key === 'clearCache') {
-                        clearCatalogue(); recentArt = []; warmImage = null; metrics.hits = 0;
+                        skipCache=[]; clearCatalogue(); recentArt = []; warmImage = null; metrics.hits = 0;
                         tip.text('Кеш каталога очищен.');
                     } else {
                         ['lc_glass_blur','lc_glass_motion','lc_hero_trailers','lc_adaptive_light','lc_warm','lc_cache','lc_tv_motion'].forEach(function (name) {
@@ -3716,6 +3991,7 @@
                     var value = values ? values[(values.indexOf(Lampa.Storage.get(key, defaults[key])) + 1) % values.length] : !Lampa.Storage.get(key, defaults[key]);
                     Lampa.Storage.set(key, value);
                     if (key === 'lc_rotation') restartCarousel();
+                    if (key === 'lc_skip_online' && !value) skipCache = [];
                     if (key === 'lc_cache' && !value) {clearCatalogue(); recentArt = []; metrics.hits = 0;}
                     if (key === 'lc_recommend_personal') { changedTaste(); layoutDirty = true; }
                     if (key === 'lc_save_search' && page === 'search') layoutDirty = true;

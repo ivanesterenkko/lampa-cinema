@@ -16,10 +16,13 @@
         var defaults = {
             lc_meter:false, lc_tv_motion:true, lc_auto_start: true, lc_hide_header: true, lc_glass_blur: true, lc_glass_opacity: 'medium',
             lc_glass_motion: true, lc_hero_trailers: true, lc_preview_delay: 7, lc_rotation: 8,
+            lc_skip_mode:2, lc_skip_online:false, lc_skip_subs:true, lc_skip_recap:true, lc_skip_protect:true,
             lc_finished_percent: 90, lc_min_seconds: 60, lc_next_delay: 10,
             lc_recommend_personal: true, lc_save_search: true, lc_cache: true, lc_warm: true, lc_adaptive_light: false, lc_guide: false
         };
         function resetCinema() {
+            skipCache=[];
+            Lampa.Storage.set('lc_skip_choices_'+watchKey(),[]);
             Object.keys(defaults).forEach(function (key) { Lampa.Storage.set(key, defaults[key]); });
             Lampa.Storage.set('lc_layout', {});
             layoutDirty = true;
@@ -59,7 +62,12 @@
                 ['Просмотр', [
                     ['Считать просмотренным', 'Порог по позиции плеера. Реальные метки титров и ручная отметка учитываются отдельно.', 'lc_finished_percent', [85,90,95,100]],
                     ['Добавить в продолжение', 'Минимальное время просмотра при известной позиции. Для ViMu нужен ответ плеера.', 'lc_min_seconds', [15,30,60,120]],
-                    ['До следующей серии', 'Обратный отсчёт во встроенном плеере при наличии метки титров и следующей серии.', 'lc_next_delay', [5,10,15,20]]
+                    ['До следующей серии', 'Обратный отсчёт во встроенном плеере при наличии метки титров и следующей серии.', 'lc_next_delay', [5,10,15,20]],
+                    ['Smart Skip', 'Встроенный плеер. Умный режим запоминает выбор для сериала. Автопропуск можно отменить кнопкой «Назад» за 4 секунды.', 'lc_skip_mode', [0,1,2,3], ['Выкл.','Кнопка','Умный','Авто']],
+                    ['Повтор прошлых серий', 'Учитывать метки повторов отдельно от заставок.', 'lc_skip_recap'],
+                    ['Онлайн-метки', 'Отправлять ID сериала, сезон и серию в TheIntroDB, IntroDB и IntroHater. Применяется при новом запуске.', 'lc_skip_online'],
+                    ['Подсказки по субтитрам', 'Паузы в доступных субтитрах дают только кнопку, без автопропуска.', 'lc_skip_subs'],
+                    ['Сцены после титров', 'При известной сцене или раннем конце титров переход к следующей серии только вручную.', 'lc_skip_protect']
                 ]],
                 ['Скорость', [
                     ['Кеш каталога', 'Хранить подборки и адреса логотипов и кадров серий пять минут. История и списки загружаются отдельно.', 'lc_cache'],
@@ -93,7 +101,7 @@
                 var key = def[2], values = def[3];
                 if (key === 'fast' || key === 'normal' || key === 'clearCache') {
                     if (key === 'clearCache') {
-                        clearCatalogue(); recentArt = []; warmImage = null; metrics.hits = 0;
+                        skipCache=[]; clearCatalogue(); recentArt = []; warmImage = null; metrics.hits = 0;
                         tip.text('Кеш каталога очищен.');
                     } else {
                         ['lc_glass_blur','lc_glass_motion','lc_hero_trailers','lc_adaptive_light','lc_warm','lc_cache','lc_tv_motion'].forEach(function (name) {
@@ -109,6 +117,7 @@
                     var value = values ? values[(values.indexOf(Lampa.Storage.get(key, defaults[key])) + 1) % values.length] : !Lampa.Storage.get(key, defaults[key]);
                     Lampa.Storage.set(key, value);
                     if (key === 'lc_rotation') restartCarousel();
+                    if (key === 'lc_skip_online' && !value) skipCache = [];
                     if (key === 'lc_cache' && !value) {clearCatalogue(); recentArt = []; metrics.hits = 0;}
                     if (key === 'lc_recommend_personal') { changedTaste(); layoutDirty = true; }
                     if (key === 'lc_save_search' && page === 'search') layoutDirty = true;

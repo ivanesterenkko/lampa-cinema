@@ -257,7 +257,7 @@
             popup.remove(); popup = null;
             if (active() === 'lc_watch') ctl.toggle('player');
         }
-        function prompt(s, label, action, next) {
+        function prompt(s, label, action, next, skip) {
             if (!ctl || !ctl.add || !player.render || typeof $ !== 'function' || active() !== 'player') return false;
             popup = $('<div class="lc-watch-prompt"></div>');
             var accept = $('<div class="selector lc-watch-accept"></div>').text(label);
@@ -271,8 +271,18 @@
                 popup.append('<div class="lc-watch-count">Следующая серия через ' + s.delay + ' с</div>');
                 accept.prepend('<svg class="lc-watch-ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9155" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="100 100"/></svg>');
             }
-            function cancel() { s.cancelled = true; dismiss(); }
-            accept.on('hover:enter', function () { if (session === s) { dismiss(); action(); } });
+            if (skip && s.autoAt) popup.append('<div class="lc-watch-count">Пропуск через 4 с · Назад — отменить</div>');
+            function cancel() {
+                if (skip) {
+                    if (s.autoAt && s.smart.mode===2) skipChoice(s,skip,false);
+                    s.autoAt=0; s.intro=null;
+                } else s.cancelled = true;
+                dismiss();
+            }
+            var owner=popup;
+            accept.on('hover:enter', function () {
+                if (session === s && popup === owner && s.profile === watchKey()) { dismiss(); action(); }
+            });
             popup.append(accept);
             if (next) popup.append($('<div class="selector">Остаться на титрах</div>').on('hover:enter', cancel));
             $(player.render()).append(popup);
@@ -281,7 +291,12 @@
                 up: function () { if (popup) Navigator.focus(accept[0]); },
                 down: function () { if (next && popup) Navigator.focus(popup.find('.selector').last()[0]); else cancel(); },
                 left: cancel, right: cancel, back: cancel,
-                gone: function () { if (popup) { popup.remove(); popup = null; s.cancelled = true; } }
+                gone: function () {
+                    if (popup===owner) {
+                        popup.remove(); popup=null;
+                        if (skip) {s.intro=null; s.autoAt=0;} else s.cancelled=true;
+                    }
+                }
             });
             ctl.toggle('lc_watch');
             return true;
@@ -298,6 +313,8 @@
         function finish() {
             var s = session;
             session = null;
+            if (s && s.smart && s.smart.timer) clearTimeout(s.smart.timer);
+            if (s && s.smart) s.smart.requests.forEach(function (xhr) {try {xhr.abort();} catch (ignore) {}});
             dismiss();
             if (s && !s.duration && !s.meta.time && s.profile === watchKey() && !watchState()[s.key]) saveWatch(s.key, {brief: true});
             if (!s || !s.duration || s.profile !== watchKey() || s.meta.stop_recording) return;
@@ -319,7 +336,12 @@
             if (!segments || !Array.isArray(segments.skip) || !(segments.duration_ms > 0) || !d.timeline || !/(^|_)(tv|movie)_\d+$/.test(d.timeline.card) || d.tv || d.iptv || !inCinemaContext()) return;
             var copy = {}, length = segments.duration_ms / 1000;
             Object.keys(segments).forEach(function (key) { copy[key] = segments[key]; });
-            copy.skip = segments.skip.filter(function (m) { return !watchMarker(m, length); });
+            copy.skip = segments.skip.filter(function (m) {
+                var tag=m && skipKind(m);
+                if (tag==='scene') return false;
+                if (tag==='preview') return true;
+                return !watchMarker(m, length);
+            });
             pending = { data: d, segments: segments };
             d.segments = copy;
         });
@@ -389,6 +411,7 @@
                 var linked = card && Lampa.Timeline.link(card, s.season, s.episode);
                 if (linked && linked.card === s.key) s.card = card;
             }
+            s.smart=skipState();
             if (meta.time > 10 && meta.percent < watchedPercent() && Lampa.Storage.field && Lampa.Storage.field('player_timecode') !== 'again') {
                 meta.time = Math.max(0, meta.time - 5);
             }
@@ -400,31 +423,65 @@
             if (!s || !isFinite(duration) || duration <= 0 || !isFinite(current) || current < 0 || s.meta.waiting_for_user || s.meta.stop_recording || s.profile !== watchKey()) return;
             var media = typeof video.video === 'function' && video.video();
             if (media && (media.seeking || Math.abs(media.currentTime - current) > 2)) return;
+            var jumped=s.autoAt && (current<s.current-0.25 || current-s.current>2.5);
             s.current = current; s.duration = duration;
+            if (!s.smart.started) {
+                s.smart.started=true;
+                skipLoad(s,function () {return session===s;});
+            }
+            skipUpdate(s,media);
+            if (s.autoAt && (jumped || !s.smart.marks.some(function (m) {
+                return m.trusted && m.type===s.intro.type && m.start===s.intro.start && m.end===s.intro.end;
+            }))) {
+                s.autoAt=0; s.intro=null; dismiss();
+            }
+            if (s.intro && (current<s.intro.start || current>=s.intro.end)) {dismiss();s.intro=null;s.autoAt=0;}
+            if (s.intro && s.autoAt && popup && active()==='lc_watch') {
+                var remaining=Math.max(0,Math.ceil(s.autoAt-current));
+                if (remaining!==s.left) {
+                    s.left=remaining;
+                    popup.find('.lc-watch-count').text('Пропуск через '+remaining+' с · Назад — отменить');
+                }
+                if (!remaining) {
+                    var automatic=s.intro;
+                    s.intro=null; s.autoAt=0; dismiss();
+                    if (current<automatic.end-1 && (!media || !media.paused)) video.to(automatic.end);
+                }
+            }
+            if (!s.intro && s.smart.mode && typeof video.to==='function') {
+                s.smart.marks.some(function (m) {
+                    if (current<m.start || current>=m.end-1 || (m.type==='recap' && !s.smart.recap)) return false;
+                    if (s.seen.indexOf(m.type)>=0) return false;
+                    var label=m.type==='recap'?'Пропустить повтор':'Пропустить заставку';
+                    if (m.source==='subs') label+=' · по субтитрам';
+                    var auto=s.type==='tv' && !s.smart.waiting && m.trusted && (s.smart.mode===3 || (s.smart.mode===2 && skipChoice(s,m)));
+                    s.autoAt=auto && m.end-current>5 ? current+4 : 0;
+                    s.left=4;
+                    if (!prompt(s,label,function () {
+                        if (s.intro!==m || s.current<m.start || s.current>=m.end || (media && media.seeking)) return;
+                        s.intro=null;s.autoAt=0;
+                        if (s.type==='tv' && m.trusted && s.smart.mode===2) skipChoice(s,m,true);
+                        video.to(m.end);
+                    },null,m)) {s.autoAt=0;return false;}
+                    s.intro=m;s.seen.push(m.type);return true;
+                });
+            }
             if (!s.started && current >= s.minimum && !s.done) {
                 s.started = true;
                 saveWatch(s.key, null);
                 if (creditsCompleted()[s.key]) setCreditsCompleted(s.key, false);
             }
-            var seg = s.segments;
-            if (s.type === 'tv' && !s.offered && !s.done && !s.tail && current >= duration * s.threshold / 100 &&
-                !(seg && Array.isArray(seg.skip) && Math.abs(seg.duration_ms / 1000 - duration) <= 2 && seg.skip.some(function (entry) { return watchMarker(entry, duration) === 'tail'; }))) {
+            var protectedScene=s.smart.protect && (s.smart.scene || s.smart.waiting);
+            if (s.type === 'tv' && !s.smart.waiting && !s.offered && !s.done && (!s.tail || protectedScene) && current >= duration * s.threshold / 100) {
                 var manual = nextInPlaylist(s);
                 if (manual && prompt(s, 'Следующая серия', function () {
                     if (nextInPlaylist(s) === manual) { complete(s); Lampa.PlayerPlaylist.next(); }
                 })) s.offered = true;
             }
-            if (s.offered && current < duration * s.threshold / 100) dismiss();
-            if (!seg || !Array.isArray(seg.skip) || Math.abs(Number(seg.duration_ms) / 1000 - duration) > 2 || !(seg.duration_ms > 0)) return;
-            var intro;
-            seg.skip.forEach(function (m) {
-                var type = watchMarker(m, duration);
-                if (type === 'tail') s.tail = m;
-                else if (type && current >= +m.start && current < +m.end) intro = m;
-            });
-            if (s.intro && s.intro !== intro) { dismiss(); s.intro = null; }
-            if (intro && s.seen.indexOf(intro) < 0 && prompt(s, /recap|повтор/i.test(intro.type || intro.title || '') ? 'Пропустить повтор' : 'Пропустить заставку', function () { video.to(+intro.end); })) {
-                s.intro = intro; s.seen.push(intro);
+            if (s.offered && !s.counting && current < duration * s.threshold / 100) {dismiss();s.offered=false;}
+            if (protectedScene) {
+                if (s.counting) {s.cancelled=true; s.counting=false; dismiss();}
+                return;
             }
             if (!s.tail || current < +s.tail.start) {
                 if (s.counting) { s.cancelled = true; dismiss(); }
@@ -438,7 +495,7 @@
             var next = nextInPlaylist(s);
             if (!next) { dismiss(); return; }
             function advance() {
-                if (session === s && !s.cancelled && nextInPlaylist(s) === next) {
+                if (session === s && s.profile===watchKey() && !s.cancelled && !(s.smart.protect && s.smart.scene) && nextInPlaylist(s) === next) {
                     s.cancelled = true; dismiss(); Lampa.PlayerPlaylist.next();
                 }
             }
