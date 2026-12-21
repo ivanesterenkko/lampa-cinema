@@ -104,3 +104,59 @@ assert.equal(center.children.length, 0);
 assert.ok(!root.classes['lc-playing']);
 assert.ok(!root.classes['lc-compact-player']);
 console.log('Playback test passed: release metadata, quality, transport controls, controller restoration and lifecycle.');
+
+(function deepSearch() {
+    var calls=[], timers=[], dialog, launch, stops=0, seen=[], errors=[], back=0;
+    var parser=context.Lampa.Parser={
+        get:function (params,ok,fail) {calls.push({params:params,ok:ok,fail:fail});},
+        clear:function () {stops++;}
+    };
+    context.Lampa.Select={show:function (d) {dialog=d;}};
+    context.Lampa.Activity={push:function (params) {launch=params;}};
+    context.setTimeout=function (fn) {timers.push(fn);return timers.length;};
+    context.clearTimeout=function (id) {timers[id-1]=null;};
+    context.installCinemaSearch();context.installCinemaSearch();
+    var card={id:123,name:'Скам Франция',original_name:'SKAM France',seasons:[{season_number:2},{season_number:4}]};
+    function select(n) {dialog.onSelect(dialog.items.filter(function (item) {return item.number===n;})[0]);}
+    function success(data) {seen.push(data.Results);}
+    function fail(error) {errors.push(error);}
+    function result(title,h,seeds) {
+        return {Title:title,MagnetUri:'magnet:?xt=urn:btih:'+h.repeat(40)+'&dn='+title,Seeders:seeds};
+    }
+    context.cinemaSearchMenu(card,true,function () {back++;});
+    select(3);select(2);
+    assert.equal(back,1);
+    assert.equal(launch.cinema_target.season,3);
+    assert.equal(launch.cinema_target.episode,2);
+    assert.equal(card.title,undefined,'metadata is not modified');
+    assert.equal(launch.search,'SKAM France S03');
+    parser.get(launch,success,fail);
+    assert.equal(calls.length,2,'limit concurrency');
+    calls[1].ok({Results:[result('SKAM France S03E02','a',8)]});
+    calls[0].ok({Results:[result('S03','A',2),result('S03 season','b',3)]});
+    calls[0].fail('late error');
+    calls[2].ok({Results:[result('S01-S04','c',1),null,{}]});
+    calls[3].fail('offline');
+    calls[4].ok({Results:[result('Сезон 3','d',9)]});
+    assert.deepEqual(calls.map(function(c){return c.params.search;}),['SKAM France S03','SKAM France S03E02','SKAM France','Скам Франция','Скам Франция сезон 3']);
+    assert.equal(seen.length,1);
+    assert.equal(seen[0].length,4);
+    assert.equal(seen[0][0].Seeders,8);
+    assert.equal(errors.length,0);
+    calls=[];parser.get(launch,success,fail);
+    calls[0].ok({Results:[result('S03','a',3)]});
+    timers[timers.length-1]();
+    calls[1].ok({Results:[]});
+    assert.equal(seen.length,2);assert.equal(seen[1].length,1);
+    calls=[];parser.get(launch,success,fail);parser.clear();
+    calls[0].ok({Results:[]});assert.equal(calls.length,2);assert.equal(seen.length,2);assert.equal(stops,1);
+    calls=[];parser.get({search:'ordinary'},success,fail);
+    assert.equal(calls.length,1);
+    calls=[];parser.get(Object.assign({},launch,{search:'manual correction'}),success,fail);
+    assert.equal(calls.length,1,'respect subsequent manual searches');
+    calls=[];context.cinemaSearchMenu({title:'Film',original_title:'FILM',release_date:'2020-01-01'},false,function () {});
+    parser.get(launch,success,fail);
+    assert.deepEqual(calls.map(function (c) {return c.params.search;}),['FILM','FILM 2020']);
+    calls[0].fail('failed');calls[1].fail('failed');assert.equal(errors.length,1);
+    console.log('Enhanced search: season missing from metadata, 5 queries, 4 distinct releases, partial failure, timeout and cancellation passed.');
+})();

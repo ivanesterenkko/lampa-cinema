@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.25.3';
+    var VERSION = '4.25.4';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -2504,6 +2504,151 @@
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
+    // Enhanced requests are explicit. The host still owns transport, credentials and playback.
+    function cinemaQueries(movie, target) {
+        var original = movie.original_name || movie.original_title;
+        var local = movie.name || movie.title;
+        var queries = [];
+        function clean(value) { return String(value || '').replace(/\s+/g,' ').trim(); }
+        function add(value) {
+            var name = clean(value);
+            if (name && !queries.some(function (q) {return q.toLowerCase() === name.toLowerCase();})) queries.push(name);
+        }
+        original = clean(original) || clean(local);
+        local = clean(local) || original;
+        if (!original) return [];
+        var s = target && +target.season, e = target && +target.episode;
+        if (s > 0 && s < 1000 && s % 1 === 0) {
+            var code = 'S' + (s < 10 ? '0' : '') + s;
+            add(original + ' ' + code);
+            if (e > 0 && e <= 9999 && e % 1 === 0) add(original + ' ' + code + 'E' + (e < 10 ? '0' : '') + e);
+            add(original);
+            add(local);
+            add(local + ' сезон ' + s);
+        } else {
+            add(original);
+            add(local);
+            var year = String(movie.release_date || movie.first_air_date || '').slice(0,4);
+            if (/^\d{4}$/.test(year)) add(original + ' ' + year);
+            add(original.replace(/[.:,_!?()\[\]–—-]+/g,' '));
+        }
+        return queries.slice(0,5);
+    }
+    function mergeCinemaResults(batches) {
+        var positions = Object.create(null), results = [];
+        batches.forEach(function (batch) {
+            batch.forEach(function (item) {
+                if (!item || typeof item.Title !== 'string' || !item.Title.trim()) return;
+                var magnet = String(item.MagnetUri || item.Link || '');
+                var hash = /[?&]xt=urn:btih:([0-9a-f]{40}|[a-z2-7]{32})(?:&|$)/i.exec(magnet);
+                var url = magnet || item.downloadUrl;
+                var key = hash ? 'h:'+hash[1].toLowerCase() : url ? 'u:'+url : '';
+                if (!key && item.Size && item.Tracker) key = 't:'+JSON.stringify([item.Title,item.Size,item.Tracker]);
+                if (!key || positions[key] === undefined) {
+                    if (key) positions[key] = results.length;
+                    results.push(item);
+                } else {
+                    var i = positions[key], old = results[i];
+                    if ((+item.Seeders || 0) > (+old.Seeders || 0)) results[i] = item;
+                }
+            });
+        });
+        return results;
+    }
+    function installCinemaSearch() {
+        var parser = Lampa.Parser;
+        if (!parser || typeof parser.get !== 'function' || parser.get.lcEnhanced) return;
+        var get = parser.get, clear = parser.clear, cancel;
+        function request(params, ok, fail) {
+            if (!params || !params.cinema_deep || !params.movie || params.search !== params.cinema_query) {
+                return get.apply(this, arguments);
+            }
+            var owner = this, queries = cinemaQueries(params.movie, params.cinema_target);
+            if (!queries.length) return get.apply(this, arguments);
+            if (cancel) cancel();
+            var batches = [], running = 0, cursor = 0, successes = 0, closed = false, timer;
+            function stop() {
+                closed = true;
+                clearTimeout(timer);
+                if (cancel === stop) cancel = null;
+            }
+            function finish() {
+                if (closed) return;
+                stop();
+                if (!successes) return fail('Источники не ответили. Повторите поиск позже.');
+                var results = mergeCinemaResults(batches);
+                try { if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Ответов на запросы ' + successes + '/' + queries.length + ' · Раздач ' + results.length); } catch (ignore) {}
+                ok({Results:results});
+            }
+            function start(i) {
+                var job = {}, settled = false;
+                Object.keys(params).forEach(function (key) {job[key] = params[key];});
+                job.cinema_deep = false;
+                job.search = job.search_one = job.search_two = queries[i];
+                job.clarification = true;
+                running++;
+                function done(data) {
+                    if (closed || settled) return;
+                    settled = true;
+                    running--;
+                    if (data && Array.isArray(data.Results)) { batches[i] = data.Results; successes++; }
+                    pump();
+                }
+                try {get.call(owner,job,done,function () {done(null);});}
+                catch (error) {if (settled) throw error; done(null);}
+            }
+            function pump() {
+                while (!closed && running < 2 && cursor < queries.length) start(cursor++);
+                if (!running && cursor === queries.length) finish();
+            }
+            cancel = stop;
+            timer = setTimeout(finish,18000);
+            pump();
+        }
+        request.lcEnhanced = true;
+        parser.get = request;
+        if (typeof clear === 'function') parser.clear = function () {
+            if (cancel) cancel();
+            return clear.apply(this,arguments);
+        };
+    }
+    function cinemaSearchMenu(card, series, back) {
+        var movie = {};
+        Object.keys(card).forEach(function (key) { movie[key] = card[key]; });
+        movie.title = movie.title || movie.name;
+        movie.original_title = movie.original_title || movie.original_name || movie.title;
+        movie.genres = Array.isArray(movie.genres) ? movie.genres.filter(Boolean) : [];
+        if (series) {
+            movie.original_name = movie.original_name || movie.original_title;
+            if (!(movie.number_of_seasons > 0)) movie.number_of_seasons = 1;
+        }
+        function launch(season, episode) {
+            var target = season ? {season:season,episode:episode || 0} : null;
+            var query = cinemaQueries(movie,target)[0];
+            back();
+            if (!query) return;
+            Lampa.Activity.push({component:'torrents',title:'Источники',movie:movie,page:1,url:'',
+                cinema_origin:true,cinema_target:target,cinema_deep:true,cinema_query:query,
+                search:query,search_one:movie.title,search_two:movie.original_title,clarification:true});
+        }
+        function numbers(season, first) {
+            var items = [{title:season ? 'Искать весь сезон' : 'Искать все сезоны',all:true}];
+            if (first > 1) items.push({title:'Предыдущие номера',offset:first-12});
+            for (var n=first; n<first+12 && n<=999; n++) items.push({title:(season ? 'Серия ' : 'Сезон ')+n,number:n});
+            if (n<=999) items.push({title:'Следующие номера',offset:n});
+            Lampa.Select.show({title:season ? 'Сезон '+season : 'Расширенный поиск',items:items,onSelect:function (item) {
+                if (item.offset) return numbers(season,item.offset);
+                if (item.all) return launch(season,0);
+                if (season) launch(season,item.number);
+                else numbers(item.number,1);
+            },onBack:function () {
+                if (season) numbers(0,1+12*Math.floor((season-1)/12));
+                else back();
+            }});
+        }
+        if (series) numbers(0,1);
+        else launch(0,0);
+    }
     // Classify explicit season / episode markers. Missing evidence is not a mismatch.
     function releaseMatch(title, season, episode) {
         if (!(season > 0 && season < 1000 && season % 1 === 0)) return '';
@@ -2671,12 +2816,15 @@
                         var key = head.find('.filter--' + name);
                         if (key.length && !key.hasClass('hide')) items.push({ title: title, subtitle: safe(caption || ''), action: name });
                     }
+                    var card = object.movie || object.card;
+                    if (card && Lampa.Parser && Lampa.Parser.get && Lampa.Parser.get.lcEnhanced) items.push({title:'Расширенный поиск', action:'deep'});
                     nativeAction('sort', 'Сортировка', head.find('.filter--sort > div').text());
                     items.push({ title: 'Озвучка', subtitle: safe([].concat(data.voice || []).join(', ') || 'Любая'), action: 'voice' });
                     nativeAction('filter', 'Все фильтры', head.find('.filter--filter > div').text());
                     nativeAction('search', 'Уточнить поиск', head.find('.filter--search > div').text());
                     items.push({ title: 'Сбросить фильтры', action: 'reset' });
                     menu('Настройки источников', items, function (item) {
+                        if (item.action === 'deep') return cinemaSearchMenu(card, kind(card,'movie') === 'tv' || !!card.original_name, function () { Lampa.Controller.toggle('content'); });
                         if (item.action === 'reset') { apply(null); return; }
                         if (item.action !== 'voice') { head.find('.filter--' + item.action).trigger('hover:enter'); return; }
                         var options = ['','dubbing','polyphonic','two','amateur'].map(function (suffix) {
@@ -2692,6 +2840,18 @@
             head.append(line);
         }
         function refresh() {
+            // Lampa hides its entire toolbar for a zero-result search.
+            var movie = object.movie || object.card, footer = root.find('.empty__footer').first();
+            if (footer.length && movie && Lampa.Parser && Lampa.Parser.get && Lampa.Parser.get.lcEnhanced &&
+                Lampa.Select && Lampa.Select.show && !footer.find('.lc-deep-search').length) {
+                var retry = $('<div class="simple-button selector lc-deep-search"><span>Расширенный поиск</span></div>');
+                retry.on('hover:enter',function () {
+                    cinemaSearchMenu(movie,kind(movie,'movie') === 'tv' || !!movie.original_name,function () {Lampa.Controller.toggle('content');});
+                });
+                footer.append(retry);
+                var screen = Lampa.Activity.active();
+                if (screen && screen.activity === object.activity && Lampa.Controller.collectionAppend) Lampa.Controller.collectionAppend(retry);
+            }
             if (!root.find('.torrent-item,.empty-filter').length) return;
             if (!head.find('.lc-file-labels').length) {
                 root.addClass('lc-sources');
@@ -3501,6 +3661,11 @@
             if (watch && (kind(card, type) !== 'tv' || +watch.episode > 0)) {
                 options.splice(2, 0, {title: +watch.episode > 0 ? 'Отметить серию просмотренной · С' + Number(watch.season) + ' Э' + Number(watch.episode) : 'Отметить просмотренным', action:'watched'});
             }
+            if (Lampa.Parser && Lampa.Parser.get && Lampa.Parser.get.lcEnhanced &&
+                !(window.lampa_settings && window.lampa_settings.torrents_use === false) &&
+                !(Lampa.Storage && Lampa.Storage.field && !Lampa.Storage.field('parser_use'))) {
+                options.splice(1,0,{title:'Расширенный поиск',action:'deep'});
+            }
             if (watch) options.push({ title: 'Убрать из «Продолжить просмотр»', action: 'forget' });
             function back() { Lampa.Controller.toggle('content'); }
             function rebuild(progressOnly) {
@@ -3519,6 +3684,7 @@
                 if (destroyed || paused) return;
                 var medium = kind(card, type), act = choice.action;
                 if (act === 'play') return watch ? resumeCard(card, watch) : openSources(card, medium);
+                if (act === 'deep') return cinemaSearchMenu(card,medium === 'tv',back);
                 if (act === 'guide') return openGuide(card, medium, watch);
                 if (act === 'details') return openCard(card, medium);
                 if (act === 'similar') return openCollection({title:'Похожие на «' + (card.title || card.name) + '»', path:medium + '/' + card.id + '/similar', type:medium});
@@ -6043,6 +6209,7 @@
         allowCinemaCardLookup();
         allowLgbtCards();
         try { setupCreditsTracking(); } catch (ignore) {}
+        try { installCinemaSearch(); } catch (ignore) {}
         setupCinemaPlayer();
         migrateLikes();
         setTimeout(migrateLikes, 2500);

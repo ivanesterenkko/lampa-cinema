@@ -74,6 +74,7 @@
         allowCinemaCardLookup();
         allowLgbtCards();
         try { setupCreditsTracking(); } catch (ignore) {}
+        try { installCinemaSearch(); } catch (ignore) {}
         setupCinemaPlayer();
         migrateLikes();
         setTimeout(migrateLikes, 2500);

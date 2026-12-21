@@ -89,6 +89,7 @@ var Lampa = {
     Listener: { follow: function (name, callback) { listeners[name] = callback; } },
     Component: { add: function (id, constructor) { components[id] = constructor; } },
     Manifest: {},
+    Parser: {get:function () {}, clear:function () {}},
     Scroll: Scroll,
     Api: {
         full: function (params) { return context.window.lampa_settings.dcma.some(function (entry) { return entry.id === params.id && entry.cat === params.method; }); },
@@ -856,6 +857,14 @@ var watchDialog;
 Lampa.Select = {show:function (options) { watchDialog = options; }};
 historyCards[0].trigger('hover:long');
 assert.ok(watchDialog.items.some(function (item) {return item.action === 'watched' && item.title.includes('С3 Э4');}));
+watchDialog.onSelect(watchDialog.items.filter(function (item) {return item.action==='deep';})[0]);
+watchDialog.onSelect(watchDialog.items.filter(function (item) {return item.number===3;})[0]);
+watchDialog.onSelect(watchDialog.items.filter(function (item) {return item.all;})[0]);
+var enhanced=pushed.pop();
+assert.equal(enhanced.component,'torrents');
+assert.equal(enhanced.search,'Unfinished Series S03');
+assert.equal(enhanced.cinema_deep,true);
+assert.equal(enhanced.cinema_target.season,3);
 historyCards[1].trigger('hover:long');
 assert.ok(watchDialog.items.some(function (item) {return item.title === 'Отметить просмотренным';}));
 assert.ok(watchDialog.items.some(function (item) {return item.action === 'forget';}));

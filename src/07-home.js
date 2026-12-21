@@ -293,6 +293,11 @@
             if (watch && (kind(card, type) !== 'tv' || +watch.episode > 0)) {
                 options.splice(2, 0, {title: +watch.episode > 0 ? 'Отметить серию просмотренной · С' + Number(watch.season) + ' Э' + Number(watch.episode) : 'Отметить просмотренным', action:'watched'});
             }
+            if (Lampa.Parser && Lampa.Parser.get && Lampa.Parser.get.lcEnhanced &&
+                !(window.lampa_settings && window.lampa_settings.torrents_use === false) &&
+                !(Lampa.Storage && Lampa.Storage.field && !Lampa.Storage.field('parser_use'))) {
+                options.splice(1,0,{title:'Расширенный поиск',action:'deep'});
+            }
             if (watch) options.push({ title: 'Убрать из «Продолжить просмотр»', action: 'forget' });
             function back() { Lampa.Controller.toggle('content'); }
             function rebuild(progressOnly) {
@@ -311,6 +316,7 @@
                 if (destroyed || paused) return;
                 var medium = kind(card, type), act = choice.action;
                 if (act === 'play') return watch ? resumeCard(card, watch) : openSources(card, medium);
+                if (act === 'deep') return cinemaSearchMenu(card,medium === 'tv',back);
                 if (act === 'guide') return openGuide(card, medium, watch);
                 if (act === 'details') return openCard(card, medium);
                 if (act === 'similar') return openCollection({title:'Похожие на «' + (card.title || card.name) + '»', path:medium + '/' + card.id + '/similar', type:medium});
