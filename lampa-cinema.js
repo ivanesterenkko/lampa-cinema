@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.24.0';
+    var VERSION = '4.25.0';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -552,7 +552,7 @@
         }
         var key = [s.profile,id,ep.season,ep.episode,imdb].join('|');
         var hit = skipCache.filter(function (c) {return c.key===key && c.until>Date.now();})[0];
-        if (hit) {s.smart.groups=hit.groups;s.smart.duration=0;return;}
+        if (hit) {s.smart.groups=hit.groups;s.smart.duration=0;if (s.smart.onReady) s.smart.onReady();return;}
         s.smart.waiting=true;
         var suffix = '&season='+ep.season+'&episode='+ep.episode;
         var urls = ['https://api.theintrodb.org/v4/media?tmdb_id='+id+suffix];
@@ -568,6 +568,7 @@
             s.smart.waiting=false;
             s.smart.groups=groups;
             s.smart.duration=0;
+            if (s.smart.onReady) s.smart.onReady();
             if (groups.some(function (g) {return g.length;})) {
                 skipCache.unshift({key:key,until:Date.now()+3600000,groups:groups});
                 if (skipCache.length>40) skipCache.pop();
@@ -656,6 +657,87 @@
         choices=choices.filter(function (key) {return key!==name;});
         if (value) choices.unshift(name);
         try {Lampa.Storage.set(storage,choices.slice(0,150));} catch (ignore) {}
+    }
+    // The local key stays out of Lampa's synced settings.
+    function companionLocal(name, value) {
+        try {
+            var store=window.localStorage, key='cinema_companion_'+name;
+            if (value===null) store.removeItem(key);
+            else if (value!==undefined) store.setItem(key,value);
+            return store.getItem(key)||'';
+        } catch (ignore) {return '';}
+    }
+    function companionRequest(body, callback) {
+        var sent=false;
+        function finish(data) {
+            if (sent) return;
+            sent=true;
+            if (callback) callback(data && data.ok ? data : null);
+        }
+        try {
+            if (body.op!=='pair') {
+                body.key=companionLocal('key');
+                if (!body.key) return finish();
+            }
+            var req=new window.XMLHttpRequest();
+            req.open('POST','http://127.0.0.1:37941/v1',true);
+            req.timeout=3000;
+            req.onerror=req.ontimeout=req.onabort=function () {finish();};
+            req.onload=function () {
+                var response;
+                try {response=JSON.parse(req.responseText);} catch (ignore) {}
+                finish(response);
+            };
+            req.send(JSON.stringify(body));
+        } catch (ignore) {finish();}
+    }
+    function companionPacket(s,op) {
+        var st=s.smart, nativeDuration=+(s.segments||{}).duration_ms||0;
+        s.duration=nativeDuration/1000 || s.length || 3600;
+        st.duration=0;
+        skipUpdate(s,null);
+        var packet={op:op,id:s.id,duration:nativeDuration,mode:st.mode,sleep:cinemaNumber('lc_sleep',0,[0,15,30,60]),
+            remaining:skipSetting('lc_remaining',false),marks:[],next:false};
+        if (!st.mode) return packet;
+        if (s.type==='tv') st.marks.slice(0,6).forEach(function (m) {
+            if (!skipValid(m,s.duration) || (m.type==='recap'&&!st.recap)) return;
+            packet.marks.push({type:m.type,a:Math.round(m.start*1000),b:Math.round(m.end*1000),
+                trusted:!!m.trusted&&!st.waiting,remember:skipChoice(s,m)});
+        });
+        if (s.next && s.tail && !st.waiting && !(st.protect&&st.scene)) {
+            packet.next=true;
+            packet.marks.push({type:'next',a:Math.round(s.tail.start*1000),b:nativeDuration});
+        }
+        return packet;
+    }
+    function companionStart(x,data,list,live) {
+        if (!companionLocal('key')) return;
+        var t=data.timeline, type=String(t.card).match(/(?:^|_)(tv|movie)_\d+$/);
+        if (!type) return;
+        var s={id:Date.now().toString(36)+Math.random().toString(36).slice(2),key:t.card,profile:x.profile,
+            season:t.season,episode:t.episode,card:data.card,type:type[1],segments:data.segments,
+            current:0,length:+t.duration,smart:skipState()};
+        s.smart.subs=false;
+        list.some(function (item,i) {
+            if (!item || !item.timeline || item.timeline.hash!==t.hash) return false;
+            var n=list[i+1] && list[i+1].timeline;
+            s.next=!!n && !n.stop_recording && n.card===t.card && +n.season===+t.season && +n.episode===+t.episode+1;
+            return true;
+        });
+        x.link=s;x.hash=t.hash;
+        var ready=false,changed=false;
+        s.smart.onReady=function () {
+            if (live() && s.profile===watchKey()) {
+                if (ready) companionRequest(companionPacket(s,'marks'));
+                else changed=true;
+            }
+        };
+        skipLoad(s,live);
+        var packet=companionPacket(s,'start');
+        companionRequest(packet,function (result) {
+            ready=!!result;
+            if (ready && changed) s.smart.onReady();
+        });
     }
     function cinemaNumber(name, fallback, allowed) {
         var value = Number(Lampa.Storage && Lampa.Storage.get ? Lampa.Storage.get(name, fallback) : fallback);
@@ -1020,10 +1102,11 @@
                     entries['h' + m.hash] = { season:m.season, episode:m.episode };
                 }
             });
-            external = {profile:watchKey(), key:t.card, entries:entries, card:data.card};
+            var launch = external = {profile:watchKey(), key:t.card, entries:entries, card:data.card};
+            try {companionStart(launch,data,list,function () {return launch===external;});} catch (ignore) {}
         });
         if (Lampa.Timeline && Lampa.Timeline.listener && Lampa.Timeline.listener.follow) {
-            Lampa.Timeline.listener.follow('update', function (event) {
+            var applyProgress = function (event) {
                 var e = event && event.data, x = external, r = e && e.road;
                 if (!x || !r || x.profile !== watchKey() || (r.card && r.card !== x.key)) return;
                 var m = x.entries['h' + e.hash];
@@ -1052,7 +1135,27 @@
                 setCreditsCompleted(x.key, done && (!series || isFinalSeriesEpisode(x.card, m.season, m.episode)));
                 externalRevision++;
                 if (onExternalProgress) onExternalProgress();
-            });
+            };
+            Lampa.Timeline.listener.follow('update', applyProgress);
+            function receiveCompanion() {
+                var x=external;
+                if (!x || !x.link || x.profile!==watchKey() || x.reading || (typeof document!=='undefined' && document.hidden)) return;
+                x.reading=true;
+                companionRequest({op:'read',id:x.link.id},function (r) {
+                    x.reading=false;
+                    if (!r || x!==external || x.profile!==watchKey()) return;
+                    ['intro','recap'].forEach(function (kind) {
+                        if (r.choice && typeof r.choice[kind]==='boolean') skipChoice(x.link,{type:kind},r.choice[kind]);
+                    });
+                    if (x.received || !(r.time>=1000 && r.duration>=r.time && r.duration<=86400000)) return;
+                    applyProgress({data:{hash:x.hash,road:{card:x.key,time:r.time/1000,duration:r.duration/1000}}});
+                });
+            }
+            if (typeof window!=='undefined' && window.addEventListener) {
+                window.addEventListener('focus',receiveCompanion);
+                window.addEventListener('pageshow',receiveCompanion);
+                if (typeof document!=='undefined') document.addEventListener('visibilitychange',receiveCompanion);
+            }
         }
         player.listener.follow('ready', restoreSegments);
         player.listener.follow('start', function (data) {
@@ -3888,7 +3991,7 @@
         }
         var dashboardGroup = 0, dashboardRow = 0;
         var defaults = {
-            lc_meter:false, lc_tv_motion:true, lc_auto_start: true, lc_hide_header: true, lc_glass_blur: true, lc_glass_opacity: 'medium',
+            lc_sleep:0, lc_remaining:false, lc_meter:false, lc_tv_motion:true, lc_auto_start: true, lc_hide_header: true, lc_glass_blur: true, lc_glass_opacity: 'medium',
             lc_glass_motion: true, lc_hero_trailers: true, lc_preview_delay: 7, lc_rotation: 8,
             lc_skip_mode:2, lc_skip_online:false, lc_skip_subs:true, lc_skip_recap:true, lc_skip_protect:true,
             lc_finished_percent: 90, lc_min_seconds: 60, lc_next_delay: 10,
@@ -3937,7 +4040,7 @@
                     ['Считать просмотренным', 'Порог по позиции плеера. Реальные метки титров и ручная отметка учитываются отдельно.', 'lc_finished_percent', [85,90,95,100]],
                     ['Добавить в продолжение', 'Минимальное время просмотра при известной позиции. Для ViMu нужен ответ плеера.', 'lc_min_seconds', [15,30,60,120]],
                     ['До следующей серии', 'Обратный отсчёт во встроенном плеере при наличии метки титров и следующей серии.', 'lc_next_delay', [5,10,15,20]],
-                    ['Smart Skip', 'Встроенный плеер. Умный режим запоминает выбор для сериала. Автопропуск можно отменить кнопкой «Назад» за 4 секунды.', 'lc_skip_mode', [0,1,2,3], ['Выкл.','Кнопка','Умный','Авто']],
+                    ['Smart Skip', 'Встроенный плеер и ViMu с Companion. Умный режим запоминает выбор для сериала. Автопропуск можно отменить кнопкой «Назад» за 4 секунды.', 'lc_skip_mode', [0,1,2,3], ['Выкл.','Кнопка','Умный','Авто']],
                     ['Повтор прошлых серий', 'Учитывать метки повторов отдельно от заставок.', 'lc_skip_recap'],
                     ['Онлайн-метки', 'Отправлять ID сериала, сезон и серию в TheIntroDB, IntroDB и IntroHater. Применяется при новом запуске.', 'lc_skip_online'],
                     ['Подсказки по субтитрам', 'Паузы в доступных субтитрах дают только кнопку, без автопропуска.', 'lc_skip_subs'],
@@ -3957,6 +4060,13 @@
                     ['Настройки Lampa', 'Выбор плеера, источников и другие системные параметры.', 'nativeSettings'],
                     ['Обычная Lampa', 'Перейти на стандартную главную страницу Lampa.', 'nativeHome'],
                     ['Сбросить настройки', 'Вернуть исходное оформление и параметры Cinema. История и списки сохранятся.', 'reset']
+                ]],
+                ['Companion', [
+                    ['Подключить ViMu', 'Для Android TV. Установите Companion с ivanesterenkko.github.io/lampa-cinema/tv.apk и получите код на телевизоре.', 'pairTV'],
+                    ['Проверить связь', 'Проверяет связь с Companion на этом ТВ. Тест плеера доступен в самом приложении.', 'pingTV'],
+                    ['Таймер сна', 'Для каждого нового запуска ViMu. Работает, если плеер поддерживает команду паузы.', 'lc_sleep',[0,15,30,60],['Выкл.','15 мин','30 мин','60 мин']],
+                    ['Оставшееся время', 'Показывать при запуске и каждые 15 минут. Нужно разрешение поверх видео.', 'lc_remaining'],
+                    ['Отключить', 'Остановить сеанс и удалить ключ связи на этом устройстве.', 'unlinkTV']
                 ]]
             ];
             function close(returnFocus) {
@@ -4002,7 +4112,34 @@
                 }
                 close(false);
                 Lampa.Controller.toggle('content');
-                if (key === 'layout') openLayoutMenu();
+                if (key === 'pairTV' || key === 'pingTV' || key === 'unlinkTV') {
+                    var op=key.slice(0,-2);
+                    function send(code) {
+                        if (op==='pair' && !/^[0-9]{8}$/.test(code)) {resume();return;}
+                        companionRequest({op:op,code:code},function (r) {
+                            var text=r?'Companion на связи':'Проверьте код, доступ к уведомлениям и локальную связь';
+                            if (op==='pair' && r && r.key) text=companionLocal('key',r.key)?'ViMu подключён через Companion':'Не удалось сохранить ключ';
+                            if (op==='unlink') {
+                                companionLocal('key',null);
+                                text=r?'Companion отключён':'Ключ удалён из Lampa. Выполните сброс в Companion';
+                            }
+                            resume();
+                            if (Lampa.Noty) Lampa.Noty.show(text);
+                        });
+                    }
+                    function digit(value) {
+                        if (value.length===8) return send(value);
+                        settingDialog('Код Companion   '+value+'________'.slice(value.length),'1234567890'.split('').map(function (n) {
+                            return {title:n};
+                        }),function (item) {digit(value+item.title);},function () {
+                            if (value) digit(value.slice(0,-1));else resume();
+                        });
+                    }
+                    if (op!=='pair') send('');
+                    else if (Lampa.Input && Lampa.Input.edit) Lampa.Input.edit({title:'Код Companion · 8 цифр',value:'',free:true},function (code) {send(String(code||'').trim());});
+                    else digit('');
+                }
+                else if (key === 'layout') openLayoutMenu();
                 else if (key === 'quick') openSettings();
                 else if (key === 'nativeSettings') Lampa.Controller.toggle('settings');
                 else if (key === 'nativeHome') Lampa.Activity.push({ component: 'main', title: 'Lampa', source: Lampa.Storage.field('source'), cinema_native: true, page: 1 });

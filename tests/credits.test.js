@@ -245,3 +245,48 @@ assert.ok(!context.creditsCompleted().tv_2);
     playerEvents.destroy();
     console.log('Smart Skip passed: opt-in, trust, cache, cancellation, subtitles, profiles and post-credits.');
 })();
+
+(function companionTests() {
+    var local={}, events={}, requests=[], linkedContext={Lampa:Lampa,ID:'test',inCinemaContext:function(){return true;},kind:context.kind,
+        setTimeout:context.setTimeout,$:widget,window:{
+            addEventListener:function(name,fn){events[name]=fn;},
+            localStorage:{getItem:function(k){return local[k];},setItem:function(k,v){local[k]=v;},removeItem:function(k){delete local[k];}},
+            XMLHttpRequest:function(){
+                var self=this;
+                self.open=function(method,url){self.url=url;};
+                self.send=function(body){self.body=JSON.parse(body);requests.push(self);};
+                self.reply=function(r){self.responseText=JSON.stringify(r);self.onload();};
+            }
+        }};
+    vm.runInNewContext(source+'\nsetupCreditsTracking();',linkedContext);
+    profile='companion1';saved.lc_skip_mode=2;saved.lc_skip_online=false;
+    var now={card:'tv_2',hash:'ext',season:1,episode:2};
+    var data={timeline:now,url:'https://private',segments:{duration_ms:1200000,skip:[
+        {type:'intro',start:20,end:70},{type:'recap',start:0,end:15},{type:'credits',start:1100,end:1200},{type:'post_credits',start:1150,end:1170}
+    ]},playlist:[{timeline:now},{timeline:{card:'tv_2',hash:'next',season:1,episode:3}}]};
+    playerEvents.external(data);assert.equal(requests.length,0);
+    linkedContext.companionLocal('key','test-key');
+    playerEvents.external(data);
+    var first=requests.shift(), b=first.body;
+    assert.equal(first.url,'http://127.0.0.1:37941/v1');
+    assert.equal(b.op,'start');assert.equal(b.marks.length,2);assert.equal(b.next,false);
+    assert.equal(b.marks[0].b,70000);assert.equal(b.marks[0].trusted,true);
+    assert.ok(!JSON.stringify(b).includes('private'));
+    first.reply({ok:true});
+    events.focus();var read=requests.shift();assert.equal(read.body.id,b.id);
+    read.reply({ok:true,time:1100000,duration:1200000,choice:{intro:true}});
+    assert.equal(linkedContext.watchState().tv_2.next.episode,3);
+    data.segments.skip.pop();
+    playerEvents.external(data);b=requests.shift().body;
+    assert.equal(b.marks[0].remember,true);assert.equal(b.next,true);
+    events.focus();profile='companion2';
+    requests.shift().reply({ok:true,time:450000,duration:1200000});
+    assert.equal(linkedContext.watchState().tv_2,undefined);
+    playerEvents.external(data);requests.shift();events.focus();
+    returned('ext',330);
+    requests.shift().reply({ok:true,time:1100000,duration:1200000});
+    assert.equal(linkedContext.watchState().tv_2.resume.time,330);
+    linkedContext.companionLocal('key',null);
+    playerEvents.external(data);events.focus();assert.equal(requests.length,0);
+    console.log('Companion passed: opt-in, private payload, marks, post-credits, profile, fallback, unlink.');
+})();

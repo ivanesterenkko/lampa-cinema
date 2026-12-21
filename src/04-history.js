@@ -361,10 +361,11 @@
                     entries['h' + m.hash] = { season:m.season, episode:m.episode };
                 }
             });
-            external = {profile:watchKey(), key:t.card, entries:entries, card:data.card};
+            var launch = external = {profile:watchKey(), key:t.card, entries:entries, card:data.card};
+            try {companionStart(launch,data,list,function () {return launch===external;});} catch (ignore) {}
         });
         if (Lampa.Timeline && Lampa.Timeline.listener && Lampa.Timeline.listener.follow) {
-            Lampa.Timeline.listener.follow('update', function (event) {
+            var applyProgress = function (event) {
                 var e = event && event.data, x = external, r = e && e.road;
                 if (!x || !r || x.profile !== watchKey() || (r.card && r.card !== x.key)) return;
                 var m = x.entries['h' + e.hash];
@@ -393,7 +394,27 @@
                 setCreditsCompleted(x.key, done && (!series || isFinalSeriesEpisode(x.card, m.season, m.episode)));
                 externalRevision++;
                 if (onExternalProgress) onExternalProgress();
-            });
+            };
+            Lampa.Timeline.listener.follow('update', applyProgress);
+            function receiveCompanion() {
+                var x=external;
+                if (!x || !x.link || x.profile!==watchKey() || x.reading || (typeof document!=='undefined' && document.hidden)) return;
+                x.reading=true;
+                companionRequest({op:'read',id:x.link.id},function (r) {
+                    x.reading=false;
+                    if (!r || x!==external || x.profile!==watchKey()) return;
+                    ['intro','recap'].forEach(function (kind) {
+                        if (r.choice && typeof r.choice[kind]==='boolean') skipChoice(x.link,{type:kind},r.choice[kind]);
+                    });
+                    if (x.received || !(r.time>=1000 && r.duration>=r.time && r.duration<=86400000)) return;
+                    applyProgress({data:{hash:x.hash,road:{card:x.key,time:r.time/1000,duration:r.duration/1000}}});
+                });
+            }
+            if (typeof window!=='undefined' && window.addEventListener) {
+                window.addEventListener('focus',receiveCompanion);
+                window.addEventListener('pageshow',receiveCompanion);
+                if (typeof document!=='undefined') document.addEventListener('visibilitychange',receiveCompanion);
+            }
         }
         player.listener.follow('ready', restoreSegments);
         player.listener.follow('start', function (data) {

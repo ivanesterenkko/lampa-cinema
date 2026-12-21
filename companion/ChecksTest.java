@@ -12,6 +12,14 @@ public final class ChecksTest {
         assert !Checks.confirmed(5000,13000);
         assert Checks.confirmed(15000,13000);
         assert !Checks.confirmed(23000,13000);
+        assert Checks.mark(0,80000,1200000,1200000);
+        assert !Checks.mark(0,80000,1200000,1210000);
+        assert !Checks.mark(0,300000,1200000,0);
+        assert !Checks.mark(600000,620000,1200000,0);
+        assert !Checks.automatic(3,false,true,20000);
+        assert !Checks.automatic(2,true,false,20000);
+        assert Checks.automatic(2,true,true,20000);
+        assert !Checks.automatic(3,true,false,4000);
         System.out.println("Companion checks passed");
     }
 }

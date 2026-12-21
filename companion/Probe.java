@@ -11,7 +11,7 @@ import android.service.notification.NotificationListenerService;
 import android.view.*;
 import android.widget.TextView;
 
-// No notification payload callbacks, networking, boot receivers or player launching.
+// No notification payload callbacks, boot receivers or player launching.
 public class Probe extends NotificationListenerService {
     static Probe connected;
     static final String VIMU = "net.gtvbox.videoplayer";
@@ -23,10 +23,16 @@ public class Probe extends NotificationListenerService {
     MediaController target;
     TextView badge;
     String info = "", overlay = "";
-    public void onListenerConnected() { connected=this; }
+    final Session session=new Session(this);
+    Bridge bridge;
+    public void onListenerConnected() {
+        if(connected==this)return;
+        connected=this;bridge=new Bridge(this);bridge.start();
+    }
     public void onListenerDisconnected() { disconnect(); }
     public void onDestroy() { disconnect(); super.onDestroy(); }
     void disconnect() {
+        session.stop(); if(bridge!=null)bridge.close();
         if (connected==this) connected=null;
         if (running) finish("Проверка прервана Android");
         hide();
@@ -36,6 +42,7 @@ public class Probe extends NotificationListenerService {
     }
     void arm(boolean active) {
         if (running) return;
+        session.stop();
         target=null; phase=0; resume=false; commands=active; running=true;
         info=""; overlay=""; deadline=SystemClock.elapsedRealtime()+90000;
         report(active?"Запустите видео в ViMu в течение 90 с":"Запустите видео в течение 90 с");

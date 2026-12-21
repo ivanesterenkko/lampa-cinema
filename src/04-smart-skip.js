@@ -103,7 +103,7 @@
         }
         var key = [s.profile,id,ep.season,ep.episode,imdb].join('|');
         var hit = skipCache.filter(function (c) {return c.key===key && c.until>Date.now();})[0];
-        if (hit) {s.smart.groups=hit.groups;s.smart.duration=0;return;}
+        if (hit) {s.smart.groups=hit.groups;s.smart.duration=0;if (s.smart.onReady) s.smart.onReady();return;}
         s.smart.waiting=true;
         var suffix = '&season='+ep.season+'&episode='+ep.episode;
         var urls = ['https://api.theintrodb.org/v4/media?tmdb_id='+id+suffix];
@@ -119,6 +119,7 @@
             s.smart.waiting=false;
             s.smart.groups=groups;
             s.smart.duration=0;
+            if (s.smart.onReady) s.smart.onReady();
             if (groups.some(function (g) {return g.length;})) {
                 skipCache.unshift({key:key,until:Date.now()+3600000,groups:groups});
                 if (skipCache.length>40) skipCache.pop();
@@ -207,4 +208,85 @@
         choices=choices.filter(function (key) {return key!==name;});
         if (value) choices.unshift(name);
         try {Lampa.Storage.set(storage,choices.slice(0,150));} catch (ignore) {}
+    }
+    // The local key stays out of Lampa's synced settings.
+    function companionLocal(name, value) {
+        try {
+            var store=window.localStorage, key='cinema_companion_'+name;
+            if (value===null) store.removeItem(key);
+            else if (value!==undefined) store.setItem(key,value);
+            return store.getItem(key)||'';
+        } catch (ignore) {return '';}
+    }
+    function companionRequest(body, callback) {
+        var sent=false;
+        function finish(data) {
+            if (sent) return;
+            sent=true;
+            if (callback) callback(data && data.ok ? data : null);
+        }
+        try {
+            if (body.op!=='pair') {
+                body.key=companionLocal('key');
+                if (!body.key) return finish();
+            }
+            var req=new window.XMLHttpRequest();
+            req.open('POST','http://127.0.0.1:37941/v1',true);
+            req.timeout=3000;
+            req.onerror=req.ontimeout=req.onabort=function () {finish();};
+            req.onload=function () {
+                var response;
+                try {response=JSON.parse(req.responseText);} catch (ignore) {}
+                finish(response);
+            };
+            req.send(JSON.stringify(body));
+        } catch (ignore) {finish();}
+    }
+    function companionPacket(s,op) {
+        var st=s.smart, nativeDuration=+(s.segments||{}).duration_ms||0;
+        s.duration=nativeDuration/1000 || s.length || 3600;
+        st.duration=0;
+        skipUpdate(s,null);
+        var packet={op:op,id:s.id,duration:nativeDuration,mode:st.mode,sleep:cinemaNumber('lc_sleep',0,[0,15,30,60]),
+            remaining:skipSetting('lc_remaining',false),marks:[],next:false};
+        if (!st.mode) return packet;
+        if (s.type==='tv') st.marks.slice(0,6).forEach(function (m) {
+            if (!skipValid(m,s.duration) || (m.type==='recap'&&!st.recap)) return;
+            packet.marks.push({type:m.type,a:Math.round(m.start*1000),b:Math.round(m.end*1000),
+                trusted:!!m.trusted&&!st.waiting,remember:skipChoice(s,m)});
+        });
+        if (s.next && s.tail && !st.waiting && !(st.protect&&st.scene)) {
+            packet.next=true;
+            packet.marks.push({type:'next',a:Math.round(s.tail.start*1000),b:nativeDuration});
+        }
+        return packet;
+    }
+    function companionStart(x,data,list,live) {
+        if (!companionLocal('key')) return;
+        var t=data.timeline, type=String(t.card).match(/(?:^|_)(tv|movie)_\d+$/);
+        if (!type) return;
+        var s={id:Date.now().toString(36)+Math.random().toString(36).slice(2),key:t.card,profile:x.profile,
+            season:t.season,episode:t.episode,card:data.card,type:type[1],segments:data.segments,
+            current:0,length:+t.duration,smart:skipState()};
+        s.smart.subs=false;
+        list.some(function (item,i) {
+            if (!item || !item.timeline || item.timeline.hash!==t.hash) return false;
+            var n=list[i+1] && list[i+1].timeline;
+            s.next=!!n && !n.stop_recording && n.card===t.card && +n.season===+t.season && +n.episode===+t.episode+1;
+            return true;
+        });
+        x.link=s;x.hash=t.hash;
+        var ready=false,changed=false;
+        s.smart.onReady=function () {
+            if (live() && s.profile===watchKey()) {
+                if (ready) companionRequest(companionPacket(s,'marks'));
+                else changed=true;
+            }
+        };
+        skipLoad(s,live);
+        var packet=companionPacket(s,'start');
+        companionRequest(packet,function (result) {
+            ready=!!result;
+            if (ready && changed) s.smart.onReady();
+        });
     }
