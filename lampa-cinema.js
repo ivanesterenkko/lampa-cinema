@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.25.1';
+    var VERSION = '4.25.2';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -4672,7 +4672,7 @@
                 if (tv && guideSeason) fetchEpisodes();
             }, function () {
                 content.empty();
-                content.append('<div class="lc-message">Не удалось загрузить киногид</div>');
+                guideHeader(card, tv, card, null, 'Подробности недоступны. Показаны данные каталога.');
                 addControls([{title:'Повторить', action:showGuide}, {title:'Карточка Lampa', action:function () { openCard(card, browseType); }}]);
                 last = navigationRows[0][0]; guideReady();
             }, function (data) { return String(data.id) === String(card.id); });
@@ -4686,10 +4686,7 @@
                 return Array.isArray(data.episodes) && (data.season_number == null || +data.season_number === guideSeason);
             });
         }
-        function drawGuide() {
-            var card = object.cinema_card, tv = browseType === 'tv', data = guideData, watch = guideWatch();
-            var oldRow = rowIndex, oldColumn = columnIndex, preserve = !!last;
-            content.empty(); navigationRows = []; last = false;
+        function guideHeader(card, tv, data, watch, message) {
             var art = data.backdrop_path || card.backdrop_path || data.poster_path;
             var year = String(data.release_date || data.first_air_date || '').slice(0,4);
             var meta = [tv ? 'Сериал' : 'Фильм', year, data.runtime ? Number(data.runtime) + ' мин' : '',
@@ -4697,9 +4694,15 @@
             var top = $('<div class="lc-guide"><div class="lc-guide-info"><div class="lc-guide-meta">' + safe(meta.join('　·　')) +
                 '</div><div class="lc-guide-title">' + safe(data.name || data.title || object.title) + '</div><div class="lc-guide-story">' +
                 safe(data.overview || card.overview || '') + '</div><div class="lc-guide-foot">' + ratingBadge(data) +
-                safe(watch ? continueCaption(watch) : data.tagline || '') + '</div></div></div>');
+                safe(message || (watch ? continueCaption(watch) : data.tagline || '')) + '</div></div></div>');
             if (art) top.css('background-image', 'url("' + image(art,'w1280').replace(/["\\\n\r]/g,'') + '")');
             content.append(top);
+        }
+        function drawGuide() {
+            var card = object.cinema_card, tv = browseType === 'tv', data = guideData, watch = guideWatch();
+            var oldRow = rowIndex, oldColumn = columnIndex, preserve = !!last;
+            content.empty(); navigationRows = []; last = false;
+            guideHeader(card, tv, data, watch);
             var actions = [
                 {title:watch ? 'Продолжить' : 'Смотреть', action:function () { if (watch) resumeCard(card, watch); else openSources(card,browseType); }},
                 {title:'Карточка Lampa', action:function () { openCard(card,browseType); }},
@@ -5938,6 +5941,7 @@
         var stack = Lampa.Activity && Lampa.Activity.all ? Lampa.Activity.all() : [];
         var i;
         for (i = stack.length - 1; i >= 0; i--) {
+            if (!stack[i]) continue;
             if (stack[i].cinema_native) return false;
             if (stack[i].component === ID || stack[i].cinema_origin) return true;
         }
@@ -5958,11 +5962,16 @@
         if (original.lcCardLookup) return;
         function lookup(params) {
             var settings = window.lampa_settings, entries = settings && settings.dcma;
-            if (!params || !params.cinema_origin || !Array.isArray(entries)) return original.apply(this, arguments);
+            if (!params || params.id == null || !Array.isArray(entries) || !entries.length ||
+                (params.method !== 'tv' && params.method !== 'movie')) return original.apply(this, arguments);
+            // Native related cards may omit cinema_origin. Respect explicit exits from Cinema.
+            if (params.cinema_native || (!params.cinema_origin && !inCinemaContext())) return original.apply(this, arguments);
             var filtered = entries.filter(function (entry) {
                 return !entry || String(entry.id) !== String(params.id) || entry.cat !== params.method;
             });
             if (filtered.length === entries.length) return original.apply(this, arguments);
+            var descriptor = Object.getOwnPropertyDescriptor(settings, 'dcma');
+            if (!descriptor || !descriptor.writable) return original.apply(this, arguments);
             try {
                 settings.dcma = filtered;
                 return original.apply(this, arguments);

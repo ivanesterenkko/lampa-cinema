@@ -231,7 +231,7 @@
                 if (tv && guideSeason) fetchEpisodes();
             }, function () {
                 content.empty();
-                content.append('<div class="lc-message">Не удалось загрузить киногид</div>');
+                guideHeader(card, tv, card, null, 'Подробности недоступны. Показаны данные каталога.');
                 addControls([{title:'Повторить', action:showGuide}, {title:'Карточка Lampa', action:function () { openCard(card, browseType); }}]);
                 last = navigationRows[0][0]; guideReady();
             }, function (data) { return String(data.id) === String(card.id); });
@@ -245,10 +245,7 @@
                 return Array.isArray(data.episodes) && (data.season_number == null || +data.season_number === guideSeason);
             });
         }
-        function drawGuide() {
-            var card = object.cinema_card, tv = browseType === 'tv', data = guideData, watch = guideWatch();
-            var oldRow = rowIndex, oldColumn = columnIndex, preserve = !!last;
-            content.empty(); navigationRows = []; last = false;
+        function guideHeader(card, tv, data, watch, message) {
             var art = data.backdrop_path || card.backdrop_path || data.poster_path;
             var year = String(data.release_date || data.first_air_date || '').slice(0,4);
             var meta = [tv ? 'Сериал' : 'Фильм', year, data.runtime ? Number(data.runtime) + ' мин' : '',
@@ -256,9 +253,15 @@
             var top = $('<div class="lc-guide"><div class="lc-guide-info"><div class="lc-guide-meta">' + safe(meta.join('　·　')) +
                 '</div><div class="lc-guide-title">' + safe(data.name || data.title || object.title) + '</div><div class="lc-guide-story">' +
                 safe(data.overview || card.overview || '') + '</div><div class="lc-guide-foot">' + ratingBadge(data) +
-                safe(watch ? continueCaption(watch) : data.tagline || '') + '</div></div></div>');
+                safe(message || (watch ? continueCaption(watch) : data.tagline || '')) + '</div></div></div>');
             if (art) top.css('background-image', 'url("' + image(art,'w1280').replace(/["\\\n\r]/g,'') + '")');
             content.append(top);
+        }
+        function drawGuide() {
+            var card = object.cinema_card, tv = browseType === 'tv', data = guideData, watch = guideWatch();
+            var oldRow = rowIndex, oldColumn = columnIndex, preserve = !!last;
+            content.empty(); navigationRows = []; last = false;
+            guideHeader(card, tv, data, watch);
             var actions = [
                 {title:watch ? 'Продолжить' : 'Смотреть', action:function () { if (watch) resumeCard(card, watch); else openSources(card,browseType); }},
                 {title:'Карточка Lampa', action:function () { openCard(card,browseType); }},

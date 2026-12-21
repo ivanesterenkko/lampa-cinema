@@ -10,6 +10,7 @@
         var stack = Lampa.Activity && Lampa.Activity.all ? Lampa.Activity.all() : [];
         var i;
         for (i = stack.length - 1; i >= 0; i--) {
+            if (!stack[i]) continue;
             if (stack[i].cinema_native) return false;
             if (stack[i].component === ID || stack[i].cinema_origin) return true;
         }
@@ -30,11 +31,16 @@
         if (original.lcCardLookup) return;
         function lookup(params) {
             var settings = window.lampa_settings, entries = settings && settings.dcma;
-            if (!params || !params.cinema_origin || !Array.isArray(entries)) return original.apply(this, arguments);
+            if (!params || params.id == null || !Array.isArray(entries) || !entries.length ||
+                (params.method !== 'tv' && params.method !== 'movie')) return original.apply(this, arguments);
+            // Native related cards may omit cinema_origin. Respect explicit exits from Cinema.
+            if (params.cinema_native || (!params.cinema_origin && !inCinemaContext())) return original.apply(this, arguments);
             var filtered = entries.filter(function (entry) {
                 return !entry || String(entry.id) !== String(params.id) || entry.cat !== params.method;
             });
             if (filtered.length === entries.length) return original.apply(this, arguments);
+            var descriptor = Object.getOwnPropertyDescriptor(settings, 'dcma');
+            if (!descriptor || !descriptor.writable) return original.apply(this, arguments);
             try {
                 settings.dcma = filtered;
                 return original.apply(this, arguments);
