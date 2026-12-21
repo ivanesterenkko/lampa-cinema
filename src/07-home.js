@@ -259,7 +259,7 @@
             function fallback() {
                 if (!valid()) return;
                 resumeRun++; clearTimeout(timer);
-                openSources(card, kind(card, 'movie'));
+                openSources(card, kind(card, 'movie'), watch);
             }
             if (!rec || !server || !server.files || !server.url || !server.url() || !Lampa.Torrent || !Lampa.Torrent.open ||
                 (Lampa.Platform && Lampa.Platform.is && Lampa.Platform.is('android') && !Lampa.Storage.field('internal_torrclient'))) return fallback();
@@ -348,7 +348,7 @@
             item.on('contextmenu', function (e) { e.preventDefault(); open(); });
         }
         function heroSources() { openSources(current, currentType); }
-        function openSources(current, currentType) {
+        function openSources(current, currentType, target, query) {
             if (!current) return;
             var field = function (key) { return Lampa.Storage && Lampa.Storage.field && Lampa.Storage.field(key); };
             if ((window.lampa_settings && window.lampa_settings.torrents_use === false) || (Lampa.Storage && Lampa.Storage.field && !field('parser_use'))) {
@@ -361,7 +361,13 @@
             movie.original_title = movie.original_title || movie.original_name || movie.title;
             var terms = { df: movie.original_title, lg: movie.title, year: String(movie.release_date || movie.first_air_date || '').slice(0, 4) };
             var search = String(field('parse_lang') || 'df').split('_').map(function (key) { return terms[key]; }).filter(Boolean).join(' ');
-            Lampa.Activity.push({ component: 'torrents', title: 'Источники', url: '', movie: movie, search: search || movie.title, search_one: movie.title, search_two: movie.original_title, page: 1, cinema_origin: true });
+            var params = { component:'torrents', title:'Источники', url:'', movie:movie, search:search || movie.title,
+                search_one:movie.title, search_two:movie.original_title, page:1, cinema_origin:true };
+            if (currentType === 'tv' && target && +target.season > 0 && +target.episode > 0) {
+                params.cinema_target = {season:+target.season,episode:+target.episode};
+                if (query) params.search = params.search_one = params.search_two = query;
+            }
+            Lampa.Activity.push(params);
         }
         function renderHero(card, type, direction) {
             var renderStart = measureStart();

@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.25.2';
+    var VERSION = '4.25.3';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -2504,6 +2504,24 @@
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
+    // Classify explicit season / episode markers. Missing evidence is not a mismatch.
+    function releaseMatch(title, season, episode) {
+        if (!(season > 0 && season < 1000 && season % 1 === 0)) return '';
+        var text = String(title || '').slice(0, 1024).toLowerCase().replace(/[_/]/g, ' ').replace(/[–—−]/g, '-');
+        var pattern = /(?:^|[^a-zа-яё0-9])(?:s(?:easons?|aisons?)?|сезон(?:ы|а)?)[ .:#-]*(\d{1,3})(?:\s*-\s*s?(\d{1,3}))?(?!\d)(?:[ .:,-]*(?:e(?:p(?:isodes?)?)?|épisodes?|серии|серия)[ .:]*(\d{1,4})(?:\s*-\s*e?(\d{1,4}))?(?!\d))?/g;
+        var match, best = 0;
+        text = text.replace(/(?:^|[^\da-zа-яё])(\d{1,2})x(\d{1,3})(?!\d)/g,' s$1e$2')
+            .replace(/(?:^|[^\da-zа-яё])(\d{1,2})(?:-й)?\s+сезон(?![а-яё])/g,' s$1');
+        while ((match = pattern.exec(text))) {
+            var a = +match[1], b = +(match[2] || match[1]);
+            if (!a || b < a || season < a || season > b) continue;
+            if (a !== b) best = Math.max(best, 1);
+            else if (!match[3]) best = Math.max(best, 2);
+            else if (+episode >= +match[3] && +episode <= +(match[4] || match[3])) best = 3;
+        }
+        return ['', 'Включает сезон ' + season, 'Сезон ' + season, 'С' + season + ' · Э' + episode][best];
+    }
+
     // Keep the original result element, its actions, context menu and lazy loading.
     function cinemaSourceInfo(title, probe) {
         var text = (probe.resolution || '') + ' ' + title;
@@ -2515,7 +2533,7 @@
         return [[probe.tracker, format ? format[0] : ''], [quality, range], [audio, probe.channels || (channels ? channels[0] : '')], [probe.size, probe.seeds ? 'Сиды: ' + probe.seeds : '']];
     }
 
-    function layoutSourceRow(node) {
+    function layoutSourceRow(node, target) {
         if (node.querySelector('.lc-file-grid')) return;
         function read(selector) {
             var field = node.querySelector(selector);
@@ -2527,6 +2545,8 @@
             resolution: $(node).find('.m-resolution').map(function () { return this.textContent.trim(); }).get().join(' '), audio: read('.m-audio'), channels: read('.m-channels'),
             tracker: read('.torrent-item__tracker'), size: read('.torrent-item__size'), seeds: read('.torrent-item__seeds span')
         });
+        var match = target && releaseMatch(title, target.season, target.episode);
+        if (match) cells[0][1] = match + (cells[0][1] ? ' · ' + cells[0][1] : '');
         var grid = $('<div class="lc-file-grid"></div>');
         cells.forEach(function (pair) {
             var cell = $('<div></div>');
@@ -2690,7 +2710,7 @@
                 initializeSourceVoice(component, apply);
                 updateFilters();
             }
-            root.find('.torrent-item:not(.lc-file-row)').each(function () { layoutSourceRow(this); });
+            root.find('.torrent-item:not(.lc-file-row)').each(function () { layoutSourceRow(this, object.cinema_target); });
             var history = root.find('.watched-history');
             if (history.length) {
                 history.addClass('lc-empty-history');
@@ -3447,7 +3467,7 @@
             function fallback() {
                 if (!valid()) return;
                 resumeRun++; clearTimeout(timer);
-                openSources(card, kind(card, 'movie'));
+                openSources(card, kind(card, 'movie'), watch);
             }
             if (!rec || !server || !server.files || !server.url || !server.url() || !Lampa.Torrent || !Lampa.Torrent.open ||
                 (Lampa.Platform && Lampa.Platform.is && Lampa.Platform.is('android') && !Lampa.Storage.field('internal_torrclient'))) return fallback();
@@ -3536,7 +3556,7 @@
             item.on('contextmenu', function (e) { e.preventDefault(); open(); });
         }
         function heroSources() { openSources(current, currentType); }
-        function openSources(current, currentType) {
+        function openSources(current, currentType, target, query) {
             if (!current) return;
             var field = function (key) { return Lampa.Storage && Lampa.Storage.field && Lampa.Storage.field(key); };
             if ((window.lampa_settings && window.lampa_settings.torrents_use === false) || (Lampa.Storage && Lampa.Storage.field && !field('parser_use'))) {
@@ -3549,7 +3569,13 @@
             movie.original_title = movie.original_title || movie.original_name || movie.title;
             var terms = { df: movie.original_title, lg: movie.title, year: String(movie.release_date || movie.first_air_date || '').slice(0, 4) };
             var search = String(field('parse_lang') || 'df').split('_').map(function (key) { return terms[key]; }).filter(Boolean).join(' ');
-            Lampa.Activity.push({ component: 'torrents', title: 'Источники', url: '', movie: movie, search: search || movie.title, search_one: movie.title, search_two: movie.original_title, page: 1, cinema_origin: true });
+            var params = { component:'torrents', title:'Источники', url:'', movie:movie, search:search || movie.title,
+                search_one:movie.title, search_two:movie.original_title, page:1, cinema_origin:true };
+            if (currentType === 'tv' && target && +target.season > 0 && +target.episode > 0) {
+                params.cinema_target = {season:+target.season,episode:+target.episode};
+                if (query) params.search = params.search_one = params.search_two = query;
+            }
+            Lampa.Activity.push(params);
         }
         function renderHero(card, type, direction) {
             var renderStart = measureStart();
@@ -4774,10 +4800,22 @@
                 tile.on('hover:focus', function () { rowIndex = r; columnIndex = col; focus(tile); });
                 tile.on('hover:enter', function () {
                     var info = {season:guideSeason,episode:n};
-                    settingDialog('Серия ' + n + ' · ' + (ep.name || ''), [
-                        {title:savedFile(card, info) ? 'Продолжить из файла' : 'Выбрать источник и серию', action:'play'},
-                        {title:'Карточка Lampa', action:'full'}
-                    ], function (item) { if (item.action === 'play') resumeCard(card,info); else openCard(card,'tv'); }, function () {});
+                    var actions = [], original = guideData.original_name || card.original_name || card.original_title;
+                    var title = String(original || card.name || card.title || '').trim();
+                    var code = 'S' + (guideSeason < 10 ? '0' : '') + guideSeason;
+                    if (savedFile(card, info)) actions.push({title:'Продолжить из файла',action:'play'});
+                    actions.push({title:'Искать по всему сериалу',action:'all'});
+                    if (title) {
+                        actions.push({title:'Искать сезон · ' + code,action:'season',query:title + ' ' + code});
+                        actions.push({title:'Искать серию · ' + code + 'E' + (n < 10 ? '0' : '') + n,
+                            action:'episode',query:title + ' ' + code + 'E' + (n < 10 ? '0' : '') + n});
+                    }
+                    actions.push({title:'Карточка Lampa',action:'full'});
+                    settingDialog('Серия ' + n + ' · ' + (ep.name || ''), actions, function (item) {
+                        if (item.action === 'play') resumeCard(card, info);
+                        else if (item.action === 'full') openCard(card, 'tv');
+                        else openSources(card, 'tv', info, item.query);
+                    }, function () {});
                 });
                 navigationRows[r].push(tile); grid.append(tile);
             });

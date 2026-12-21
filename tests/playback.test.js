@@ -37,6 +37,12 @@ var context = {
 };
 context.Navigator = context.window.Navigator;
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/05-playback.js'), 'utf8'), context);
+[
+    ['SKAM France S03E02','С3 · Э2'],['SKAM 3x02','С3 · Э2'],['SKAM S03E01-E10','С3 · Э2'],
+    ['SKAM Saison 3','Сезон 3'],['Saison 3 épisode 2','С3 · Э2'],['Сезон: 3 / Серии: 1-10','С3 · Э2'],['3-й сезон','Сезон 3'],['Сезон 3, серии 1-10','С3 · Э2'],
+    ['Сезоны 1–4','Включает сезон 3'],['S01-S04','Включает сезон 3'],
+    ['SKAM 1920x1080',''],['SKAM S30',''],['SKAM S03E04',''],['SKAM 2019 1080p',''],['S03E20','']
+].forEach(function (item) {assert.equal(context.releaseMatch(item[0],3,2),item[1],item[0]);});
 var fields = context.cinemaSourceInfo('Фильм WEB-DL 2160p HDR10+ Дубляж 5.1', { tracker: 'Demo', size: '12 ГБ' });
 assert.deepEqual(JSON.parse(JSON.stringify(fields)), [['Demo','WEB-DL'],['4K UHD','HDR10+'],['Дубляж','5.1'],['12 ГБ','']]);
 fields = context.cinemaSourceInfo('Фильм', {});

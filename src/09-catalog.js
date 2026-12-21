@@ -333,10 +333,22 @@
                 tile.on('hover:focus', function () { rowIndex = r; columnIndex = col; focus(tile); });
                 tile.on('hover:enter', function () {
                     var info = {season:guideSeason,episode:n};
-                    settingDialog('Серия ' + n + ' · ' + (ep.name || ''), [
-                        {title:savedFile(card, info) ? 'Продолжить из файла' : 'Выбрать источник и серию', action:'play'},
-                        {title:'Карточка Lampa', action:'full'}
-                    ], function (item) { if (item.action === 'play') resumeCard(card,info); else openCard(card,'tv'); }, function () {});
+                    var actions = [], original = guideData.original_name || card.original_name || card.original_title;
+                    var title = String(original || card.name || card.title || '').trim();
+                    var code = 'S' + (guideSeason < 10 ? '0' : '') + guideSeason;
+                    if (savedFile(card, info)) actions.push({title:'Продолжить из файла',action:'play'});
+                    actions.push({title:'Искать по всему сериалу',action:'all'});
+                    if (title) {
+                        actions.push({title:'Искать сезон · ' + code,action:'season',query:title + ' ' + code});
+                        actions.push({title:'Искать серию · ' + code + 'E' + (n < 10 ? '0' : '') + n,
+                            action:'episode',query:title + ' ' + code + 'E' + (n < 10 ? '0' : '') + n});
+                    }
+                    actions.push({title:'Карточка Lampa',action:'full'});
+                    settingDialog('Серия ' + n + ' · ' + (ep.name || ''), actions, function (item) {
+                        if (item.action === 'play') resumeCard(card, info);
+                        else if (item.action === 'full') openCard(card, 'tv');
+                        else openSources(card, 'tv', info, item.query);
+                    }, function () {});
                 });
                 navigationRows[r].push(tile); grid.append(tile);
             });
