@@ -128,7 +128,7 @@
                 };
                 preload.onerror = function () {
                     if (activeBackdrop === preload) activeBackdrop = null;
-                    if (direction && !destroyed && imageRun === backdropRun) {
+                    if (!destroyed && imageRun === backdropRun) {
                         backdrop = '';
                         ready();
                     }
@@ -409,7 +409,7 @@
                     if (logoPending[pendingKey] === ticket) delete logoPending[pendingKey];
                 };
                 try { Lampa.Api.sources.tmdb.get(kind(card, type) + '/' + card.id + '/images', {}, function (data) {
-                    var logos = data && Array.isArray(data.logos) ? data.logos : [];
+                    var logos = data && Array.isArray(data.logos) ? data.logos.filter(Boolean) : [];
                     var chosen = logos.filter(function (entry) { return entry.file_path && entry.iso_639_1 === 'ru'; })[0] || logos.filter(function (entry) { return entry.file_path && entry.iso_639_1 === 'en'; })[0] || logos.filter(function (entry) { return entry.file_path && !entry.iso_639_1; })[0];
                     releaseLogo();
                     if (destroyed) return;
@@ -503,7 +503,7 @@
                 }
             }
             if (row && queuedPosters) {
-                prioritize(row,columnIndex,columnIndex < row.previousColumn ? -1 : 1);
+                row.posterDirection = columnIndex < row.previousColumn ? -1 : 1;
                 row.previousColumn = columnIndex;
             }
             var repeating = page === 'home' && movingQuickly();
@@ -694,11 +694,11 @@
             content.append(section);
         }
 
-        var progressSlots = [];
+        var progressSlots = [], episodeRefreshTimer;
         function refreshContinue() {
             if (page !== 'home' || loading || failedRows || !progressSlots.length || !rowCount || editorClose) return false;
             var selected = navigationRows[rowIndex], key = last && last.cinemaKey, replacement, offset = 0;
-            var index = continueTimelineIndex(), hidden = recommendationFeedback().hidden, history = [];
+            var seriesRows, index = continueTimelineIndex(), hidden = recommendationFeedback().hidden, history = [];
             try {
                 if (setting('lc_recommend_personal') && Lampa.Timeline && Lampa.Favorite && Lampa.Favorite.get) {
                     history = (Lampa.Favorite.get({type:'history'}) || []).filter(Boolean);
@@ -712,7 +712,8 @@
                     if (item.path === '__continue') {
                         if (!addContinue(index)) return false;
                     } else {
-                        var cards = seriesProgress(item.path, history, index).filter(function (card) {
+                        if (!seriesRows) seriesRows = seriesProgress(history, index);
+                        var cards = seriesRows[item.path].filter(function (card) {
                             return hidden.indexOf(recommendationKey(card)) < 0;
                         });
                         addRow(item.title, cards, item.type, {wide:item.wide, personalRow:true, rowPath:item.path});
@@ -762,8 +763,9 @@
                 var cards = [].concat(Lampa.Favorite.continues('movie') || [], Lampa.Favorite.continues('tv') || [], Lampa.Favorite.continues('anime') || []);
                 if (Lampa.Favorite.get) {
                     var eligible = {};
-                    cards.forEach(function (card) { eligible[String(card.id) + ':' + (card.source || 'tmdb')] = true; });
-                    cards = (Lampa.Favorite.get({ type: 'history' }) || []).filter(function (card) { return eligible[String(card.id) + ':' + (card.source || 'tmdb')]; });
+                    var historyKey = function (card) { return kind(card,'movie') + ':' + card.id + ':' + (card.source || 'tmdb'); };
+                    cards.forEach(function (card) { if (card && card.id) eligible[historyKey(card)] = true; });
+                    cards = (Lampa.Favorite.get({ type: 'history' }) || []).filter(function (card) { return card && eligible[historyKey(card)]; });
                 }
                 var timelineIndex = homeIndex || continueTimelineIndex(), completed = creditsCompleted();
                 var records = watchState(), details = [], run = runId;
@@ -775,14 +777,19 @@
                         Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb && Lampa.Timeline && Lampa.Timeline.link) {
                         var link = Lampa.Timeline.link(card, 0, 0), id = link && link.card;
                         if (id && !completed[id] && !(records[id] && (records[id].hidden || records[id].next)) && (!showCache[id] || Date.now() - showCache[id].at > 300000)) {
-                            showCache[id] = { at: Date.now(), data: showCache[id] && showCache[id].data };
+                            var lookup = showCache[id] = { at: Date.now(), data: showCache[id] && showCache[id].data };
                             Lampa.Api.sources.tmdb.get('tv/' + card.id, {}, function (data) {
-                                if (!data || !data.last_episode_to_air) return;
-                                showCache[id].data = data;
+                                if (!data || !data.last_episode_to_air || showCache[id] !== lookup) return;
+                                lookup.data = data;
                                 var newer = watchInfo(card, info, records, completed);
                                 if (JSON.stringify(newer) === JSON.stringify(watch)) return;
-                                setTimeout(function () {
-                                    if (destroyed || paused || run !== runId || !ownsActive()) return;
+                                if (destroyed || run !== runId) return;
+                                if (paused) { renderedRevision = -1; return; }
+                                if (episodeRefreshTimer) return;
+                                episodeRefreshTimer = setTimeout(function () {
+                                    episodeRefreshTimer = null;
+                                    if (destroyed || run !== runId) return;
+                                    if (paused || !ownsActive()) { renderedRevision = -1; return; }
                                     if (editorClose || (Lampa.Controller.enabled && Lampa.Controller.enabled().name !== 'content')) {
                                         renderedRevision = -1;
                                         return;

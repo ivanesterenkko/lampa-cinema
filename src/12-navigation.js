@@ -177,6 +177,7 @@
             stopLibrary();
             libraryCards = []; libraryItems = [];
             stopPerformance();
+            clearTimeout(episodeRefreshTimer); episodeRefreshTimer = null;
             clearPosters();
             if (tvScreen && page === 'home' && window.removeEventListener) window.removeEventListener('resize',invalidateGeometry);
             stopPosterObserver(); cancelCardPreview(); clearTimeout(warmTimer); warmImage = null; cancelBrowse(); hideHomeWait(); clearTimeout(progressTimer); if (onExternalProgress === queueProgressRefresh) onExternalProgress = null; stopTrailer(); resumeRun++; destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };

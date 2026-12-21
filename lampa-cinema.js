@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.25.0';
+    var VERSION = '4.25.1';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -812,7 +812,13 @@
                 latest = typeof value === 'number' ? { percent: value } : value;
             }
             if (!latest && series && Lampa.Storage && Lampa.Storage.get && Lampa.Utils && Lampa.Utils.hash) {
-                var history = Lampa.Storage.get('online_watched_last', {}), remembered = history && history[Lampa.Utils.hash(card.original_name || card.original_title || '')];
+                // The index lives for one render, including its online fallback.
+                var history = timelineIndex && timelineIndex.online;
+                if (!history) {
+                    history = Lampa.Storage.get('online_watched_last', {}) || {};
+                    if (timelineIndex) timelineIndex.online = history;
+                }
+                var remembered = history[Lampa.Utils.hash(card.original_name || card.original_title || '')];
                 if (remembered && /^\d+$/.test(String(remembered.season)) && /^\d+$/.test(String(remembered.episode))) {
                     result.season = Number(remembered.season); result.episode = Number(remembered.episode);
                     if (timeline.watchedEpisode) latest = timeline.watchedEpisode(card, result.season, result.episode, true);
@@ -880,8 +886,8 @@
         var season = Number(info.season), episode = Number(info.episode);
         if (!season || !episode) return null;
         var last = card.last_episode_to_air, count = 0;
-        (card.seasons || []).forEach(function (part) {
-            if (+part.season_number === season) count = +part.episode_count;
+        (Array.isArray(card.seasons) ? card.seasons : []).forEach(function (part) {
+            if (part && +part.season_number === season) count = +part.episode_count;
         });
         if (last && (+last.season_number < season || (+last.season_number === season && +last.episode_number <= episode))) return { waiting: true };
         if (count && episode >= count) {
@@ -3023,29 +3029,41 @@
                 activePosters.splice(activePosters.indexOf(job),1);
                 if (!cancel) pumpPosters();
             };
-            node.onload = node.onerror = function () {job.close(false);};
+            var closeJob = job.close;
+            node.onload = node.onerror = function () {closeJob(false);};
             job.timer = setTimeout(function () {
+                if (done) return;
                 job.close(true);
                 if (node.removeAttribute) node.removeAttribute('src');
+                // One retry behind fresh requests, never an infinite loop on a dead host.
+                if (!job.retried) {
+                    job.retried = true;
+                    posterJobs.push(job);
+                }
                 pumpPosters();
             },15000);
             node.loading = 'eager';
             node.decoding = 'async';
             node.src = job.url;
         }
+        // A held D-pad key changes the target, not the queue. Choose only when a slot opens.
+        function nextPoster() {
+            var row = navigationRows[rowIndex], best = 0, score = Infinity;
+            if (row) {
+                for (var i = 0; i < posterJobs.length; i++) {
+                    var job = posterJobs[i];
+                    if (job.row !== row) continue;
+                    var delta = job.index - columnIndex;
+                    var rank = Math.abs(delta) + (delta * row.posterDirection < 0 ? 5 : 0) + (job.retried ? 12 : 0);
+                    if (rank < score) { score = rank; best = i; }
+                    if (!score) break;
+                }
+            }
+            return posterJobs.splice(best,1)[0];
+        }
         function pumpPosters() {
             if (destroyed || paused || editorClose) return;
-            while (activePosters.length < 4 && posterJobs.length) startPoster(posterJobs.shift());
-        }
-        function prioritize(row, column, direction) {
-            if (!posterJobs.length) return;
-            var near = [], later = [];
-            posterJobs.forEach(function (job) {
-                if (job.row === row && (job.index === column || (job.index-column)*direction > 0 && Math.abs(job.index-column) <= 4)) near.push(job);
-                else later.push(job);
-            });
-            near.sort(function (a,b) {return Math.abs(a.index-column)-Math.abs(b.index-column);});
-            posterJobs = near.concat(later);
+            while (activePosters.length < 4 && posterJobs.length) startPoster(nextPoster());
         }
         function syncWindow() {
             windowFrame = 0;
@@ -3298,7 +3316,7 @@
                 };
                 preload.onerror = function () {
                     if (activeBackdrop === preload) activeBackdrop = null;
-                    if (direction && !destroyed && imageRun === backdropRun) {
+                    if (!destroyed && imageRun === backdropRun) {
                         backdrop = '';
                         ready();
                     }
@@ -3579,7 +3597,7 @@
                     if (logoPending[pendingKey] === ticket) delete logoPending[pendingKey];
                 };
                 try { Lampa.Api.sources.tmdb.get(kind(card, type) + '/' + card.id + '/images', {}, function (data) {
-                    var logos = data && Array.isArray(data.logos) ? data.logos : [];
+                    var logos = data && Array.isArray(data.logos) ? data.logos.filter(Boolean) : [];
                     var chosen = logos.filter(function (entry) { return entry.file_path && entry.iso_639_1 === 'ru'; })[0] || logos.filter(function (entry) { return entry.file_path && entry.iso_639_1 === 'en'; })[0] || logos.filter(function (entry) { return entry.file_path && !entry.iso_639_1; })[0];
                     releaseLogo();
                     if (destroyed) return;
@@ -3673,7 +3691,7 @@
                 }
             }
             if (row && queuedPosters) {
-                prioritize(row,columnIndex,columnIndex < row.previousColumn ? -1 : 1);
+                row.posterDirection = columnIndex < row.previousColumn ? -1 : 1;
                 row.previousColumn = columnIndex;
             }
             var repeating = page === 'home' && movingQuickly();
@@ -3864,11 +3882,11 @@
             content.append(section);
         }
 
-        var progressSlots = [];
+        var progressSlots = [], episodeRefreshTimer;
         function refreshContinue() {
             if (page !== 'home' || loading || failedRows || !progressSlots.length || !rowCount || editorClose) return false;
             var selected = navigationRows[rowIndex], key = last && last.cinemaKey, replacement, offset = 0;
-            var index = continueTimelineIndex(), hidden = recommendationFeedback().hidden, history = [];
+            var seriesRows, index = continueTimelineIndex(), hidden = recommendationFeedback().hidden, history = [];
             try {
                 if (setting('lc_recommend_personal') && Lampa.Timeline && Lampa.Favorite && Lampa.Favorite.get) {
                     history = (Lampa.Favorite.get({type:'history'}) || []).filter(Boolean);
@@ -3882,7 +3900,8 @@
                     if (item.path === '__continue') {
                         if (!addContinue(index)) return false;
                     } else {
-                        var cards = seriesProgress(item.path, history, index).filter(function (card) {
+                        if (!seriesRows) seriesRows = seriesProgress(history, index);
+                        var cards = seriesRows[item.path].filter(function (card) {
                             return hidden.indexOf(recommendationKey(card)) < 0;
                         });
                         addRow(item.title, cards, item.type, {wide:item.wide, personalRow:true, rowPath:item.path});
@@ -3932,8 +3951,9 @@
                 var cards = [].concat(Lampa.Favorite.continues('movie') || [], Lampa.Favorite.continues('tv') || [], Lampa.Favorite.continues('anime') || []);
                 if (Lampa.Favorite.get) {
                     var eligible = {};
-                    cards.forEach(function (card) { eligible[String(card.id) + ':' + (card.source || 'tmdb')] = true; });
-                    cards = (Lampa.Favorite.get({ type: 'history' }) || []).filter(function (card) { return eligible[String(card.id) + ':' + (card.source || 'tmdb')]; });
+                    var historyKey = function (card) { return kind(card,'movie') + ':' + card.id + ':' + (card.source || 'tmdb'); };
+                    cards.forEach(function (card) { if (card && card.id) eligible[historyKey(card)] = true; });
+                    cards = (Lampa.Favorite.get({ type: 'history' }) || []).filter(function (card) { return card && eligible[historyKey(card)]; });
                 }
                 var timelineIndex = homeIndex || continueTimelineIndex(), completed = creditsCompleted();
                 var records = watchState(), details = [], run = runId;
@@ -3945,14 +3965,19 @@
                         Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb && Lampa.Timeline && Lampa.Timeline.link) {
                         var link = Lampa.Timeline.link(card, 0, 0), id = link && link.card;
                         if (id && !completed[id] && !(records[id] && (records[id].hidden || records[id].next)) && (!showCache[id] || Date.now() - showCache[id].at > 300000)) {
-                            showCache[id] = { at: Date.now(), data: showCache[id] && showCache[id].data };
+                            var lookup = showCache[id] = { at: Date.now(), data: showCache[id] && showCache[id].data };
                             Lampa.Api.sources.tmdb.get('tv/' + card.id, {}, function (data) {
-                                if (!data || !data.last_episode_to_air) return;
-                                showCache[id].data = data;
+                                if (!data || !data.last_episode_to_air || showCache[id] !== lookup) return;
+                                lookup.data = data;
                                 var newer = watchInfo(card, info, records, completed);
                                 if (JSON.stringify(newer) === JSON.stringify(watch)) return;
-                                setTimeout(function () {
-                                    if (destroyed || paused || run !== runId || !ownsActive()) return;
+                                if (destroyed || run !== runId) return;
+                                if (paused) { renderedRevision = -1; return; }
+                                if (episodeRefreshTimer) return;
+                                episodeRefreshTimer = setTimeout(function () {
+                                    episodeRefreshTimer = null;
+                                    if (destroyed || run !== runId) return;
+                                    if (paused || !ownsActive()) { renderedRevision = -1; return; }
                                     if (editorClose || (Lampa.Controller.enabled && Lampa.Controller.enabled().name !== 'content')) {
                                         renderedRevision = -1;
                                         return;
@@ -5458,21 +5483,28 @@
             if (!editorClose && self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
         }
 
-        function seriesProgress(path, history, index) {
-            var state = watchState(), completed = creditsCompleted();
-            return history.filter(function (card) {
-                if (kind(card, 'movie') !== 'tv') return false;
+        function seriesProgress(history, index) {
+            var state = watchState(), completed = creditsCompleted(), minimum = minimumWatch();
+            var groups = {__first:[], __episodes:[]};
+            history.forEach(function (card) {
+                if (!card || kind(card, 'movie') !== 'tv') return;
                 var info = continueDetails(card, index);
-                if (!info.episode) return false;
+                if (!info.episode) return;
                 var w = watchInfo(card, info, state, completed);
-                if (path === '__first') return w && +w.season === 1 && !w.next && w.time >= minimumWatch();
-                if (!w || !w.next) return false;
+                if (!w) return;
+                if (!w.next) {
+                    if (+w.season === 1 && w.time >= minimum) groups.__first.push(card);
+                    return;
+                }
                 var link = Lampa.Timeline.link(card, 0, 0), cached = link && showCache[link.card];
                 var next = link && state[link.card] && state[link.card].next;
-                if (next && +next.season === +w.season && +next.episode === +w.episode) return true;
                 var last = (cached && cached.data || card).last_episode_to_air;
-                return last && (+last.season_number > +w.season || (+last.season_number === +w.season && +last.episode_number >= +w.episode));
+                if ((next && +next.season === +w.season && +next.episode === +w.episode) ||
+                    (last && (+last.season_number > +w.season || (+last.season_number === +w.season && +last.episode_number >= +w.episode)))) {
+                    groups.__episodes.push(card);
+                }
             });
+            return groups;
         }
         var renderedProfile;
         function homePosition() {
@@ -5520,6 +5552,7 @@
             warmImage = null;
             stopPosterObserver();
             cancelFrame(windowFrame); windowFrame = 0;
+            clearTimeout(episodeRefreshTimer); episodeRefreshTimer = null;
             clearPosters();
             cancelArt();
             queuedPosters = false;
@@ -5535,7 +5568,7 @@
                 try { return (Lampa.Favorite && Lampa.Favorite.get && Lampa.Favorite.get({type:name}) || []).filter(Boolean); }
                 catch (ignore) { return []; }
             }
-            var history = setting('lc_recommend_personal') ? favorites('history') : [], watchedIds = {}, homeIndex = history.length ? continueTimelineIndex() : null;
+            var seriesRows, history = setting('lc_recommend_personal') ? favorites('history') : [], watchedIds = {}, homeIndex = history.length ? continueTimelineIndex() : null;
             history.forEach(function (card) { watchedIds[recommendationKey(card)] = true; });
             function moodPictures() {
                 if (!html[0] || !html[0].querySelectorAll) return;
@@ -5562,7 +5595,8 @@
                     }));
                 } else if (path === '__first' || path === '__episodes') {
                     if (!setting('lc_recommend_personal') || !Lampa.Timeline) return done([]);
-                    done(seriesProgress(path, history, homeIndex));
+                    if (!seriesRows) seriesRows = seriesProgress(history, homeIndex);
+                    done(seriesRows[path]);
                 } else if (path === '__because') {
                     if (!setting('lc_recommend_personal') || !history.length) return done([]);
                     if (!homeRows.some(function (r) { return r.path === '__recommend'; })) {
@@ -5886,6 +5920,7 @@
             stopLibrary();
             libraryCards = []; libraryItems = [];
             stopPerformance();
+            clearTimeout(episodeRefreshTimer); episodeRefreshTimer = null;
             clearPosters();
             if (tvScreen && page === 'home' && window.removeEventListener) window.removeEventListener('resize',invalidateGeometry);
             stopPosterObserver(); cancelCardPreview(); clearTimeout(warmTimer); warmImage = null; cancelBrowse(); hideHomeWait(); clearTimeout(progressTimer); if (onExternalProgress === queueProgressRefresh) onExternalProgress = null; stopTrailer(); resumeRun++; destroyed = true; runId++; searchRun++; recommendRun++; backdropRun++; clearTimeout(backdropTimer); clearTimeout(searchTimer); clearTimeout(filterCloseTimer); $('body').removeClass('lc-filter-select-open lc-filter-closing'); if (featuredTimer) clearInterval(featuredTimer); if (keyboardHandler && window.removeEventListener) window.removeEventListener('keydown', keyboardHandler); if (cancelVoice) cancelVoice(true); else if (recognition) { try { recognition.abort(); } catch (ignore) {} recognition = null; } if (editorClose) editorClose(false); scroll.destroy(); html.remove(); };

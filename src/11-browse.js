@@ -200,21 +200,28 @@
             if (!editorClose && self.activity && self.activity.toggle && (!Lampa.Activity.active || ownsActive())) self.activity.toggle();
         }
 
-        function seriesProgress(path, history, index) {
-            var state = watchState(), completed = creditsCompleted();
-            return history.filter(function (card) {
-                if (kind(card, 'movie') !== 'tv') return false;
+        function seriesProgress(history, index) {
+            var state = watchState(), completed = creditsCompleted(), minimum = minimumWatch();
+            var groups = {__first:[], __episodes:[]};
+            history.forEach(function (card) {
+                if (!card || kind(card, 'movie') !== 'tv') return;
                 var info = continueDetails(card, index);
-                if (!info.episode) return false;
+                if (!info.episode) return;
                 var w = watchInfo(card, info, state, completed);
-                if (path === '__first') return w && +w.season === 1 && !w.next && w.time >= minimumWatch();
-                if (!w || !w.next) return false;
+                if (!w) return;
+                if (!w.next) {
+                    if (+w.season === 1 && w.time >= minimum) groups.__first.push(card);
+                    return;
+                }
                 var link = Lampa.Timeline.link(card, 0, 0), cached = link && showCache[link.card];
                 var next = link && state[link.card] && state[link.card].next;
-                if (next && +next.season === +w.season && +next.episode === +w.episode) return true;
                 var last = (cached && cached.data || card).last_episode_to_air;
-                return last && (+last.season_number > +w.season || (+last.season_number === +w.season && +last.episode_number >= +w.episode));
+                if ((next && +next.season === +w.season && +next.episode === +w.episode) ||
+                    (last && (+last.season_number > +w.season || (+last.season_number === +w.season && +last.episode_number >= +w.episode)))) {
+                    groups.__episodes.push(card);
+                }
             });
+            return groups;
         }
         var renderedProfile;
         function homePosition() {
@@ -262,6 +269,7 @@
             warmImage = null;
             stopPosterObserver();
             cancelFrame(windowFrame); windowFrame = 0;
+            clearTimeout(episodeRefreshTimer); episodeRefreshTimer = null;
             clearPosters();
             cancelArt();
             queuedPosters = false;
@@ -277,7 +285,7 @@
                 try { return (Lampa.Favorite && Lampa.Favorite.get && Lampa.Favorite.get({type:name}) || []).filter(Boolean); }
                 catch (ignore) { return []; }
             }
-            var history = setting('lc_recommend_personal') ? favorites('history') : [], watchedIds = {}, homeIndex = history.length ? continueTimelineIndex() : null;
+            var seriesRows, history = setting('lc_recommend_personal') ? favorites('history') : [], watchedIds = {}, homeIndex = history.length ? continueTimelineIndex() : null;
             history.forEach(function (card) { watchedIds[recommendationKey(card)] = true; });
             function moodPictures() {
                 if (!html[0] || !html[0].querySelectorAll) return;
@@ -304,7 +312,8 @@
                     }));
                 } else if (path === '__first' || path === '__episodes') {
                     if (!setting('lc_recommend_personal') || !Lampa.Timeline) return done([]);
-                    done(seriesProgress(path, history, homeIndex));
+                    if (!seriesRows) seriesRows = seriesProgress(history, homeIndex);
+                    done(seriesRows[path]);
                 } else if (path === '__because') {
                     if (!setting('lc_recommend_personal') || !history.length) return done([]);
                     if (!homeRows.some(function (r) { return r.path === '__recommend'; })) {

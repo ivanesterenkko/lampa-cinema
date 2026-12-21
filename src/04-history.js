@@ -71,7 +71,13 @@
                 latest = typeof value === 'number' ? { percent: value } : value;
             }
             if (!latest && series && Lampa.Storage && Lampa.Storage.get && Lampa.Utils && Lampa.Utils.hash) {
-                var history = Lampa.Storage.get('online_watched_last', {}), remembered = history && history[Lampa.Utils.hash(card.original_name || card.original_title || '')];
+                // The index lives for one render, including its online fallback.
+                var history = timelineIndex && timelineIndex.online;
+                if (!history) {
+                    history = Lampa.Storage.get('online_watched_last', {}) || {};
+                    if (timelineIndex) timelineIndex.online = history;
+                }
+                var remembered = history[Lampa.Utils.hash(card.original_name || card.original_title || '')];
                 if (remembered && /^\d+$/.test(String(remembered.season)) && /^\d+$/.test(String(remembered.episode))) {
                     result.season = Number(remembered.season); result.episode = Number(remembered.episode);
                     if (timeline.watchedEpisode) latest = timeline.watchedEpisode(card, result.season, result.episode, true);
@@ -139,8 +145,8 @@
         var season = Number(info.season), episode = Number(info.episode);
         if (!season || !episode) return null;
         var last = card.last_episode_to_air, count = 0;
-        (card.seasons || []).forEach(function (part) {
-            if (+part.season_number === season) count = +part.episode_count;
+        (Array.isArray(card.seasons) ? card.seasons : []).forEach(function (part) {
+            if (part && +part.season_number === season) count = +part.episode_count;
         });
         if (last && (+last.season_number < season || (+last.season_number === season && +last.episode_number <= episode))) return { waiting: true };
         if (count && episode >= count) {

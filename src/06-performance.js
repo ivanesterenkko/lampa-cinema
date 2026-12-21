@@ -83,29 +83,41 @@
                 activePosters.splice(activePosters.indexOf(job),1);
                 if (!cancel) pumpPosters();
             };
-            node.onload = node.onerror = function () {job.close(false);};
+            var closeJob = job.close;
+            node.onload = node.onerror = function () {closeJob(false);};
             job.timer = setTimeout(function () {
+                if (done) return;
                 job.close(true);
                 if (node.removeAttribute) node.removeAttribute('src');
+                // One retry behind fresh requests, never an infinite loop on a dead host.
+                if (!job.retried) {
+                    job.retried = true;
+                    posterJobs.push(job);
+                }
                 pumpPosters();
             },15000);
             node.loading = 'eager';
             node.decoding = 'async';
             node.src = job.url;
         }
+        // A held D-pad key changes the target, not the queue. Choose only when a slot opens.
+        function nextPoster() {
+            var row = navigationRows[rowIndex], best = 0, score = Infinity;
+            if (row) {
+                for (var i = 0; i < posterJobs.length; i++) {
+                    var job = posterJobs[i];
+                    if (job.row !== row) continue;
+                    var delta = job.index - columnIndex;
+                    var rank = Math.abs(delta) + (delta * row.posterDirection < 0 ? 5 : 0) + (job.retried ? 12 : 0);
+                    if (rank < score) { score = rank; best = i; }
+                    if (!score) break;
+                }
+            }
+            return posterJobs.splice(best,1)[0];
+        }
         function pumpPosters() {
             if (destroyed || paused || editorClose) return;
-            while (activePosters.length < 4 && posterJobs.length) startPoster(posterJobs.shift());
-        }
-        function prioritize(row, column, direction) {
-            if (!posterJobs.length) return;
-            var near = [], later = [];
-            posterJobs.forEach(function (job) {
-                if (job.row === row && (job.index === column || (job.index-column)*direction > 0 && Math.abs(job.index-column) <= 4)) near.push(job);
-                else later.push(job);
-            });
-            near.sort(function (a,b) {return Math.abs(a.index-column)-Math.abs(b.index-column);});
-            posterJobs = near.concat(later);
+            while (activePosters.length < 4 && posterJobs.length) startPoster(nextPoster());
         }
         function syncWindow() {
             windowFrame = 0;

@@ -53,6 +53,8 @@ vm.runInNewContext(source + '\nthis.setupCreditsTracking = setupCreditsTracking;
 context.setupCreditsTracking();
 function start(meta, segments) { playerEvents.start({ timeline: meta, segments: segments }); }
 function frame(current, duration) { videoEvents.timeupdate({ current: current, duration: duration }); }
+assert.equal(context.episodeAfter({seasons:[null,{season_number:1,episode_count:10}]},{season:1,episode:4}).episode,5);
+assert.equal(context.episodeAfter({seasons:2},{season:1,episode:4}),null);
 var markers = { duration_ms: 6000000, skip: [{ start: 30, end: 90 }, { start: 5700, end: 6000 }] };
 var movie = { id: 1, title: 'Movie' };
 stack = [{ card: movie }];

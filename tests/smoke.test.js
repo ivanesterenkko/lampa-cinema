@@ -493,9 +493,15 @@ screen.destroy();
     root.find('.lc-nav__item').items[0].trigger('hover:focus');
     flush();
     assert.equal(images.length,1,'returning to navigation cancels pending card work');
+    items[5].trigger('hover:focus');
+    flush();
+    images[1].onerror();
+    timers.filter(function (t) {return t.delay===650 && !t.cancelled;}).forEach(function (t) {t.fn();});
+    assert.equal(root.find('.lc-title').value,'Title 6');
+    assert.equal(root.find('.lc-hero__image').styles['background-image'],'none','failed artwork never leaves the previous film behind');
     items[4].trigger('hover:focus');
     test.pause(); flush();
-    assert.equal(images.length,1,'leaving the page cancels pending previews');
+    assert.equal(images.length,2,'leaving the page cancels pending previews');
     test.destroy();
     delete context.window.innerWidth; delete context.window.innerHeight; delete context.window.Image;
     context.setTimeout = oldTimeout; context.clearTimeout = oldClear;
@@ -584,6 +590,11 @@ screen.destroy();
     context.window.performance = {now:function () {return clock;}};
     function inFlight() {return images.filter(function (item) {return !!item.onload;});}
     var seq = 0, frames = {}, frameId = 0, oldNav = context.Navigator.focus;
+    var posterTimeouts=[], defaultTimer=context.setTimeout;
+    context.setTimeout=function (fn, delay) {
+        if (delay===15000) {posterTimeouts.push(fn);return 1234;}
+        return defaultTimer(fn,delay);
+    };
     Lampa.Platform = {tv:function () {return true;}};
     context.window.innerWidth = 1920; context.window.innerHeight = 1080;
     context.window.requestAnimationFrame = function (fn) { frames[++frameId] = fn; return frameId; };
@@ -626,6 +637,12 @@ screen.destroy();
     }
 
     var end = count();
+    var focused=cards(at)[0].find('.lc-continue-art')[0];
+    assert.ok(!focused.src,'focused poster queued behind four slow requests');
+    var stalled=images[1], lateLoad=stalled.onload;
+    posterTimeouts[1]();
+    assert.ok(focused.src,'next free slot serves the newly focused row');
+    assert.equal(inFlight().length,4);
     for (k=rows.length-2;k>=0;k--) {controls.up();assert.equal(at,k);}
     frame();
     for (var repeat=0;repeat<30;repeat++) {
@@ -655,6 +672,16 @@ screen.destroy();
     controls.right(); cards(0)[1].trigger('hover:enter');
     assert.equal(pushed.pop().id,2,'returning to the row opens its original film');
     console.log('TV mounted film cards: initial='+initial+', peak after frames='+max+', last='+end);
+    var attempts=0;
+    while (!stalled.onload && inFlight().length && attempts++<100) inFlight()[0].onload();
+    assert.ok(stalled.onload,'one retry for a timed out poster');
+    lateLoad();
+    assert.ok(stalled.onload,'stale completion cannot release a retry slot');
+    posterTimeouts[posterTimeouts.length-1]();
+    for (var drain=0;drain<100 && inFlight().length;drain++) inFlight()[0].onload();
+    assert.equal(inFlight().length,0);
+    assert.equal(posterTimeouts.length,91,'one retry for 90 posters, no infinite retries');
+    context.setTimeout=defaultTimer;
     test.pause(); frame();
     assert.equal(Object.keys(frames).length,0);
     test.destroy(); frame();
@@ -757,12 +784,37 @@ navFocusedPage.create(); navFocusedPage.start(); controls.toggle();
 assert.strictEqual(lastCollectionFocus, navFocusedPage.render().children[0].find('.lc-nav__item').items[1], 'new tab starts with focus on its selected navigation item');
 navFocusedPage.destroy();
 
+(function largeSeriesHistory() {
+    var favorite=Lampa.Favorite, storage=Lampa.Storage, timeline=Lampa.Timeline, utils=Lampa.Utils, originalActive=active;
+    var list=[], reads=0, links=0, fallback={};
+    for (var n=1;n<=120;n++) {
+        list.push({id:n,name:'Series '+n,original_name:'series'+n,first_air_date:'2024-01-01'});
+        fallback['series'+n]={season:1,episode:2};
+    }
+    Lampa.Utils={hash:function (name) {return name;}};
+    Lampa.Favorite={get:function (q) {return q.type==='history'?list:[];},continues:function () {return [];}};
+    Lampa.Storage={get:function (key,d) {if (key==='online_watched_last') {reads++;return fallback;} return d;}};
+    Lampa.Timeline={filename:function () {return 'series_test';},link:function (c) {links++;return {card:'tv_'+c.id};},
+        watchedEpisode:function () {return {time:100,duration:1000,percent:10};}};
+    var home=new components.lampa_cinema_home();
+    active=home.activity={loader:function () {},toggle:function () {}};
+    home.create();
+    console.log('120 series: online history reads='+reads+', timeline links='+links);
+    assert.equal(reads,1,'online history snapshot is shared by the two series rows');
+    assert.ok(links<=360,'only one series classification pass');
+    assert.ok(home.render().children[0].find('.lc-content').children.some(function (row) {
+        return /первом сезоне/.test(row.markup);
+    }),'first season row is preserved');
+    home.destroy();
+    Lampa.Favorite=favorite;Lampa.Storage=storage;Lampa.Timeline=timeline;Lampa.Utils=utils;active=originalActive;
+})();
+
 var movieHistory = { id: 21, title: 'Unfinished film', original_title: 'Unfinished', poster_path: '/21.jpg', source: 'tmdb' };
 var seriesHistory = { id: 22, name: 'Unfinished series', original_name: 'Unfinished Series', first_air_date: '2024-01-01', backdrop_path: '/series-wide.jpg', source: 'tmdb' };
 var finishedHistory = { id: 23, title: 'Finished film', original_title: 'Finished', poster_path: '/23.jpg', source: 'tmdb' };
 Lampa.Favorite = {
     continues: function (type) { return type === 'movie' ? [movieHistory, finishedHistory] : type === 'tv' ? [seriesHistory] : []; },
-    get: function () { return [seriesHistory, finishedHistory, movieHistory]; }
+    get: function () { return [seriesHistory, null, {id:21,name:'Unrelated TV series',first_air_date:'2022'}, finishedHistory, movieHistory]; }
 };
 var timelineReads = 0;
 Lampa.Storage = { get: function (name, fallback) { if (name === 'test_timeline') { timelineReads++; return { a: { card: 'tv_22', season: 2, episode: 3, percent: 40, time: 600, duration: 3600, updated: 10 }, b: { card: 'tv_22', season: 3, episode: 4, percent: 50, time: 1200, duration: 3600, updated: 20 }, c: { card: 'movie_23', percent: 100, time: 6000, duration: 6000, updated: 30 } }; } return fallback; } };
