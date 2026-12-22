@@ -43,7 +43,8 @@
                     ['Скрывать верхнюю панель', 'Оставить на экране только навигацию Cinema.', 'lc_hide_header'],
                     ['История поиска', 'Сохранять последние восемь запросов. При отключении список скрывается.', 'lc_save_search'],
                     ['Вкладки и подборки', 'Порядок, видимость и число категорий в ряду.', 'layout'],
-                    ['Быстрое меню', 'Прежнее меню Cinema, настройки Lampa и переход в обычную Lampa.', 'quick']
+                    ['Быстрое меню', 'Прежнее меню Cinema, настройки Lampa и переход в обычную Lampa.', 'quick'],
+                    ['Клавиатура Lampa', 'OK переключает встроенную клавиатуру и системную клавиатуру телевизора. Действует во всей Lampa.', 'keyboard_type']
                 ]],
                 ['Оформление', [
                     ['Размытие стекла', 'Отключите размытие, если телевизор замедляется при прокрутке.', 'lc_glass_blur'],
@@ -106,6 +107,13 @@
             function activate(def) {
                 if (closed) return;
                 var key = def[2], values = def[3];
+                if (key === 'keyboard_type') {
+                    var mode = Lampa.Storage.get(key, 'lampa') === 'integrate' ? 'lampa' : 'integrate';
+                    Lampa.Storage.set(key, mode);
+                    $('body').toggleClass('system--keyboard', mode === 'integrate');
+                    paint(rows[dashboardRow], def);
+                    return;
+                }
                 if (key === 'fast' || key === 'normal' || key === 'clearCache') {
                     if (key === 'clearCache') {
                         skipCache=[]; clearCatalogue(); recentArt = []; warmImage = null; metrics.hits = 0;
@@ -178,7 +186,8 @@
             }
             function paint(item, def) {
                 var key = def[2], values = def[3], label = '›';
-                if (values) {
+                if (key === 'keyboard_type') label = Lampa.Storage.get(key, 'lampa') === 'integrate' ? 'Системная' : 'Встроенная';
+                else if (values) {
                     var value = Lampa.Storage.get(key, defaults[key]);
                     if (values.indexOf(value) < 0) value = defaults[key];
                     label = def[4] ? def[4][values.indexOf(value)] : value + (key === 'lc_finished_percent' ? '%' : ' с');

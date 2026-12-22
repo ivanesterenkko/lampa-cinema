@@ -63,6 +63,7 @@
             var deep = movie && params.cinema_deep && params.search === params.cinema_query;
             var card = movie && !params.cinema_deep && !params.clarification && !params.from_search &&
                 !params.cinema_native && (params.cinema_origin || inCinemaContext());
+            if (cancel) cancel();
             if (!deep && !card) return get.apply(this, arguments);
             var jackett = field('parser_torrent_type') === 'jackett';
             var imdb = valid(movie.imdb_id) || valid((movie.external_ids || {}).imdb_id);
@@ -78,27 +79,25 @@
             if (!deep && !addId) return get.apply(this, arguments);
             var owner = this, queries = deep ? cinemaQueries(movie, params.cinema_target) : [params.search];
             if (!queries.length) return get.apply(this, arguments);
-            if (cancel) cancel();
-            // Reserve the second slot for the ID. Keep the five-query maximum in deep search.
+            // Run the unfiltered ID query alone before spending requests on titles.
             if (addId) {
                 if (queries.length === 5) queries.splice(2,1);
-                queries.splice(1,0,null);
+                queries.unshift(null);
             }
-            var batches = [], running = 0, cursor = 0, successes = 0, closed = false, timer, lookupTimer, grace;
+            var batches = [], running = 0, cursor = 0, successes = 0, closed = false, timer, lookupTimer, idTimer, waitingId = !!addId;
             var original, firstError;
             var config = JSON.stringify(['parser_use_link','jackett_url','jackett_key','jackett_url_two',
                 'jackett_key_two','jackett_interview'].map(field));
             if (config !== scope) { cache = []; scope = config; }
             function stop() {
                 closed = true;
-                clearTimeout(timer); clearTimeout(lookupTimer); clearTimeout(grace);
+                clearTimeout(timer); clearTimeout(lookupTimer); clearTimeout(idTimer);
                 if (cancel === stop) cancel = null;
             }
             function finish() {
                 if (closed) return;
                 stop();
                 if (!successes) return fail(firstError || 'Источники не ответили. Повторите поиск позже.');
-                if (!deep && original && !batches[1]) return ok(original);
                 var results = mergeCinemaResults(batches);
                 try { if (deep && Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Ответов на запросы ' + successes + '/' + queries.length + ' · Раздач ' + results.length); } catch (ignore) {}
                 var response = {};
@@ -115,10 +114,19 @@
                     running--;
                     if (data && Array.isArray(data.Results)) {
                         batches[i] = data.Results;
-                        if (!i && !deep) original = data;
+                        if (!deep && (!byId || !original)) original = data;
                         successes++;
-                    } else if (!i) firstError = error;
-                    if (!deep && !i && running && original && original.Results.length) grace = setTimeout(finish,3000);
+                    } else if (error) firstError = error;
+                    if (byId) {
+                        clearTimeout(idTimer);
+                        waitingId = false;
+                        var target = params.cinema_target;
+                        var found = batches[i] && batches[i].some(function (row) {
+                            return row && typeof row.Title === 'string' && row.Title.trim() &&
+                                (!target || !target.season || releaseMatch(row.Title, target.season, target.episode));
+                        });
+                        if (!deep && found) return finish();
+                    }
                     pump();
                 }
                 function send() {
@@ -139,6 +147,7 @@
                     if (!id) return done(null);
                     // from_search suppresses title, year, category and series filters in Jackett.
                     job = {search:id,from_search:true,other:true};
+                    idTimer = setTimeout(function () {done(null, 'IMDb: превышено время ожидания');}, 6000);
                     for (var n=0; n<cache.length; n++) {
                         if (cache[n].id === id && cache[n].until > Date.now()) return done({Results:JSON.parse(cache[n].json)});
                     }
@@ -173,7 +182,7 @@
                 send();
             }
             function pump() {
-                while (!closed && running < 2 && cursor < queries.length) start(cursor++);
+                while (!closed && running < 2 && (!waitingId || !cursor) && cursor < queries.length) start(cursor++);
                 if (!running && cursor === queries.length) finish();
             }
             cancel = stop;

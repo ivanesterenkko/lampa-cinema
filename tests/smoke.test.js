@@ -1539,6 +1539,12 @@ function legacyMenu() {
 }
 var dash = dashboard(), dashTabs = dash.find('.lc-dash-menu'), optionsList = dash.find('.lc-dash-list');
 assert.strictEqual(lastCollectionFocus, dashTabs.children[0]);
+var keyboardButton = optionsList.children[5];
+keyboardButton.trigger('hover:focus');
+keyboardButton.trigger('hover:enter');
+assert.equal(preferences.keyboard_type,'integrate');
+keyboardButton.trigger('hover:enter');
+assert.equal(preferences.keyboard_type,'lampa');
 var dashboardSet = Lampa.Controller.collectionSet, dashboardScans = 0, originalButtons = optionsList.children.slice();
 Lampa.Controller.collectionSet = function () {dashboardScans++;};
 for (var tabIndex=1;tabIndex<dashTabs.children.length;tabIndex++) dashTabs.children[tabIndex].trigger('hover:focus');
