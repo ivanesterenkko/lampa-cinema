@@ -160,3 +160,67 @@ console.log('Playback test passed: release metadata, quality, transport controls
     calls[0].fail('failed');calls[1].fail('failed');assert.equal(errors.length,1);
     console.log('Enhanced search: season missing from metadata, 5 queries, 4 distinct releases, partial failure, timeout and cancellation passed.');
 })();
+
+(function imdbSearch() {
+    var calls=[], lookups=[], results=[], errors=[], timers=[], settings={parser_torrent_type:'jackett',jackett_url:'test'};
+    context.Lampa.Storage={field:function (name) {return settings[name];}};
+    context.Lampa.Api={sources:{tmdb:{get:function (path,params,ok,fail) {lookups.push({path:path,ok:ok,fail:fail});}}}};
+    context.setTimeout=function (fn,ms) {timers.push({fn:fn,ms:ms});return timers.length;};
+    context.clearTimeout=function (id) {if (id) timers[id-1]=null;};
+    var parser=context.Lampa.Parser={
+        get:function (job,ok,fail) {calls.push({job:job,ok:ok,fail:fail});},
+        clear:function () {}
+    };
+    context.installCinemaSearch();
+    var card={movie:{id:123,original_name:'SKAM France',first_air_date:'2018-01-01'},cinema_origin:true,search:'SKAM France'};
+    function run(params) {
+        calls=[];
+        parser.get(params,function (r) {results.push(r);},function (e) {errors.push(e);});
+    }
+    run(card);
+    assert.equal(lookups[0].path,'tv/123/external_ids');
+    assert.equal(calls[0].job,card);
+    lookups[0].ok({imdb_id:'tt7920500'});
+    assert.deepEqual(Object.keys(calls[1].job).sort(),['from_search','other','search']);
+    assert.equal(calls[1].job.from_search,true);
+    assert.equal(calls[1].job.search,'tt7920500');
+    var third='Стыд (Франция) (3 сезон: 1-10 серии из 10) / Skam France / 2019';
+    calls[0].ok({Results:[{Title:'S07',InfoHash:'A'.repeat(40),Seeders:2}],extra:1});
+    calls[1].ok({Results:[{Title:third},{Title:'S07 HD',MagnetUri:'magnet:?xt=urn:btih:'+'a'.repeat(40),Seeders:5}]});
+    assert.equal(results[0].extra,1);
+    assert.equal(results[0].Results.length,2);
+    assert.equal(results[0].Results[0].Seeders,5);
+    assert.equal(context.releaseMatch(results[0].Results[1].Title,3,1),'Сезон 3');
+    results[0].Results[1].Title='mutated';
+    run(card);
+    assert.equal(lookups.length,1);
+    assert.equal(calls.length,1);
+    calls[0].fail('offline');
+    assert.equal(results[1].Results[0].Title,third);
+    settings.jackett_url='other';
+    run(card);
+    calls[1].fail('403');
+    calls[0].ok({Results:[{Title:'ordinary'}]});
+    assert.equal(results[2].Results[0].Title,'ordinary');
+    run(card);
+    calls[0].ok({Results:[{Title:'fast'}]});
+    timers.find(function(t){return t && t.ms===3000;}).fn();
+    calls[1].ok({Results:[{Title:'late'}]});
+    assert.equal(results.length,4);
+    run({movie:{id:123,title:'Film'},cinema_origin:true,search:'Film'});
+    assert.equal(lookups[1].path,'movie/123/external_ids');
+    parser.clear();lookups[1].ok({imdb_id:'tt1234567'});
+    assert.equal(calls.length,1);
+    run(Object.assign({},card,{clarification:true}));assert.equal(calls.length,1);
+    run(Object.assign({},card,{from_search:true}));assert.equal(calls.length,1);
+    run({movie:{external_ids:{imdb_id:'tt1234567'}},cinema_origin:true,search:'Film'});
+    assert.equal(calls[1].job.search,'tt1234567');
+    parser.clear();
+    run(Object.assign({},card,{cinema_deep:true,cinema_query:card.search,cinema_target:{season:3}}));
+    assert.equal(calls[1].job.search,'tt7920500');
+    parser.clear();
+    settings.parser_torrent_type='prowlarr';
+    run(card);assert.equal(calls.length,1);
+    assert.equal(errors.length,0);
+    console.log('IMDb search passed: metadata, ID-only request, season 3, deduplication, cache, timeout, cancellation and fallback.');
+})();

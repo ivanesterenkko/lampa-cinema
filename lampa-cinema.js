@@ -2,7 +2,7 @@
     'use strict';
 
     var ID = 'lampa_cinema_home';
-    var VERSION = '4.25.4';
+    var VERSION = '4.25.5';
     var started = false;
     var attempts = 0;
     var GENRES = [
@@ -2504,7 +2504,7 @@
         $('head').append('<style id="lampa-cinema-styles">' + css + '</style>');
     }
 
-    // Enhanced requests are explicit. The host still owns transport, credentials and playback.
+    // Lampa owns transport, credentials and playback.
     function cinemaQueries(movie, target) {
         var original = movie.original_name || movie.original_title;
         var local = movie.name || movie.title;
@@ -2542,7 +2542,8 @@
                 var magnet = String(item.MagnetUri || item.Link || '');
                 var hash = /[?&]xt=urn:btih:([0-9a-f]{40}|[a-z2-7]{32})(?:&|$)/i.exec(magnet);
                 var url = magnet || item.downloadUrl;
-                var key = hash ? 'h:'+hash[1].toLowerCase() : url ? 'u:'+url : '';
+                var btih = hash ? hash[1] : String(item.InfoHash || item.infoHash || item.hash || '');
+                var key = /^(?:[0-9a-f]{40}|[a-z2-7]{32})$/i.test(btih) ? 'h:'+btih.toLowerCase() : url ? 'u:'+url : '';
                 if (!key && item.Size && item.Tracker) key = 't:'+JSON.stringify([item.Title,item.Size,item.Tracker]);
                 if (!key || positions[key] === undefined) {
                     if (key) positions[key] = results.length;
@@ -2559,43 +2560,123 @@
         var parser = Lampa.Parser;
         if (!parser || typeof parser.get !== 'function' || parser.get.lcEnhanced) return;
         var get = parser.get, clear = parser.clear, cancel;
+        // Keep short-lived snapshots separate from the objects mutated by Lampa's filters.
+        var cache = [], ids = [], scope;
+        function field(name) { return Lampa.Storage && Lampa.Storage.field && Lampa.Storage.field(name); }
+        function valid(value) { return typeof value === 'string' && /^tt[0-9]{7,10}$/.test(value) ? value : ''; }
         function request(params, ok, fail) {
-            if (!params || !params.cinema_deep || !params.movie || params.search !== params.cinema_query) {
-                return get.apply(this, arguments);
-            }
-            var owner = this, queries = cinemaQueries(params.movie, params.cinema_target);
+            var movie = params && params.movie;
+            var deep = movie && params.cinema_deep && params.search === params.cinema_query;
+            var card = movie && !params.cinema_deep && !params.clarification && !params.from_search &&
+                !params.cinema_native && (params.cinema_origin || inCinemaContext());
+            if (!deep && !card) return get.apply(this, arguments);
+            var jackett = field('parser_torrent_type') === 'jackett';
+            var imdb = valid(movie.imdb_id) || valid((movie.external_ids || {}).imdb_id);
+            var tmdb = Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb;
+            var series = movie.original_name || movie.first_air_date || movie.number_of_seasons || movie.media_type === 'tv' || movie.type === 'tv';
+            var path = (series ? 'tv/' : 'movie/') + movie.id + '/external_ids';
+            var lookup = tmdb && typeof tmdb.get === 'function' && /^[1-9]\d*$/.test(movie.id) &&
+                (!movie.source || movie.source === 'tmdb' || movie.source === 'cub');
+            if (!imdb && lookup) ids.some(function (pair) {
+                if (pair.path === path) { imdb = pair.id; return true; }
+            });
+            var addId = jackett && (imdb || lookup) && !valid(params.search);
+            if (!deep && !addId) return get.apply(this, arguments);
+            var owner = this, queries = deep ? cinemaQueries(movie, params.cinema_target) : [params.search];
             if (!queries.length) return get.apply(this, arguments);
             if (cancel) cancel();
-            var batches = [], running = 0, cursor = 0, successes = 0, closed = false, timer;
+            // Reserve the second slot for the ID. Keep the five-query maximum in deep search.
+            if (addId) {
+                if (queries.length === 5) queries.splice(2,1);
+                queries.splice(1,0,null);
+            }
+            var batches = [], running = 0, cursor = 0, successes = 0, closed = false, timer, lookupTimer, grace;
+            var original, firstError;
+            var config = JSON.stringify(['parser_use_link','jackett_url','jackett_key','jackett_url_two',
+                'jackett_key_two','jackett_interview'].map(field));
+            if (config !== scope) { cache = []; scope = config; }
             function stop() {
                 closed = true;
-                clearTimeout(timer);
+                clearTimeout(timer); clearTimeout(lookupTimer); clearTimeout(grace);
                 if (cancel === stop) cancel = null;
             }
             function finish() {
                 if (closed) return;
                 stop();
-                if (!successes) return fail('Источники не ответили. Повторите поиск позже.');
+                if (!successes) return fail(firstError || 'Источники не ответили. Повторите поиск позже.');
+                if (!deep && original && !batches[1]) return ok(original);
                 var results = mergeCinemaResults(batches);
-                try { if (Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Ответов на запросы ' + successes + '/' + queries.length + ' · Раздач ' + results.length); } catch (ignore) {}
-                ok({Results:results});
+                try { if (deep && Lampa.Noty && Lampa.Noty.show) Lampa.Noty.show('Ответов на запросы ' + successes + '/' + queries.length + ' · Раздач ' + results.length); } catch (ignore) {}
+                var response = {};
+                if (original) Object.keys(original).forEach(function (key) {response[key] = original[key];});
+                response.Results = results;
+                ok(response);
             }
             function start(i) {
-                var job = {}, settled = false;
-                Object.keys(params).forEach(function (key) {job[key] = params[key];});
-                job.cinema_deep = false;
-                job.search = job.search_one = job.search_two = queries[i];
-                job.clarification = true;
+                var job = {}, settled = false, byId = queries[i] === null;
                 running++;
-                function done(data) {
+                function done(data, error) {
                     if (closed || settled) return;
                     settled = true;
                     running--;
-                    if (data && Array.isArray(data.Results)) { batches[i] = data.Results; successes++; }
+                    if (data && Array.isArray(data.Results)) {
+                        batches[i] = data.Results;
+                        if (!i && !deep) original = data;
+                        successes++;
+                    } else if (!i) firstError = error;
+                    if (!deep && !i && running && original && original.Results.length) grace = setTimeout(finish,3000);
                     pump();
                 }
-                try {get.call(owner,job,done,function () {done(null);});}
-                catch (error) {if (settled) throw error; done(null);}
+                function send() {
+                    try { get.call(owner,job,function (data) {
+                        if (byId && !closed && !settled && scope === config && data && Array.isArray(data.Results) &&
+                            data.Results.length && data.Results.length <= 300) {
+                            try {
+                                cache.unshift({id:job.search,until:Date.now()+600000,json:JSON.stringify(data.Results)});
+                                if (cache.length > 12) cache.pop();
+                            } catch (ignore) {}
+                        }
+                        done(data);
+                    },function (error) {done(null,error);}); }
+                    catch (error) {if (settled) throw error; done(null);}
+                }
+                function searchId(id) {
+                    if (closed || settled) return;
+                    if (!id) return done(null);
+                    // from_search suppresses title, year, category and series filters in Jackett.
+                    job = {search:id,from_search:true,other:true};
+                    for (var n=0; n<cache.length; n++) {
+                        if (cache[n].id === id && cache[n].until > Date.now()) return done({Results:JSON.parse(cache[n].json)});
+                    }
+                    send();
+                }
+                if (byId) {
+                    if (imdb) return searchId(imdb);
+                    var resolved = false;
+                    function resolve(data) {
+                        if (closed || resolved) return;
+                        resolved = true;
+                        clearTimeout(lookupTimer);
+                        var id = valid(data && data.imdb_id);
+                        if (id) {
+                            ids.unshift({path:path,id:id});
+                            if (ids.length > 100) ids.pop();
+                        }
+                        searchId(id);
+                    }
+                    lookupTimer = setTimeout(resolve,2000);
+                    try { tmdb.get(path,{},resolve,function () {resolve();}); }
+                    catch (error) {if (resolved) throw error; resolve();}
+                    return;
+                }
+                if (!deep) job = params;
+                else {
+                    Object.keys(params).forEach(function (key) {job[key] = params[key];});
+                    job.cinema_deep = false;
+                    job.search = job.search_one = job.search_two = queries[i];
+                    job.clarification = true;
+                }
+                send();
             }
             function pump() {
                 while (!closed && running < 2 && cursor < queries.length) start(cursor++);
